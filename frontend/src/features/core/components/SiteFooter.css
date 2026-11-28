@@ -7,7 +7,7 @@
   background: var(--navy);
   border-top: 0;
   color: #d8e0ef;
-  padding: 28px 22px 18px;
+  padding: 40px 20px 24px;
   width: 100%;
   box-sizing: border-box;
   position: relative;
@@ -60,12 +60,13 @@
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   color: #aebbd6;
   box-sizing: border-box;
+  text-align: center;
 }
 
 .flink {
   background: none;
   border: 0;
-  padding: 0;
+  padding: 4px 0;
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -105,16 +106,31 @@
 
 @media (max-width: 900px) {
   .sitefoot .sf-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
   }
   .sitefoot .sf-brand {
     grid-column: 1 / -1;
   }
+  .sitefoot .sf-base {
+    grid-column: 1 / -1;
+  }
 }
 
+/* Mobile (<= 480px): keep QUICK LINKS and HELP side-by-side in 2 columns,
+   add top padding so bunting flags don't overlap the logo */
 @media (max-width: 480px) {
+  .sitefoot {
+    padding-top: 52px;
+  }
   .sitefoot .sf-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+  .sitefoot .sf-brand {
+    grid-column: 1 / -1;
+  }
+  .sitefoot .sf-base {
+    grid-column: 1 / -1;
   }
 }

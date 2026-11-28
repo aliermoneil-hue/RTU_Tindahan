@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
 import { Icon } from '@/common/components/Icon'
 import { navigate } from '@/common/router/router'
 import { baoItemType, baoReserved, baoUnits } from '../baoHelpers'
-import { isSvc, peso, stamp } from '../constants'
+import { isSvc, peso } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { imgSrc } from '../imageStore'
+import { imgAdd, imgSrc } from '../imageStore'
 import { AvatarBadge } from '../components/AvatarBadge'
-import { PhotoUploader } from '../components/PhotoUploader'
 import { RatingText, StarsDisplay } from '../components/StarRating'
 import './MyShopPage.css'
 
@@ -25,7 +25,6 @@ export function MyShopPage() {
     startEditListing,
     toggleSellerListingPause,
     deleteSellerListing,
-    saveOfficialProduct,
     toggleHideOfficialProduct,
     deleteOfficialProduct,
     respondSellerRequest,
@@ -36,14 +35,123 @@ export function MyShopPage() {
     setListStep,
   } = useTindahan()
 
-  // Quick inline edit state for Official RTU Store products in Admin | RTU Shop
-  const [editId, setEditId] = useState<string | null>(null)
   const [proofPhotos, setProofPhotos] = useState<Record<string, string[]>>({})
-  const [opName, setOpName] = useState('')
-  const [opType, setOpType] = useState('Uniform')
-  const [opPrice, setOpPrice] = useState('')
-  const [opStock, setOpStock] = useState('')
-  const [opDesc, setOpDesc] = useState('')
+const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
+
+  const [shopTabDropdownOpen, setShopTabDropdownOpen] = useState(false)
+  const shopTabDropdownRef = useRef<HTMLDivElement>(null)
+
+  // Close shop tab dropdown on click outside or Escape
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        shopTabDropdownOpen &&
+        shopTabDropdownRef.current &&
+        !shopTabDropdownRef.current.contains(e.target as Node)
+      ) {
+        setShopTabDropdownOpen(false)
+      }
+    }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && shopTabDropdownOpen) {
+        setShopTabDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [shopTabDropdownOpen])
+
+// Incoming orders: new / accepted / past filter + overflow menu state
+const [reqFilter, setReqFilter] = useState<'new' | 'accepted' | 'past'>('new')
+const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+// Close overflow menu on click outside or Escape
+useEffect(() => {
+  const handleClickOutside = (e: MouseEvent) => {
+    if (openMenuId) {
+      const t = e.target as Element
+      if (!t.closest('.shop-req-menu') && !t.closest('.shop-req-more')) {
+        setOpenMenuId(null)
+      }
+    }
+  }
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && openMenuId) {
+      setOpenMenuId(null)
+    }
+  }
+  document.addEventListener('mousedown', handleClickOutside)
+  document.addEventListener('keydown', handleEscape)
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside)
+    document.removeEventListener('keydown', handleEscape)
+  }
+}, [openMenuId])
+
+// Product overflow menu state + close handler
+const [openProdMenuId, setOpenProdMenuId] = useState<string | null>(null)
+const [openBottomSheetId, setOpenBottomSheetId] = useState<string | null>(null)
+const [openReqSheetId, setOpenReqSheetId] = useState<string | null>(null)
+const [prodFilter, setProdFilter] = useState<'all' | 'active' | 'hidden'>('all')
+
+// Close product overflow menu / bottom sheet on click outside or Escape
+useEffect(() => {
+  const handleClickOutside = (e: MouseEvent) => {
+    if (openProdMenuId) {
+      const t = e.target as Element
+      if (!t.closest('.shop-prod-menu') && !t.closest('.shop-prod-more')) {
+        setOpenProdMenuId(null)
+      }
+    }
+  }
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && openProdMenuId) {
+      setOpenProdMenuId(null)
+    }
+  }
+  document.addEventListener('mousedown', handleClickOutside)
+  document.addEventListener('keydown', handleEscape)
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside)
+    document.removeEventListener('keydown', handleEscape)
+  }
+}, [openProdMenuId])
+
+// Lock body scroll while mobile bottom sheet is open + close on Escape
+useEffect(() => {
+  const isSheetOpen = openBottomSheetId !== null || openReqSheetId !== null
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && isSheetOpen) {
+      setOpenBottomSheetId(null)
+      setOpenReqSheetId(null)
+    }
+  }
+
+  const prevOverflows = new Map<HTMLElement, string>()
+  const lockEls: HTMLElement[] = [document.body, document.documentElement]
+  const main =
+    document.querySelector('main, .app-main, .shell-main') as HTMLElement | null
+  if (main) lockEls.push(main)
+
+  if (isSheetOpen) {
+    lockEls.forEach((el) => {
+      prevOverflows.set(el, el.style.overflow)
+      el.style.overflow = 'hidden'
+    })
+  }
+
+  document.addEventListener('keydown', handleEscape)
+  return () => {
+    lockEls.forEach((el) => {
+      el.style.overflow = prevOverflows.get(el) ?? ''
+    })
+    document.removeEventListener('keydown', handleEscape)
+  }
+}, [openBottomSheetId, openReqSheetId])
 
   if (!currentAccount) return null
 
@@ -56,10 +164,23 @@ export function MyShopPage() {
   const openReqs = sellerReq.filter(
     (r) => r.state === 'new' || r.state === 'accepted',
   )
-  const newCount = sellerReq.filter((r) => r.state === 'new').length
+  const newReqs = sellerReq.filter((r) => r.state === 'new')
+  const acceptedReqs = sellerReq.filter((r) => r.state === 'accepted')
   const pastReqs = sellerReq.filter(
     (r) => r.state === 'done' || r.state === 'declined',
   )
+  const activeReqs =
+    reqFilter === 'new'
+      ? newReqs
+      : reqFilter === 'accepted'
+        ? acceptedReqs
+        : pastReqs
+  const emptyMsg =
+    reqFilter === 'new'
+      ? 'No new requests waiting to be accepted.'
+      : reqFilter === 'accepted'
+        ? 'No orders currently awaiting pickup or delivery.'
+        : 'Completed and declined requests are kept here.'
   const completedCount = sellerReq.filter((r) => r.state === 'done').length
   const pendingApproval = sellerList.filter((l) => l.status === 'Pending approval')
   const rejected = sellerList.filter((l) => l.status === 'Rejected')
@@ -95,118 +216,226 @@ export function MyShopPage() {
     [db.reviews, sellerKey],
   )
 
-  // Active BAO item types for Official RTU Store editing
-  const activeTypeNames = db.bao.types.filter((t) => t.active).map((t) => t.name)
-  const typeOptions =
-    opType && !activeTypeNames.includes(opType)
-      ? [opType, ...activeTypeNames]
-      : activeTypeNames
-
   const totalListingsCount = isStaffUser
     ? db.official.length + sellerList.filter((l) => !db.official.some((o) => o.id === l.lid)).length
     : sellerList.length
+  const studentListings = isStaffUser
+    ? sellerList.filter((l) => !db.official.some((o) => o.id === l.lid))
+    : sellerList
 
-  const renderReqRow = (r: (typeof sellerReq)[number]) => (
+  const renderReqRow = (r: (typeof sellerReq)[number]) => {
+  const menuOpen = openMenuId === r.id
+
+  return (
     <div
       key={r.id}
-      className="row between wrap"
-      style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}
+      className={`shop-req-row ${r.state}`}
+      style={
+        menuOpen
+          ? { position: 'relative', zIndex: 50 }
+          : { position: 'relative', zIndex: 'auto' }
+      }
     >
-      <div>
+      <div className="col buyer">{r.who}</div>
+      <div className="col item">{r.what}</div>
+      <div className="col meetup" title={r.when}>
+        {r.when}
+      </div>
+      <div className="col total"><b className="tnum">{peso(r.amt)}</b></div>
+      <div className="col shop-req-actions">
         <div className="row wrap" style={{ gap: 6 }}>
-          <b>{r.who}</b>
-          <span className="muted small">wants</span>
-          <b>{r.what}</b>
-          <span
-            className={`pill ${
-              r.state === 'accepted'
-                ? 'green'
-                : r.state === 'done'
-                  ? 'blue'
-                  : r.state === 'declined'
-                    ? 'red'
-                    : 'yellow'
-            }`}
-          >
-            {r.state === 'done'
-              ? r.fulfillment === 'delivery'
-                ? 'Delivered'
-                : 'Picked up'
-              : r.state === 'new'
-                ? 'New request'
-                : r.state}
-          </span>
-          <span className={`pill ${r.fulfillment === 'delivery' ? 'blue' : 'green'}`}>
-            {r.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}
-          </span>
-        </div>
-        <div className="tiny muted">
-          {r.fulfillment === 'delivery' ? 'Delivery schedule:' : 'Proposed meetup:'} {r.when} · Cash in person {peso(r.amt)}
+          {r.state === 'new' ? (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                setOpenMenuId(null)
+                respondSellerRequest(r.id, 'accept')
+              }}
+            >
+              Accept
+            </button>
+          ) : r.state === 'accepted' ? (
+            <span className="pill yellow">
+              {r.fulfillment === 'delivery' ? 'Awaiting delivery' : 'Awaiting pickup'}
+            </span>
+          ) : r.state === 'done' ? (
+            <span className="pill green">
+              {r.fulfillment === 'delivery' ? 'Delivered' : 'Picked up'}
+            </span>
+          ) : (
+            <span className="pill red">Declined</span>
+          )}
+          <div className="shop-req-more-wrap">
+            <button
+              type="button"
+              className="shop-req-more"
+              aria-label="More actions"
+              onClick={(e) => {
+                e.stopPropagation()
+                if (
+                  typeof window !== 'undefined' &&
+                  window.matchMedia('(max-width: 768px)').matches
+                ) {
+                  setOpenMenuId(null)
+                  setOpenReqSheetId(r.id)
+                } else {
+                  setOpenMenuId(menuOpen ? null : r.id)
+                }
+              }}
+            >
+              •••
+            </button>
+            {menuOpen &&
+              typeof window !== 'undefined' &&
+              !window.matchMedia('(max-width: 768px)').matches && (
+              <div className="shop-req-menu">
+                <button
+                  type="button"
+                  className="shop-req-menu-item"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    openSellerRequestChat(r.id)
+                  }}
+                >
+                  <Icon name="msg" size="sm" />
+                  <span className="menu-item-label">Message</span>
+                </button>
+                <button
+                  type="button"
+                  className="shop-req-menu-item"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    openModal({
+                      kind: 'order-report',
+                      orderId: r.orderId,
+                      role: 'seller',
+                      targetEmail: r.buyerEmail,
+                      targetName: r.who,
+                      itemTitle: r.what,
+                    })
+                  }}
+                >
+                  <Icon name="flag" size="sm" />
+                  <span className="menu-item-label">Report buyer</span>
+                </button>
+                {r.state === 'new' && (
+                  <button
+                    type="button"
+                    className="shop-req-menu-item shop-req-menu-item-danger"
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      respondSellerRequest(r.id, 'decline')
+                    }}
+                  >
+                    <Icon name="x" size="sm" />
+                    <span className="menu-item-label">Decline</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {r.proofPhoto && imgSrc(r.proofPhoto) && (
-        <div
-          className="row"
-          style={{
-            gap: 8,
-            background: 'var(--bg)',
-            padding: '6px 10px',
-            borderRadius: 8,
-            border: '1px solid var(--line)',
-          }}
-        >
-          <img
-            src={imgSrc(r.proofPhoto)}
-            alt="Meetup proof"
-            style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6 }}
-          />
-          <div>
-            <span className="pill green" style={{ fontSize: 10 }}>
-              Proof photo attached
-            </span>
-            <div className="tiny muted">
-              By {r.proofBy || r.who}
-              {r.proofAt ? ` · ${stamp(r.proofAt)}` : ''}
-            </div>
-          </div>
-        </div>
-      )}
-
       {r.state === 'accepted' && (
-        <div className="card flat stack" style={{ background: 'var(--bg)', gap: 8, marginTop: 8 }}>
-          <div className="row between wrap">
-            <b className="small">Meetup / Pickup Photo Proof</b>
+        <div className="shop-proof-panel">
+          <div className="shop-proof-header">
+            <b>
+              {r.fulfillment === 'delivery' ? 'Delivery proof' : 'Pickup proof'}
+            </b>
+            <p className="tiny muted">
+              Add one photo of the handover to mark this order as{' '}
+              {r.fulfillment === 'delivery' ? 'delivered' : 'picked up'}.
+            </p>
           </div>
-          <p className="tiny muted" style={{ margin: 0 }}>
-            Upload 1 photo of the campus meetup handover as proof before marking picked up
-            (JPEG, PNG, or WebP, up to 5 MB).
-          </p>
-          <PhotoUploader
-            ids={proofPhotos[r.id] || []}
-            max={1}
-            label="Proof photo (1 photo)"
-            hint=""
-            onChange={(nextIds) =>
-              setProofPhotos((prev) => ({ ...prev, [r.id]: nextIds }))
-            }
-          />
+          <div className="shop-proof-bar">
+            {proofPhotos[r.id]?.length ? (
+              <div className="shop-proof-file">
+                <img src={imgSrc(proofPhotos[r.id][0])} alt="Proof" />
+                <div className="shop-proof-file-info">
+                  <span className="shop-proof-file-name">
+                    {proofMeta[r.id]?.name || 'handover photo'}
+                  </span>
+                  <span className="shop-proof-file-size">
+                    {(proofMeta[r.id]?.sizeBytes ?? 0) / 1048576 > 1
+                      ? ((proofMeta[r.id]?.sizeBytes ?? 0) / 1048576).toFixed(1) + ' MB'
+                      : ((proofMeta[r.id]?.sizeBytes ?? 0) / 1024).toFixed(0) + ' KB'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="shop-proof-remove"
+                  aria-label="Remove photo"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    setProofPhotos((prev) => {
+                      const next = { ...prev }
+                      delete next[r.id]
+                      return next
+                    })
+                    setProofMeta((prev) => {
+                      const next = { ...prev }
+                      delete next[r.id]
+                      return next
+                    })
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <label className="shop-proof-drop">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    void imgAdd(file).then(({ id, err }) => {
+                      e.target.value = ''
+                      if (err || !id) return
+                      setProofPhotos((prev) => ({ ...prev, [r.id]: [id] }))
+                      setProofMeta((prev) => ({
+                        ...prev,
+                        [r.id]: { name: file.name, sizeBytes: file.size },
+                      }))
+                    })
+                  }}
+                />
+                <Icon name="img" size="sm" style={{ flex: 'none', color: 'var(--muted)' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <b>Add handover photo</b>
+                  <span className="tiny muted">
+                    JPEG, PNG or WebP · up to 5 MB
+                  </span>
+                </div>
+              </label>
+            )}
+            <button
+              type="button"
+              className={`shop-proof-submit ${
+                !proofPhotos[r.id]?.length ? 'disabled' : ''
+              }`.trim()}
+              disabled={!proofPhotos[r.id]?.length}
+              onClick={() => {
+                setOpenMenuId(null)
+                respondSellerRequest(r.id, 'done', proofPhotos[r.id]?.[0] || null)
+              }}
+            >
+              {r.fulfillment === 'delivery'
+                ? 'Mark as delivered'
+                : 'Mark as picked up'}
+            </button>
+          </div>
         </div>
       )}
-
-      <div className="row wrap">
-        <button
-          type="button"
-          className="btn ghost sm"
-          onClick={() => openSellerRequestChat(r.id)}
-        >
-          <Icon name="msg" size="sm" />
-          Message
-        </button>
-        <button
-          type="button"
-          className="btn ghost sm"
-          onClick={() =>
+      {openReqSheetId === r.id && (
+        <ShopReqBottomSheet
+          onClose={() => setOpenReqSheetId(null)}
+          onMessage={() => openSellerRequestChat(r.id)}
+          onReport={() =>
             openModal({
               kind: 'order-report',
               orderId: r.orderId,
@@ -216,62 +445,27 @@ export function MyShopPage() {
               itemTitle: r.what,
             })
           }
-        >
-          <Icon name="flag" size="sm" />
-          Report buyer
-        </button>
-        {r.state === 'new' ? (
-          <>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => respondSellerRequest(r.id, 'accept')}
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => respondSellerRequest(r.id, 'decline')}
-            >
-              Decline
-            </button>
-          </>
-        ) : r.state === 'accepted' ? (
-          <>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={!(proofPhotos[r.id]?.length ?? false)}
-              onClick={() =>
-                respondSellerRequest(r.id, 'done', proofPhotos[r.id]?.[0] || null)
-              }
-            >
-              <Icon name="check" size="sm" />
-              Mark picked up
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => respondSellerRequest(r.id, 'undo')}
-            >
-              Undo
-            </button>
-          </>
-        ) : r.state === 'done' ? (
-          <span className="tiny muted">Completed</span>
-        ) : (
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => respondSellerRequest(r.id, 'undo')}
-          >
-            Undo
-          </button>
-        )}
-      </div>
+          onDecline={() => respondSellerRequest(r.id, 'decline')}
+          buyerName={r.who}
+          itemTitle={r.what}
+          canDecline={r.state === 'new'}
+        />
+      )}
     </div>
   )
+}
+
+  const shopTabs = [
+    ['overview', 'Overview', ''],
+    ['orders', 'Incoming orders', String(openReqs.length)],
+    [
+      'listings',
+      isStaffUser ? 'Official store products' : 'Listings',
+      String(totalListingsCount),
+    ],
+    ['reviews', 'Shop ratings', String(shopReviews.length)],
+  ] as const
+  const activeShopTab = shopTabs.find((t) => t[0] === shopTab) || shopTabs[0]
 
   return (
     <>
@@ -289,76 +483,75 @@ export function MyShopPage() {
             <RatingText kind="seller" targetKey={sellerKey} />
           </div>
         </div>
-        <div className="row wrap" style={{ gap: 8 }}>
-          {isStaffUser && (
-            <>
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => navigate('baoorders')}
-              >
-                <Icon name="bag" size="sm" />
-                Store orders
-              </button>
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => navigate('baostock')}
-              >
-                <Icon name="tag" size="sm" />
-                Store inventory
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className="btn yellow"
-            onClick={() => {
-              setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
-              setListStep(1)
-              navigate('create')
-            }}
-          >
-            <Icon name="plus" size="sm" />
-            {isStaffUser ? 'Admin | Sell an Item' : 'New listing'}
-          </button>
-        </div>
       </div>
 
       {/* Shop tabs */}
-      <div className="tabs shop-tabs" role="tablist" aria-label="My shop sections">
-        {(
-          [
-            ['overview', 'Overview', ''],
-            ['orders', 'Incoming orders', newCount ? `${newCount} new` : String(openReqs.length)],
-            [
-              'listings',
-              isStaffUser ? 'Official store products' : 'Listings',
-              String(totalListingsCount),
-            ],
-            ['reviews', 'Shop ratings', String(shopReviews.length)],
-          ] as const
-        ).map((t) => (
-          <button
-            key={t[0]}
-            type="button"
-            className={`tab ${shopTab === t[0] ? 'on' : ''}`.trim()}
-            role="tab"
-            aria-selected={shopTab === t[0]}
-            onClick={() => setShopTab(t[0])}
-          >
-            {t[1]}
-            {t[2] !== '' && (
-              <span
-                className={
-                  t[0] === 'orders' && newCount ? 'pill yellow' : 'tnum muted'
-                }
-              >
-                {t[0] === 'orders' && newCount ? t[2] : ` (${t[2]})`}
-              </span>
+      <div className="shop-tabs-desktop">
+        <div className="tabs" role="tablist" aria-label="My shop sections">
+          {shopTabs.map((t) => (
+            <button
+              key={t[0]}
+              type="button"
+              className={`tab ${shopTab === t[0] ? 'on' : ''}`.trim()}
+              role="tab"
+              aria-selected={shopTab === t[0]}
+              onClick={() => setShopTab(t[0])}
+            >
+              {t[1]}{' '}
+              {t[2] !== '' && (
+                <span className="tnum muted">
+                  ({t[2]})
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="shop-tabs-mobile orders-tab-dropdown" ref={shopTabDropdownRef}>
+        <button
+          type="button"
+          className="orders-tab-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={shopTabDropdownOpen}
+          onClick={(e) => {
+            e.stopPropagation()
+            setShopTabDropdownOpen((prev) => !prev)
+          }}
+        >
+          <span className="orders-tab-label">
+            {activeShopTab[1]}
+            {activeShopTab[2] !== '' && (
+              <span className="orders-tab-count">{activeShopTab[2]}</span>
             )}
-          </button>
-        ))}
+          </span>
+          <Icon name="chev" size="sm" className="orders-tab-chevron" />
+        </button>
+        {shopTabDropdownOpen && (
+          <div
+            className="orders-tab-menu"
+            role="listbox"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {shopTabs.map((t) => (
+              <button
+                key={t[0]}
+                type="button"
+                className={`orders-tab-option ${shopTab === t[0] ? 'active' : ''}`.trim()}
+                role="option"
+                aria-selected={shopTab === t[0]}
+                onClick={() => {
+                  setShopTab(t[0])
+                  setShopTabDropdownOpen(false)
+                }}
+              >
+                <span className="orders-tab-option-label">{t[1]}</span>
+                {t[2] !== '' && (
+                  <span className="orders-tab-option-count">({t[2]})</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Overview tab */}
@@ -444,7 +637,7 @@ export function MyShopPage() {
                     [
                       'Open orders',
                       String(openReqs.length),
-                      openReqs.length ? 'Waiting for you below' : 'Nothing waiting',
+                      openReqs.length ? 'Waiting in Incoming orders' : 'Nothing waiting',
                     ],
                     ['Completed pickups', String(completedCount), 'Confirmed on campus'],
                   ] as const)
@@ -498,59 +691,72 @@ export function MyShopPage() {
             )}
           </div>
 
-          {openReqs.length > 0 && (
-            <div className="card stack">
-              <div className="row between wrap">
-                <b>Incoming orders waiting for you ({openReqs.length})</b>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setShopTab('orders')}
-                >
-                  Open Incoming orders
-                </button>
-              </div>
-              {openReqs.slice(0, 3).map(renderReqRow)}
-            </div>
-          )}
-        </>
+          </>
       )}
 
       {/* Incoming orders tab */}
       {shopTab === 'orders' && (
-        <>
-          <div className="card stack">
-            <div className="row between wrap">
-              <div>
-                <b>Open orders and meetup requests</b>
-                <p className="small muted">
-                  Accept to confirm the campus meetup, or message the buyer to agree on a time.
-                </p>
-              </div>
-              <span className="pill">{openReqs.length} open</span>
-            </div>
-            {openReqs.length ? (
-              openReqs.map(renderReqRow)
-            ) : (
+        <div className="card shop-req-card">
+          <div className="shop-req-bar">
+            <div className="shop-req-title">
+              <b>Incoming orders</b>
               <p className="small muted">
-                No open requests right now. When a student reserves one of your items or services,
-                it appears here.
+                Accept to confirm the campus meetup, or message the buyer to agree on a time.
               </p>
-            )}
+            </div>
+            <div className="shop-req-seg" role="segmentgroup" aria-label="Request filter">
+              <button
+                type="button"
+                className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
+                aria-pressed={reqFilter === 'new'}
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setReqFilter('new')
+                }}
+              >
+                To accept · {newReqs.length}
+              </button>
+              <button
+                type="button"
+                className={`shop-req-seg-btn ${reqFilter === 'accepted' ? 'active' : ''}`.trim()}
+                aria-pressed={reqFilter === 'accepted'}
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setReqFilter('accepted')
+                }}
+              >
+                Awaiting pickup · {acceptedReqs.length}
+              </button>
+              <button
+                type="button"
+                className={`shop-req-seg-btn ${reqFilter === 'past' ? 'active' : ''}`.trim()}
+                aria-pressed={reqFilter === 'past'}
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setReqFilter('past')
+                }}
+              >
+                Past · {pastReqs.length}
+              </button>
+            </div>
           </div>
 
-          <div className="card stack">
-            <div className="row between wrap">
-              <b>Past requests</b>
-              <span className="tiny muted tnum">{pastReqs.length}</span>
+          <div className="shop-req-list">
+            <div className="shop-req-head">
+              <div className="col buyer">Buyer</div>
+              <div className="col item">Item</div>
+              <div className="col meetup">Meetup</div>
+              <div className="col total">Total</div>
+              <div className="col actions">Actions</div>
             </div>
-            {pastReqs.length ? (
-              pastReqs.map(renderReqRow)
+
+            {activeReqs.length > 0 ? (
+              activeReqs.map(renderReqRow)
             ) : (
-              <p className="small muted">Completed and declined requests are kept here.</p>
+              <p className="small muted">{emptyMsg}</p>
             )}
           </div>
-        </>
+        </div>
       )}
 
       {/* Listings tab */}
@@ -559,288 +765,244 @@ export function MyShopPage() {
           {/* Requirement #2: Official RTU Store products rendered in the clean table UI matching Your listings */}
           {isStaffUser && (
             <>
-              {editId && (
-                <form
-                  className="card stack"
-                  noValidate
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (
-                      saveOfficialProduct({
-                        id: editId,
-                        name: opName,
-                        tag: opType,
-                        price: Number(opPrice),
-                        stock: Number(opStock),
-                        desc: opDesc,
-                      })
-                    ) {
-                      setEditId(null)
-                      setOpName('')
-                      setOpType(activeTypeNames[0] || 'Uniform')
-                      setOpPrice('')
-                      setOpStock('')
-                      setOpDesc('')
-                    }
-                  }}
-                >
-                  <div className="row between wrap">
-                    <div>
-                      <b>Quick edit official store product</b>
-                      <p className="small muted">
-                        Changes show right away in the Official RTU Store, the category lists, and
-                        the marketplace counts.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={() => startEditListing(editId)}
-                    >
-                      Open full editor (photos & variations)
-                    </button>
-                  </div>
-                  <div className="grid2">
-                    <div className="field">
-                      <label htmlFor="op-n">Product name</label>
-                      <input
-                        className="input"
-                        id="op-n"
-                        value={opName}
-                        placeholder="Name of the item"
-                        onChange={(e) => setOpName(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="op-t">Type</label>
-                      <select
-                        className="input"
-                        id="op-t"
-                        value={opType}
-                        onChange={(e) => setOpType(e.target.value)}
-                      >
-                        {typeOptions.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="grid2">
-                    <div className="field">
-                      <label htmlFor="op-p">Price (₱)</label>
-                      <input
-                        className="input tnum"
-                        id="op-p"
-                        type="number"
-                        min="1"
-                        inputMode="numeric"
-                        value={opPrice}
-                        onChange={(e) => setOpPrice(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="op-s">In stock</label>
-                      <input
-                        className="input tnum"
-                        id="op-s"
-                        type="number"
-                        min="0"
-                        inputMode="numeric"
-                        value={opStock}
-                        readOnly
-                        title="Stock is changed in Store inventory"
-                      />
-                      <span className="tiny muted">
-                        Available now. Change stock in{' '}
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() => navigate('baostock')}
-                        >
-                          Store inventory
-                        </button>
-                        .
-                      </span>
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="op-d">Short description</label>
-                    <textarea
-                      className="input"
-                      id="op-d"
-                      placeholder="Sizes, edition or other details"
-                      value={opDesc}
-                      onChange={(e) => setOpDesc(e.target.value)}
-                    />
-                  </div>
-                  <div className="row" style={{ justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      onClick={() => setEditId(null)}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn">
-                      Save changes
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              <div className="card stack">
-                <div className="row between wrap">
-                  <div>
+              <div className="card stack shop-prod-card">
+                <div className="shop-prod-bar">
+                  <div className="shop-prod-title">
                     <b>Official RTU Store products</b>
                     <p className="small muted">
-                      Official products you have posted. Edit details, publish/hide, or remove an
-                      item at any time.
+                      Edit, hide, or remove the products you've posted.
                     </p>
                   </div>
-                  <div className="row wrap" style={{ gap: 8 }}>
+                  <div className="shop-req-seg" role="group" aria-label="Product filter">
                     <button
                       type="button"
-                      className="btn sm"
-                      onClick={() => {
-                        setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
-                        setListStep(1)
-                        navigate('create')
-                      }}
+                      className={`shop-req-seg-btn ${prodFilter === 'all' ? 'active' : ''}`.trim()}
+                      aria-pressed={prodFilter === 'all'}
+                      onClick={() => setProdFilter('all')}
                     >
-                      <Icon name="plus" size="sm" />
-                      Admin | Sell an Item
+                      All · {db.official.length}
                     </button>
                     <button
                       type="button"
-                      className="btn ghost sm"
-                      onClick={() => navigate('baostock')}
+                      className={`shop-req-seg-btn ${prodFilter === 'active' ? 'active' : ''}`.trim()}
+                      aria-pressed={prodFilter === 'active'}
+                      onClick={() => setProdFilter('active')}
                     >
-                      Store inventory
+                      On sale · {db.official.filter((p) => !p.hidden).length}
+                    </button>
+                    <button
+                      type="button"
+                      className={`shop-req-seg-btn ${prodFilter === 'hidden' ? 'active' : ''}`.trim()}
+                      aria-pressed={prodFilter === 'hidden'}
+                      onClick={() => setProdFilter('hidden')}
+                    >
+                      Hidden · {db.official.filter((p) => p.hidden).length}
                     </button>
                   </div>
                 </div>
 
                 {db.official.length ? (
-                  <div className="scroll-x">
-                    <table className="tbl">
-                      <thead>
-                        <tr>
-                          <th>Item</th>
-                          <th>Type</th>
-                          <th>Status</th>
-                          <th>Stock</th>
-                          <th>Reserved / Req</th>
-                          <th>Available</th>
-                          <th>Sold</th>
-                          <th>Views</th>
-                          <th>Price</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {db.official.map((p) => {
-                          const it = baoItemType(db.bao, p)
-                          const typeName = it ? it.name : p.tag || 'Official'
-                          const sl = sellerList.find((l) => l.lid === p.id)
-                          const itemViews = sl ? sl.views : 0
-                          const units = baoUnits(p)
-                          const onHand = units.reduce((a, u) => a + u.onHand, 0)
-                          const available = units.reduce((a, u) => a + u.available, 0)
-                          const reserved = units.reduce((a, u) => a + baoReserved(u), 0)
-                          const sold = salesIndex.get(p.id)?.units || 0
-                          return (
-                            <tr key={p.id}>
-                              <td>
-                                <ItemTitleWithVariant as="b" title={p.name} />
-                              </td>
-                              <td>
-                                <span
-                                  className={`pill ${
-                                    typeName === 'Uniform' ? 'blue' : ''
-                                  }`.trim()}
-                                >
-                                  {typeName}
+                  <div className="shop-prod-list">
+                    <div className="shop-prod-head">
+                      <div className="col item">Item</div>
+                      <div className="col status">Status</div>
+                      <div className="col available">Available</div>
+                      <div className="col sold">Sold</div>
+                      <div className="col price">Price</div>
+                      <div className="col shop-prod-actions">Actions</div>
+                    </div>
+                    {db.official
+                      .filter((p) => {
+                        if (prodFilter === 'active') return !p.hidden
+                        if (prodFilter === 'hidden') return p.hidden
+                        return true
+                      })
+                      .map((p) => {
+                      const it = baoItemType(db.bao, p)
+                      const typeName = it ? it.name : p.tag || 'Official'
+                      const sl = sellerList.find((l) => l.lid === p.id)
+                      const itemViews = sl ? sl.views : 0
+                      const units = baoUnits(p)
+                      const available = units.reduce((a, u) => a + u.available, 0)
+                      const reserved = units.reduce((a, u) => a + baoReserved(u), 0)
+                      const sold = salesIndex.get(p.id)?.units || 0
+                      const menuOpen = openProdMenuId === p.id
+                      const firstImg = p.imgs?.[0]
+                      return (
+                        <div
+                          key={p.id}
+                          className={`shop-prod-row ${menuOpen ? 'menu-open' : ''}`}
+                          style={
+                            menuOpen
+                              ? { position: 'relative', zIndex: 50 }
+                              : { position: 'relative', zIndex: 'auto' }
+                          }
+                        >
+                          <div className="col item">
+                            <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+                              <div className="shop-prod-thumb">
+                                {firstImg ? (
+                                  <img src={imgSrc(firstImg)} alt="Item" />
+                                ) : (
+                                  <div className="shop-prod-thumb-empty">
+                                    <Icon name={typeName === 'Uniform' ? 'shirt' : 'tag'} />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="shop-prod-item-info">
+                                <b style={{ overflowWrap: 'anywhere' }}>{p.name}</b>
+                                <span className="tiny muted shop-prod-subline shop-prod-hide-mobile">
+                                  {typeName} · {itemViews} views
                                 </span>
-                              </td>
-                              <td>
-                                <span className={`pill ${p.hidden ? 'yellow' : 'green'}`}>
-                                  {p.hidden ? 'Hidden' : 'On sale'}
-                                </span>
-                              </td>
-                              <td className="tnum" title={`${available} available + ${reserved} reserved = ${onHand} on hand`}>
-                                <b>{onHand}</b>
-                              </td>
-                              <td className="tnum">
-                                <span className={`pill ${reserved > 0 ? 'yellow' : ''}`.trim()}>
-                                  {reserved}
-                                </span>
-                              </td>
-                              <td className="tnum">
-                                <b style={{ color: available > 0 ? 'var(--green)' : 'var(--red)' }}>
-                                  {available}
-                                </b>
-                              </td>
-                              <td className="tnum">
-                                <span className={`pill ${sold > 0 ? 'blue' : ''}`.trim()}>
-                                  {sold}
-                                </span>
-                              </td>
-                              <td className="tnum">{itemViews}</td>
-                              <td className="tnum">{peso(p.price)}</td>
-                              <td>
-                                <div className="row wrap" style={{ gap: 6 }}>
-                                  <button
-                                    type="button"
-                                    className="btn ghost sm"
-                                    onClick={() => navigate(`product?id=${p.id}`)}
+                                <div className="shop-prod-price-status shop-prod-hide-desktop">
+                                  <b className="tnum shop-prod-price">{peso(p.price)}</b>
+                                  <span
+                                    className={`shop-status-dot ${
+                                      p.hidden ? 'hidden' : 'active'
+                                    }`}
                                   >
-                                    View
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn ghost sm"
-                                    onClick={() => {
-                                      setEditId(p.id)
-                                      setOpName(p.name)
-                                      setOpType(typeName)
-                                      setOpPrice(String(p.price))
-                                      setOpStock(String(p.left))
-                                      setOpDesc(p.desc || '')
-                                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                                    }}
-                                  >
-                                    Quick edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn ghost sm"
-                                    onClick={() => startEditListing(p.id)}
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn ghost sm"
-                                    onClick={() => toggleHideOfficialProduct(p.id)}
-                                  >
-                                    {p.hidden ? 'Publish' : 'Hide'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn danger sm"
-                                    onClick={() => deleteOfficialProduct(p.id)}
-                                  >
-                                    Remove
-                                  </button>
+                                    <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                                    {p.hidden ? 'Hidden' : 'On sale'}
+                                  </span>
                                 </div>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                <span className="shop-prod-meta shop-prod-hide-desktop">
+                                  {available} available
+                                  {reserved > 0 && (
+                                    <>
+                                      · <span className="shop-reserved-inline">{reserved} reserved</span>
+                                    </>
+                                  )}
+                                  · {sold} sold
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="col status shop-prod-hide-mobile">
+                            <span
+                              className={`shop-status-dot ${
+                                p.hidden ? 'hidden' : 'active'
+                              }`}
+                            >
+                              <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                              {p.hidden ? 'Hidden' : 'On sale'}
+                            </span>
+                          </div>
+                          <div className="col available shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Available</span>
+                            <div>
+                              <b className="tnum">{available.toLocaleString()}</b>
+                              {reserved > 0 && (
+                                <span className="shop-reserved-note">
+                                  {reserved} reserved
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="col sold shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Sold</span>
+                            <span className="tnum">{sold}</span>
+                          </div>
+                          <div className="col price shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Price</span>
+                            <b className="tnum">{peso(p.price)}</b>
+                          </div>
+                          <div className="col shop-prod-actions">
+                            <div className="shop-prod-more-wrap">
+                              <button
+                                type="button"
+                                className="shop-prod-more"
+                                aria-label="More actions"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+                                    setOpenProdMenuId(null)
+                                    setOpenBottomSheetId(p.id)
+                                  } else {
+                                    setOpenProdMenuId(menuOpen ? null : p.id)
+                                  }
+                                }}
+                              >
+                                •••
+                              </button>
+                              {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
+                                <div className="shop-prod-menu">
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    navigate(`product?id=${p.id}`)
+                                  }}
+                                >
+                                  <Icon name="external" size="sm" />
+                                  <span className="menu-item-label">View</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    startEditListing(p.id)
+                                  }}
+                                >
+                                  <Icon name="edit" size="sm" />
+                                  <span className="menu-item-label">Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    toggleHideOfficialProduct(p.id)
+                                  }}
+                                >
+                                  <Icon name={p.hidden ? 'eye' : 'eyeoff'} size="sm" />
+                                  <span className="menu-item-label">
+                                    {p.hidden ? 'Publish' : 'Hide'}
+                                  </span>
+                                </button>
+                                <hr className="shop-prod-menu-hr" />
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item shop-prod-menu-item-danger"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    deleteOfficialProduct(p.id)
+                                  }}
+                                >
+                                  <Icon name="trash" size="sm" />
+                                  <span className="menu-item-label">Remove</span>
+                                </button>
+                              </div>
+                            )}
+                            </div>
+                            {openBottomSheetId === p.id ? (
+                              <ShopProdBottomSheet
+                                onClose={() => setOpenBottomSheetId(null)}
+                                onEdit={() => {
+                                  setOpenBottomSheetId(null)
+                                  startEditListing(p.id)
+                                }}
+                                onView={() => {
+                                  setOpenBottomSheetId(null)
+                                  navigate(`product?id=${p.id}`)
+                                }}
+                                onToggleHide={() => {
+                                  setOpenBottomSheetId(null)
+                                  toggleHideOfficialProduct(p.id)
+                                }}
+                                onRemove={() => {
+                                  setOpenBottomSheetId(null)
+                                  deleteOfficialProduct(p.id)
+                                }}
+                                itemName={p.name}
+                                isHidden={!!p.hidden}
+                              />
+                            ) : null}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 ) : (
                   <p className="small muted">
@@ -848,6 +1010,18 @@ export function MyShopPage() {
                     product.
                   </p>
                 )}
+                <button
+                  type="button"
+                  className="btn shop-prod-bottom-cta shop-prod-hide-desktop"
+                  onClick={() => {
+                    setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
+                    setListStep(1)
+                    navigate('create')
+                  }}
+                >
+                  <Icon name="plus" size="sm" />
+                  Add product
+                </button>
               </div>
             </>
           )}
@@ -855,192 +1029,300 @@ export function MyShopPage() {
           {/* Standard Listings table (for students, or any additional services posted by staff) */}
           {(!isStaffUser ||
             sellerList.some((l) => !db.official.some((o) => o.id === l.lid))) && (
-            <div className="card stack">
-              <div className="row between wrap">
-                <div>
+            <div className="card stack shop-prod-card">
+              <div className="shop-prod-bar">
+                <div className="shop-prod-title">
                   <b>{isStaffUser ? 'Your services & other listings' : 'Your listings'}</b>
                   <p className="small muted">
                     Products and services you have posted. Edit details, pause or remove an item at
                     any time.
                   </p>
                 </div>
-                <div className="row wrap" style={{ gap: 8 }}>
+                <div className="shop-req-seg" role="group" aria-label="Listing filter">
                   <button
                     type="button"
-                    className="btn sm"
-                    onClick={() => {
-                      setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
-                      setListStep(1)
-                      navigate('create')
-                    }}
+                    className={`shop-req-seg-btn ${prodFilter === 'all' ? 'active' : ''}`.trim()}
+                    aria-pressed={prodFilter === 'all'}
+                    onClick={() => setProdFilter('all')}
                   >
-                    <Icon name="plus" size="sm" />
-                    {isStaffUser ? 'Admin | Sell an Item' : 'Add listing'}
+                    All · {studentListings.length}
                   </button>
-                  {sellerList.length > 0 && (
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => openModal({ kind: 'manage-listings' })}
-                    >
-                      Manage all
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${prodFilter === 'active' ? 'active' : ''}`.trim()}
+                    aria-pressed={prodFilter === 'active'}
+                    onClick={() => setProdFilter('active')}
+                  >
+                    Active · {studentListings.filter((l) => l.status === 'Active').length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${prodFilter === 'hidden' ? 'active' : ''}`.trim()}
+                    aria-pressed={prodFilter === 'hidden'}
+                    onClick={() => setProdFilter('hidden')}
+                  >
+                    Paused · {studentListings.filter((l) => l.status !== 'Active').length}
+                  </button>
                 </div>
               </div>
 
               {sellerList.filter((l) => !isStaffUser || !db.official.some((o) => o.id === l.lid))
                 .length ? (
-                <div className="scroll-x">
-                  <table className="tbl">
-                    <thead>
-                      <tr>
-                        <th>Item</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Stock</th>
-                        <th>Reserved / Req</th>
-                        <th>Available</th>
-                        <th>Sold</th>
-                        <th>Views</th>
-                        <th>Price</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sellerList.map((l, i) => {
-                        if (isStaffUser && db.official.some((o) => o.id === l.lid)) return null
-                        const p = l.lid ? byId(l.lid) : undefined
-                        const sv = p && isSvc(p)
-                        const available = sv ? null : p ? p.left : 0
-                        const reserved = l.lid
-                          ? db.txn
-                              .filter(
-                                (t) =>
-                                  t.status === 'Pending' || t.status === 'Confirmed',
-                              )
-                              .reduce(
-                                (acc, t) =>
-                                  acc +
-                                  (t.lines || [])
-                                    .filter((ln) => ln.pid === l.lid)
-                                    .reduce((s, ln) => s + ln.qty, 0),
-                                0,
-                              )
-                          : 0
-                        const sold = l.lid ? salesIndex.get(l.lid)?.units || 0 : 0
-                        const totalStock =
-                          available === null ? null : available + reserved
-                        return (
-                          <tr key={`${l.lid || l.name}-${i}`}>
-                            <td>
-                              <ItemTitleWithVariant as="b" title={l.name} />
-                            </td>
-                            <td>
-                              <span className={`pill ${sv ? 'purple' : ''}`.trim()}>
-                                {sv ? 'Service' : 'Product'}
-                              </span>
-                            </td>
-                            <td>
-                              <span
-                                className={`pill ${
-                                  l.status === 'Active'
-                                    ? 'green'
-                                    : l.status === 'Rejected' || l.status === 'Removed'
-                                      ? 'red'
-                                      : 'yellow'
-                                }`}
-                              >
-                                {l.status}
-                              </span>
-                            </td>
-                            <td className="tnum">
-                              {sv ? (
-                                <span className="tiny muted">By schedule</span>
+                <div className="shop-prod-list">
+                  <div className="shop-prod-head">
+                    <div className="col item">Item</div>
+                    <div className="col status">Status</div>
+                    <div className="col available">Available</div>
+                    <div className="col sold">Sold</div>
+                    <div className="col price">Price</div>
+                    <div className="col shop-prod-actions">Actions</div>
+                  </div>
+                  {sellerList
+                    .filter((l) => {
+                      if (isStaffUser && db.official.some((o) => o.id === l.lid)) return false
+                      if (prodFilter === 'active') return l.status === 'Active'
+                      if (prodFilter === 'hidden') return l.status !== 'Active'
+                      return true
+                    })
+                    .map((l, i) => {
+                    const p = l.lid ? byId(l.lid) : undefined
+                    const sv = p && isSvc(p)
+                    const available = sv ? null : p ? p.left : 0
+                    const reserved = l.lid
+                      ? db.txn
+                          .filter(
+                            (t) =>
+                              t.status === 'Pending' || t.status === 'Confirmed',
+                          )
+                          .reduce(
+                            (acc, t) =>
+                              acc +
+                              (t.lines || [])
+                                .filter((ln) => ln.pid === l.lid)
+                                .reduce((s, ln) => s + ln.qty, 0),
+                            0,
+                          )
+                      : 0
+                    const sold = l.lid ? salesIndex.get(l.lid)?.units || 0 : 0
+                    const menuOpen = openProdMenuId === `${l.lid || l.name}-${i}`
+                    const firstImg = p?.imgs?.[0]
+                    return (
+                      <div
+                        key={`${l.lid || l.name}-${i}`}
+                        className={`shop-prod-row ${menuOpen ? 'menu-open' : ''}`}
+                        style={
+                          menuOpen
+                            ? { position: 'relative', zIndex: 50 }
+                            : { position: 'relative', zIndex: 'auto' }
+                        }
+                      >
+                        <div className="col item">
+                          <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+                            <div className="shop-prod-thumb">
+                              {firstImg ? (
+                                <img src={imgSrc(firstImg)} alt="Item" />
                               ) : (
-                                <b>{totalStock}</b>
+                                <div className="shop-prod-thumb-empty">
+                                  <Icon name={sv ? 'print' : 'tag'} />
+                                </div>
                               )}
-                            </td>
-                            <td className="tnum">
-                              <span className={`pill ${reserved > 0 ? 'yellow' : ''}`.trim()}>
-                                {reserved}
+                            </div>
+                            <div className="shop-prod-item-info">
+                              <b style={{ overflowWrap: 'anywhere' }}>{l.name}</b>
+                              <span className="tiny muted shop-prod-subline shop-prod-hide-mobile">
+                                {sv ? 'Service' : 'Product'} · {l.views} views
                               </span>
-                            </td>
-                            <td className="tnum">
-                              {sv ? (
-                                <span className="tiny muted">Open</span>
-                              ) : (
-                                <b
-                                  style={{
-                                    color:
-                                      (available || 0) > 0 ? 'var(--green)' : 'var(--red)',
-                                  }}
+                              <div className="shop-prod-price-status shop-prod-hide-desktop">
+                                <b className="tnum shop-prod-price">{peso(l.price)}</b>
+                                <span
+                                  className={`shop-status-dot ${
+                                    l.status === 'Active' ? 'active' : 'inactive'
+                                  }`}
                                 >
-                                  {available}
-                                </b>
-                              )}
-                            </td>
-                            <td className="tnum">
-                              <span className={`pill ${sold > 0 ? 'blue' : ''}`.trim()}>
-                                {sold}
-                              </span>
-                            </td>
-                            <td className="tnum">{l.views}</td>
-                            <td className="tnum">{peso(l.price)}</td>
-                            <td>
-                              <div className="row wrap" style={{ gap: 6 }}>
-                                {l.lid && (
+                                  <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                                  {l.status}
+                                </span>
+                              </div>
+                              <span className="shop-prod-meta shop-prod-hide-desktop">
+                                {sv ? (
+                                  <>By schedule · {sold} sold</>
+                                ) : (
                                   <>
-                                    <button
-                                      type="button"
-                                      className="btn ghost sm"
-                                      onClick={() => navigate(`product?id=${l.lid}`)}
-                                    >
-                                      View
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn ghost sm"
-                                      onClick={() => startEditListing(l.lid!)}
-                                    >
-                                      Edit
-                                    </button>
+                                    {available?.toLocaleString()} available
+                                    {reserved > 0 && (
+                                      <>
+                                        · <span className="shop-reserved-inline">{reserved} reserved</span>
+                                      </>
+                                    )}
+                                    · {sold} sold
                                   </>
                                 )}
-                                {(l.status === 'Active' || l.status === 'Paused') && (
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="col status shop-prod-hide-mobile">
+                          <span
+                            className={`shop-status-dot ${
+                              l.status === 'Active' ? 'active' : 'inactive'
+                            }`}
+                          >
+                            <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                            {l.status}
+                          </span>
+                        </div>
+                        <div className="col available shop-prod-hide-mobile">
+                          <span className="shop-prod-stat-label">Available</span>
+                          <div>
+                            {sv ? (
+                              <span className="tiny muted">By schedule</span>
+                            ) : (
+                              <>
+                                <b className="tnum">{available?.toLocaleString()}</b>
+                                {reserved > 0 && (
+                                  <span className="shop-reserved-note">
+                                    {reserved} reserved
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div className="col sold shop-prod-hide-mobile">
+                          <span className="shop-prod-stat-label">Sold</span>
+                          <span className="tnum">{sold}</span>
+                        </div>
+                        <div className="col price shop-prod-hide-mobile">
+                          <span className="shop-prod-stat-label">Price</span>
+                          <b className="tnum">{peso(l.price)}</b>
+                        </div>
+                        <div className="col shop-prod-actions">
+                          <div className="shop-prod-more-wrap">
+                            <button
+                              type="button"
+                              className="shop-prod-more"
+                              aria-label="More actions"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+                                  setOpenProdMenuId(null)
+                                  setOpenBottomSheetId(`${l.lid || l.name}-${i}`)
+                                } else {
+                                  setOpenProdMenuId(
+                                    menuOpen ? null : `${l.lid || l.name}-${i}`,
+                                  )
+                                }
+                              }}
+                            >
+                              •••
+                            </button>
+                          {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
+                            <div className="shop-prod-menu">
+                              {l.lid && (
+                                <>
                                   <button
                                     type="button"
-                                    className="btn ghost sm"
-                                    onClick={() => toggleSellerListingPause(i)}
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      navigate(`product?id=${l.lid}`)
+                                    }}
                                   >
-                                    {l.status === 'Active' ? 'Pause' : 'Resume'}
+                                    <Icon name="external" size="sm" />
+                                    <span className="menu-item-label">View</span>
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="btn danger sm"
-                                  onClick={() => deleteSellerListing(i)}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      startEditListing(l.lid!)
+                                    }}
+                                  >
+                                    <Icon name="edit" size="sm" />
+                                    <span className="menu-item-label">Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      toggleSellerListingPause(i)
+                                    }}
+                                  >
+                                    <Icon name="x" size="sm" />
+                                    <span className="menu-item-label">
+                                      {l.status === 'Active' ? 'Pause' : 'Resume'}
+                                    </span>
+                                  </button>
+                                  <hr className="shop-prod-menu-hr" />
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item shop-prod-menu-item-danger"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      deleteSellerListing(i)
+                                    }}
+                                  >
+                                    <Icon name="trash" size="sm" />
+                                    <span className="menu-item-label">Remove</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          </div>
+                          {openBottomSheetId === `${l.lid || l.name}-${i}` ? (
+                            <ShopProdBottomSheet
+                              onClose={() => setOpenBottomSheetId(null)}
+                              onEdit={() => {
+                                setOpenBottomSheetId(null)
+                                startEditListing(l.lid!)
+                              }}
+                              onView={() => {
+                                setOpenBottomSheetId(null)
+                                navigate(`product?id=${l.lid}`)
+                              }}
+                              onToggleHide={() => {
+                                setOpenBottomSheetId(null)
+                                toggleSellerListingPause(i)
+                              }}
+                              onRemove={() => {
+                                setOpenBottomSheetId(null)
+                                deleteSellerListing(i)
+                              }}
+                              itemName={l.name}
+                              isHidden={l.status !== 'Active'}
+                              isStudentListing
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
-              ) : (
-                <p className="small muted">
-                  You have no listings yet. Use “Sell an item” to post your first product or
-                  service.
-                </p>
+                ) : (
+                  <p className="small muted">
+                    You have no listings yet. Use “Sell an item” to post your first product or
+                    service.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn shop-prod-bottom-cta shop-prod-hide-desktop"
+                  onClick={() => {
+                    setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
+                    setListStep(1)
+                    navigate('create')
+                  }}
+                >
+                  <Icon name="plus" size="sm" />
+                  {isStaffUser ? 'Admin | Sell an Item' : 'Add listing'}
+                </button>
+              </div>
               )}
             </div>
           )}
-        </div>
-      )}
 
       {/* Shop ratings tab */}
       {shopTab === 'reviews' && (
@@ -1172,4 +1454,155 @@ export function MyShopPage() {
 
 function rDateSuffix(edited?: number | null): string {
   return edited ? ' · edited' : ''
+}
+
+function ShopProdBottomSheet({
+  onClose,
+  onEdit,
+  onView,
+  onToggleHide,
+  onRemove,
+  itemName,
+  isHidden,
+  isStudentListing,
+}: {
+  onClose: () => void
+  onEdit: () => void
+  onView: () => void
+  onToggleHide: () => void
+  onRemove: () => void
+  itemName: string
+  isHidden: boolean
+  isStudentListing?: boolean
+}) {
+  return createPortal(
+    <div className="shop-prod-bottom-sheet">
+      <div className="shop-prod-bottom-sheet-backdrop" onClick={onClose} />
+      <div className="shop-prod-bottom-sheet-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="shop-prod-bottom-sheet-handle" />
+        <div className="shop-prod-bottom-sheet-title">{itemName}</div>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onEdit()
+          }}
+        >
+          <Icon name="edit" size="sm" />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onView()
+          }}
+        >
+          <Icon name="external" size="sm" />
+          <span>View listing</span>
+        </button>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onToggleHide()
+          }}
+        >
+          <Icon name={isHidden ? 'eye' : 'eyeoff'} size="sm" />
+          <span>{isStudentListing ? (isHidden ? 'Resume' : 'Pause') : (isHidden ? 'Publish' : 'Hide')}</span>
+        </button>
+        <hr className="shop-prod-bottom-sheet-divider" />
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item shop-prod-bottom-sheet-item-danger"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onRemove()
+          }}
+        >
+          <Icon name="trash" size="sm" />
+          <span>Remove</span>
+        </button>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function ShopReqBottomSheet({
+  onClose,
+  onMessage,
+  onReport,
+  onDecline,
+  buyerName,
+  itemTitle,
+  canDecline,
+}: {
+  onClose: () => void
+  onMessage: () => void
+  onReport: () => void
+  onDecline: () => void
+  buyerName: string
+  itemTitle: string
+  canDecline: boolean
+}) {
+  return createPortal(
+    <div className="shop-prod-bottom-sheet">
+      <div className="shop-prod-bottom-sheet-backdrop" onClick={onClose} />
+      <div className="shop-prod-bottom-sheet-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="shop-prod-bottom-sheet-handle" />
+        <div className="shop-prod-bottom-sheet-title">{buyerName}</div>
+        <span className="tiny muted">{itemTitle}</span>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onMessage()
+          }}
+        >
+          <Icon name="msg" size="sm" />
+          <span>Message</span>
+        </button>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onReport()
+          }}
+        >
+          <Icon name="flag" size="sm" />
+          <span>Report buyer</span>
+        </button>
+        {canDecline && (
+          <>
+            <hr className="shop-prod-bottom-sheet-divider" />
+            <button
+              type="button"
+              className="shop-prod-bottom-sheet-item shop-prod-bottom-sheet-item-danger"
+              onClick={(e) => {
+                e.stopPropagation()
+                onClose()
+                onDecline()
+              }}
+            >
+              <Icon name="x" size="sm" />
+              <span className="menu-item-label">Decline</span>
+            </button>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body
+  )
 }

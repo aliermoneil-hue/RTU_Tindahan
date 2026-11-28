@@ -2,6 +2,7 @@
   flex: 1;
   min-height: 100dvh;
   box-sizing: border-box;
+  padding-top: 80px;
   padding-bottom: 64px;
   background-color: var(--bg, #f4f6fa);
 }
@@ -11,4 +12,17 @@
 .public-main.is-landing {
   min-height: 0;
   padding-bottom: 0;
+}
+
+/* Mobile: smaller navbar height on narrow viewports */
+@media (max-width: 900px) {
+  .public-main {
+    padding-top: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  .public-main {
+    padding-top: 56px;
+  }
 }

@@ -1422,7 +1422,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const toggleFav = useCallback(
     (productId: string) => {
       if (!currentAccount) {
-        setActiveModal({ kind: 'gate', route: 'browse', why: 'save items to your favorites', after: 'browse' })
+        const productRoute = window.location.hash.startsWith('#/product')
+          ? `product?id=${productId}`
+          : 'browse'
+        setActiveModal({ kind: 'gate', route: productRoute === 'browse' ? 'browse' : 'product', why: 'save items to your favorites', after: productRoute })
         return
       }
       const had = currentAccount.favs.includes(productId)
@@ -1444,7 +1447,14 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
   const toggleSellerFav = useCallback(
     (sellerKey: string) => {
-      if (!currentAccount || !sellerKey || sellerKey === currentAccount.email) return
+      if (!currentAccount || !sellerKey || sellerKey === currentAccount.email) {
+        if (!currentAccount && sellerKey) {
+          const hashPath = window.location.hash.replace(/^#\/?/, '')
+          const productRoute = hashPath.startsWith('product') ? hashPath : 'browse'
+          setActiveModal({ kind: 'gate', route: productRoute === 'browse' ? 'browse' : 'product', why: 'save this seller to your favorites', after: productRoute })
+        }
+        return
+      }
       const had = currentAccount.sfavs.includes(sellerKey)
       if (!had) playHeart()
       setDb((prev) => ({
@@ -1514,7 +1524,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const addToCart = useCallback(
     (id: string, qty: number, vid = '', fulfillment?: ChosenFulfillment): boolean => {
       if (!currentAccount) {
-        setActiveModal({ kind: 'gate', route: 'cart', why: 'use your request cart', after: 'cart' })
+        const productRoute = window.location.hash.startsWith('#/product')
+          ? `product?id=${id}`
+          : 'cart'
+        setActiveModal({ kind: 'gate', route: productRoute === 'cart' ? 'cart' : 'product', why: 'use your request cart', after: productRoute })
         return false
       }
       const p = byId(id)
@@ -2353,6 +2366,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           o.proofPhoto = proofImgId
           o.proofAt = nowIso
           o.proofBy = buyer.name
+          o.proofRole = 'buyer'
         }
         const ow = o.sellerEmail ? next.accounts.find((a) => a.email === o.sellerEmail) : undefined
         const r = ow?.sellerReq.find((x) => x.orderId === o.id)
@@ -2362,6 +2376,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             r.proofPhoto = proofImgId
             r.proofAt = nowIso
             r.proofBy = buyer.name
+            r.proofRole = 'buyer'
           }
           ow.notifs.unshift({
             t: `${buyer.name} confirmed pickup for ${o.id}${proofImgId ? ' with a meetup proof photo' : ''}.`,
@@ -2375,11 +2390,19 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         if (tx && tx.status !== 'Completed') {
           tx.status = 'Completed'
           tx.updated = nowIso
+          if (proofImgId) {
+            tx.proofPhoto = proofImgId
+            tx.proofAt = nowIso
+            tx.proofBy = buyer.name
+            tx.proofRole = 'buyer'
+          }
           tx.history.push({
             status: 'Completed',
             ts: tx.updated,
             by: buyer.name,
-            note: proofImgId ? `${TX_NOTE.Completed} (Proof photo attached)` : TX_NOTE.Completed,
+            note: proofImgId
+              ? 'Pickup confirmed by Buyer (Proof photo attached)'
+              : 'Pickup confirmed by Buyer',
           })
         }
         return next
@@ -3087,6 +3110,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         const was = r.state
         const buyer = next.accounts.find((a) => a.email === r.buyerEmail)
         const o = buyer?.orders.find((x) => x.id === r.orderId)
+        const nowIso = new Date().toISOString()
 
         const adjustStock = (sign: 1 | -1) => {
           if (!o) return
@@ -3135,12 +3159,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             })
           }
         } else if (action === 'done') {
-          const nowIso = new Date().toISOString()
           r.state = 'done'
           if (proofImgId) {
             r.proofPhoto = proofImgId
             r.proofAt = nowIso
             r.proofBy = seller.name
+            r.proofRole = 'seller'
           }
           if (o && buyer) {
             o.status = 'Completed'
@@ -3150,6 +3174,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               o.proofPhoto = proofImgId
               o.proofAt = nowIso
               o.proofBy = seller.name
+              o.proofRole = 'seller'
             }
             buyer.notifs.unshift({
               t: `Pickup confirmed for ${o.id}${proofImgId ? ' with a meetup proof photo' : ''}.`,
@@ -3182,11 +3207,19 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           if (tx && targetTxStatus && tx.status !== targetTxStatus) {
             tx.status = targetTxStatus
             tx.updated = new Date().toISOString()
+            if (proofImgId && targetTxStatus === 'Completed') {
+              tx.proofPhoto = proofImgId
+              tx.proofAt = nowIso
+              tx.proofBy = seller.name
+              tx.proofRole = 'seller'
+            }
             tx.history.push({
               status: targetTxStatus,
               ts: tx.updated,
               by: seller.name,
-              note: TX_NOTE[targetTxStatus],
+              note: proofImgId && targetTxStatus === 'Completed'
+                ? 'Pickup confirmed by Seller (Proof photo attached)'
+                : 'Pickup confirmed by Seller',
             })
           }
         }
@@ -4499,7 +4532,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
   const openSellerConversation = useCallback(
     (sellerEmail: string | null, productId?: string) => {
-      if (!currentAccount) return
+      if (!currentAccount) {
+        const hashPath = window.location.hash.replace(/^#\/?/, '')
+        const productRoute = hashPath.startsWith('product') ? hashPath : (productId ? `product?id=${productId}` : 'browse')
+        setActiveModal({ kind: 'gate', route: productRoute, why: 'message this seller', after: productRoute })
+        return
+      }
       if (!sellerEmail) {
         toast('That seller is no longer available.')
         return

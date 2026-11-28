@@ -138,11 +138,9 @@ export function LandingPage() {
         const acct = skey && skey !== 'official' ? acctByEmail(skey) : undefined
         const r = ratingOf('seller', skey || seller.name)
         return (
-          <button
+          <div
             key={`${suffix}-${seller.name}`}
-            type="button"
             className="seller-marquee-item"
-            onClick={() => navigate('student-sellers')}
           >
             <span className="seller-avatar">
               {acct?.avatar ? (
@@ -159,7 +157,7 @@ export function LandingPage() {
                   : `${seller.count} listings`}
               </span>
             </div>
-          </button>
+          </div>
         )
       })}
     </div>

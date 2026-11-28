@@ -68,6 +68,7 @@ export const ICON_PATHS = {
   sliders: "<path d=\"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4\"/>",
   trash: "<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>",
   edit: "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/>",
+  external: "<rect x=\"3\" y=\"3\" width=\"13\" height=\"13\" rx=\"2\"/><path d=\"M16 3h4v4M20 3L15 8\"/>",
   logout: "<path d=\"M9 4H5v16h4\"/><path d=\"M16 8l4 4-4 4M20 12H9\"/>",
   dots: "<circle cx=\"5\" cy=\"12\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19\" cy=\"12\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/>",
 } as const

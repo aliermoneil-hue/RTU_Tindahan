@@ -179,7 +179,7 @@ body:hover::-webkit-scrollbar-thumb:active {
 /* Mobile drawer (<= 900px): stack sidebar drawer over page content */
 @media (max-width: 900px) {
   .app {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .main {

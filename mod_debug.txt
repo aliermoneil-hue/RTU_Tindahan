@@ -1,0 +1,678 @@
+﻿   1: import { useEffect, useState, useRef } from 'react'
+   2: import { createPortal } from 'react-dom'
+   3: import { Icon } from '@/common/components/Icon'
+   4: import type { IconName } from '@/common/components/icons'
+   5: import { navigate } from '@/common/router/router'
+   6: import { catOf, peso, subOf } from '../../constants'
+   7: import { useTindahan } from '../../context/TindahanContext'
+   8: import { IMG_RULES, imgSrc, imgsOf } from '../../imageStore'
+   9: import './ModerationPage.css'
+  10: 
+  11: export function ModerationPage() {
+  12:   const {
+  13:     db,
+  14:     isStaffUser,
+  15:     modTab,
+  16:     setModTab,
+  17:     selectedFlagId,
+  18:     setSelectedFlagId,
+  19:     decideFlag,
+  20:     reopenFlag,
+  21:     adminPauseListing,
+  22:     adminResumeListing,
+  23:     adminRemoveListing,
+  24:     openModal,
+  25:   } = useTindahan()
+  26: 
+  27:   const [modNote, setModNote] = useState('')
+  28:   const [activeImgIdx, setActiveImgIdx] = useState(0)
+  29:   const [lightboxOpen, setLightboxOpen] = useState(false)
+  30:   const detailRef = useRef<HTMLDivElement>(null)
+  31: 
+  32:   const [isMobile, setIsMobile] = useState(false)
+  33: 
+  34:   useEffect(() => {
+  35:     if (typeof window === 'undefined') return
+  36:     const media = window.matchMedia('(max-width: 1000px)')
+  37:     const handler = (e: MediaQueryListEvent) => {
+  38:       setIsMobile(e.matches)
+  39:     }
+  40:     setIsMobile(media.matches)
+  41:     media.addEventListener('change', handler)
+  42:     return () => media.removeEventListener('change', handler)
+  43:   }, [])
+  44: 
+  45:   const openFlags = db.flags.filter((f) => f.state === 'open')
+  46:   const doneFlags = db.flags.filter((f) => f.state !== 'open')
+  47:   const list = modTab === 'open' ? openFlags : doneFlags
+  48:   const f = list.find((x) => x.id === selectedFlagId) || list[0]
+  49:   const lst = f ? db.userListings.find((l) => l.lid === f.lid) : undefined
+  50:   const p = lst?.product
+  51: 
+  52:   // Reset image index when switching selected flag
+  53:   useEffect(() => {
+  54:     setActiveImgIdx(0)
+  55:     setLightboxOpen(false)
+  56:   }, [f?.id])
+  57: 
+  58:   const submittedImgIds = p ? imgsOf(p) : []
+  59:   const submittedUrls = submittedImgIds.map((id) => imgSrc(id)).filter(Boolean)
+  60:   const safeIdx =
+  61:     submittedUrls.length > 0 ? Math.min(activeImgIdx, submittedUrls.length - 1) : 0
+  62:   const currentImgUrl = submittedUrls[safeIdx] || ''
+  63: 
+  64:   // Lightbox keyboard nav + background scroll lock
+  65:   useEffect(() => {
+  66:     if (!lightboxOpen) return
+  67:     const onKeyDown = (e: KeyboardEvent) => {
+  68:       if (e.key === 'Escape') {
+  69:         setLightboxOpen(false)
+  70:       } else if (submittedUrls.length > 1 && e.key === 'ArrowLeft') {
+  71:         e.preventDefault()
+  72:         setActiveImgIdx((idx) => (idx - 1 + submittedUrls.length) % submittedUrls.length)
+  73:       } else if (submittedUrls.length > 1 && e.key === 'ArrowRight') {
+  74:         e.preventDefault()
+  75:         setActiveImgIdx((idx) => (idx + 1) % submittedUrls.length)
+  76:       }
+  77:     }
+  78:     window.addEventListener('keydown', onKeyDown)
+  79: 
+  80:     // Lock background scroll
+  81:     const targets: HTMLElement[] = []
+  82:     const rootEl = document.documentElement
+  83:     const bodyEl = document.body
+  84:     const mainEl = document.querySelector('main, .app-main, .shell-main') as HTMLElement | null
+  85:     if (rootEl) targets.push(rootEl)
+  86:     if (bodyEl) targets.push(bodyEl)
+  87:     if (mainEl) targets.push(mainEl)
+  88: 
+  89:     const saved: string[] = targets.map((el) => el.style.overflow)
+  90:     targets.forEach((el) => {
+  91:       el.style.overflow = 'hidden'
+  92:     })
+  93: 
+  94:     return () => {
+  95:       window.removeEventListener('keydown', onKeyDown)
+  96:       targets.forEach((el, idx) => {
+  97:         el.style.overflow = saved[idx] ?? ''
+  98:       })
+  99:     }
+ 100:   }, [lightboxOpen, submittedUrls.length])
+ 101: 
+ 102:   if (!isStaffUser) {
+ 103:     return (
+ 104:       <div className="card stack">
+ 105:         <b>This page is for RTU staff accounts only.</b>
+ 106:       </div>
+ 107:     )
+ 108:   }
+ 109: 
+ 110:   const stats: [string, number][] = [
+ 111:     ['Waiting for approval', openFlags.length],
+ 112:     ['Approved', db.flags.filter((x) => x.state === 'approved').length],
+ 113:     ['Rejected', db.flags.filter((x) => x.state === 'removed').length],
+ 114:     ['Members', db.accounts.filter((a) => a.role !== 'moderator').length],
+ 115:   ]
+ 116: 
+ 117:   const labelFor = (x: (typeof db.flags)[number]) =>
+ 118:     x.state === 'open'
+ 119:       ? x.pri
+ 120:       : x.state === 'approved'
+ 121:         ? 'Approved'
+ 122:         : x.state === 'removed'
+ 123:           ? 'Rejected'
+ 124:           : 'Needs review'
+ 125: 
+ 126:   return (
+ 127:     <>
+ 128:       <div className="row between wrap">
+ 129:         <div>
+ 130:           <span className="eyebrow">STAFF Â· LISTING APPROVAL</span>
+ 131:           <h1>Approve student listings</h1>
+ 132:           <p className="muted small">
+ 133:             Every new listing waits here. Inspect the submitted photos and details before approving
+ 134:             or rejecting.
+ 135:           </p>
+ 136:         </div>
+ 137:         <span className="row">
+ 138:           <button
+ 139:             type="button"
+ 140:             className="btn ghost"
+ 141:             onClick={() => openModal({ kind: 'modguide' })}
+ 142:           >
+ 143:             Approval guide
+ 144:           </button>
+ 145:           <button
+ 146:             type="button"
+ 147:             className="btn"
+ 148:             onClick={() => navigate('staff')}
+ 149:           >
+ 150:             Staff tools
+ 151:           </button>
+ 152:         </span>
+ 153:       </div>
+ 154: 
+ 155:       <div className="mod-stats">
+ 156:         {stats.map((x) => (
+ 157:           <div key={x[0]} className="card flat stack" style={{ gap: 2 }}>
+ 158:             <span className="small muted">{x[0]}</span>
+ 159:             <b className="tnum" style={{ fontSize: 24 }}>
+ 160:               {x[1]}
+ 161:             </b>
+ 162:           </div>
+ 163:         ))}
+ 164:       </div>
+ 165: 
+ 166:       <div className="tabs" role="tablist">
+ 167:         {(
+ 168:           [
+ 169:             ['open', 'Waiting', openFlags.length],
+ 170:             ['done', 'Decided', doneFlags.length],
+ 171:           ] as const
+ 172:         ).map((t) => (
+ 173:           <button
+ 174:             key={t[0]}
+ 175:             type="button"
+ 176:             className={`tab ${modTab === t[0] ? 'on' : ''}`.trim()}
+ 177:             role="tab"
+ 178:             aria-selected={modTab === t[0]}
+ 179:             onClick={() => {
+ 180:               setModTab(t[0])
+ 181:               const targetList = t[0] === 'open' ? openFlags : doneFlags
+ 182:               setSelectedFlagId(targetList[0]?.id || null)
+ 183:               setModNote('')
+ 184:             }}
+ 185:           >
+ 186:             {t[1]} <span className="tnum">({t[2]})</span>
+ 187:           </button>
+ 188:         ))}
+ 189:       </div>
+ 190: 
+ 191:       {!list.length ? (
+ 192:         <div
+ 193:           className="card stack"
+ 194:           style={{ alignItems: 'center', textAlign: 'center', padding: 40 }}
+ 195:         >
+ 196:           <span style={{ color: 'var(--green)' }}>
+ 197:             <Icon name="shield" />
+ 198:           </span>
+ 199:           <b>{modTab === 'open' ? 'Nothing is waiting' : 'No decisions yet'}</b>
+ 200:           <p className="small muted" style={{ maxWidth: '48ch' }}>
+ 201:             {modTab === 'open'
+ 202:               ? 'When a student submits a listing, it shows up here for you to approve or reject.'
+ 203:               : 'Approved and rejected listings are kept here.'}
+ 204:           </p>
+ 205:         </div>
+ 206:       ) : (
+ 207:         <div className="mod-two two">
+ 208:           <div className="mod-queue-col stack" style={{ gap: 8 }}>
+ 209:             {list.map((x) => {
+ 210:               const rowListing = db.userListings.find((l) => l.lid === x.lid)?.product
+ 211:               const rowImgs = rowListing ? imgsOf(rowListing) : []
+ 212:               const rowThumb = rowImgs.length ? imgSrc(rowImgs[0]) : ''
+ 213:               return (
+ 214:                 <button
+ 215:                   key={x.id}
+ 216:                   type="button"
+ 217:                   className={`mod-queue-item card flat stack${f && f.id === x.id ? ' active' : ''}`.trim()}
+ 218:                   onClick={() => {
+ 219:                     setSelectedFlagId(x.id)
+ 220:                     setModNote('')
+ 221:                     if (isMobile) {
+ 222:                       detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+ 223:                     }
+ 224:                   }}
+ 225:                 >
+ 226:                   <div className="row between">
+ 227:                     <span className="tiny muted">{x.id}</span>
+ 228:                     <span
+ 229:                       className={`pill ${
+ 230:                         x.state === 'approved'
+ 231:                           ? 'green'
+ 232:                           : x.state === 'removed'
+ 233:                             ? 'red'
+ 234:                             : x.risky
+ 235:                               ? 'red'
+ 236:                               : 'yellow'
+ 237:                       }`}
+ 238:                     >
+ 239:                       {labelFor(x)}
+ 240:                     </span>
+ 241:                   </div>
+ 242:                   <div className="row" style={{ gap: 10 }}>
+ 243:                     <div
+ 244:                       className={`photo ${rowListing?.tone || 't-study'} ${
+ 245:                         rowThumb ? 'has-img' : 'nophoto-tile'
+ 246:                       }`.trim()}
+ 247:                       style={{ width: 46, height: 46, aspectRatio: '1', flex: 'none' }}
+ 248:                     >
+ 249:                       {rowThumb ? <img className="pimg" src={rowThumb} alt={x.title} /> : null}
+ 250:                       <Icon name={((rowListing?.icon || 'tag') as IconName)} />
+ 251:                     </div>
+ 252:                     <div style={{ minWidth: 0 }}>
+ 253:                       <b className="small" style={{ display: 'block', overflowWrap: 'anywhere' }}>
+ 254:                         {x.title}
+ 255:                       </b>
+ 256:                       <span className="tiny muted">
+ 257:                         {peso(x.price)} Â· {x.seller} Â· {rowImgs.length}/{IMG_RULES.listing} photos
+ 258:                       </span>
+ 259:                     </div>
+ 260:                   </div>
+ 261:                 </button>
+ 262:               )
+ 263:             })}
+ 264:           </div>
+ 265: 
+ 266:           {f && (
+ 267:             <div ref={detailRef} className="card stack">
+ 268:               <div className="mod-detail-header row between wrap">
+ 269:                 <div>
+ 270:                   <h2 style={{ fontSize: 18, margin: 0 }}>{f.title}</h2>
+ 271:                   <div className="row wrap" style={{ gap: 8 }}>
+ 272:                     <span className="price tnum">{peso(f.price)}</span>
+ 273:                     <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{f.seller}</span>
+ 274:                   </div>
+ 275:                 </div>
+ 276:                 <div className="row wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
+ 277:                   <span className="tiny muted">{f.id}</span>
+ 278:                   <span
+ 279:                     className={f.risky ? 'pill red' : 'pill green'}
+ 280:                   >
+ 281:                     {f.risky ? 'Flagged' : 'Clean'}
+ 282:                   </span>
+ 283:                 </div>
+ 284:               </div>
+ 285: 
+ 286:               <div className="mod-detail-split">
+ 287:                 <div className="mod-detail-photos">
+ 288:                   {p ? (
+ 289:                     <>
+ 290:                       {/* Requirement #2: Student Product Approval - Display Submitted Images */}
+ 291:                       <div className="row between wrap">
+ 292:                         <b className="small">
+ 293:                           Submitted Listing Photos ({submittedUrls.length}/{IMG_RULES.listing} Photos)
+ 294:                         </b>
+ 295:                         {submittedUrls.length > 0 && (
+ 296:                           <span className="tiny muted">
+ 297:                             Showing photo {safeIdx + 1} of {submittedUrls.length}
+ 298:                             {safeIdx === 0 ? ' Â· Primary listing cover' : ''}
+ 299:                           </span>
+ 300:                         )}
+ 301:                       </div>
+ 302: 
+ 303:                       {submittedUrls.length > 0 ? (
+ 304:                         <>
+ 305:                           <div className="mod-stage">
+ 306:                             <img
+ 307:                               className="mod-stage-img"
+ 308:                               src={currentImgUrl}
+ 309:                               alt={`${f.title} â€” photo ${safeIdx + 1}`}
+ 310:                               onClick={() => setLightboxOpen(true)}
+ 311:                             />
+ 312:                             <span className="mod-stage-badge">
+ 313:                               {safeIdx === 0
+ 314:                                 ? 'Main Cover Â· #1'
+ 315:                                 : 'Photo #' + (safeIdx + 1)}
+ 316:                             </span>
+ 317:                             {submittedUrls.length > 1 && (
+ 318:                               <>
+ 319:                                 <button
+ 320:                                   type="button"
+ 321:                                   className="mod-stage-nav prev"
+ 322:                                   aria-label="Previous submitted image"
+ 323:                                   onClick={() =>
+ 324:                                     setActiveImgIdx(
+ 325:                                       (idx) =>
+ 326:                                         (idx - 1 + submittedUrls.length) % submittedUrls.length,
+ 327:                                     )
+ 328:                                   }
+ 329:                                 >
+ 330:                                   <Icon name="chev" size="sm" />
+ 331:                                 </button>
+ 332:                                 <button
+ 333:                                   type="button"
+ 334:                                   className="mod-stage-nav next"
+ 335:                                   aria-label="Next submitted image"
+ 336:                                   onClick={() =>
+ 337:                                     setActiveImgIdx((idx) => (idx + 1) % submittedUrls.length)
+ 338:                                   }
+ 339:                                 >
+ 340:                                   <Icon name="chev" size="sm" />
+ 341:                                 </button>
+ 342:                               </>
+ 343:                             )}
+ 344:                             <button
+ 345:                               type="button"
+ 346:                               className="mod-enlarge-btn"
+ 347:                               onClick={() => setLightboxOpen(true)}
+ 348:                             >
+ 349:                               <Icon name="eye" size="sm" />
+ 350:                               Enlarge image
+ 351:                             </button>
+ 352:                           </div>
+ 353: 
+ 354:                           <div className="mod-thumbs" role="list" aria-label="Image order">
+ 355:                             {submittedUrls.map((url, idx) => (
+ 356:                               <button
+ 357:                                 key={`${submittedImgIds[idx]}-${idx}`}
+ 358:                                 type="button"
+ 359:                                 role="listitem"
+ 360:                                 className={`mod-thumb ${idx === safeIdx ? 'on' : ''}`.trim()}
+ 361:                                 title={idx === 0 ? 'Main listing image (#1)' : `Image #${idx + 1}`}
+ 362:                                 onClick={() => setActiveImgIdx(idx)}
+ 363:                               >
+ 364:                                 <img src={url} alt={`Submitted thumbnail ${idx + 1}`} />
+ 365:                                 <span className="mod-thumb-idx">
+ 366:                                   {idx === 0 ? 'Main' : `#${idx + 1}`}
+ 367:                                 </span>
+ 368:                               </button>
+ 369:                             ))}
+ 370:                           </div>
+ 371:                         </>
+ 372:                       ) : (
+ 373:                         <div
+ 374:                           className="card flat row"
+ 375:                           style={{
+ 376:                             background: 'var(--card)',
+ 377:                             padding: 16,
+ 378:                             justifyContent: 'center',
+ 379:                           }}
+ 380:                         >
+ 381:                           <Icon name="img" size="sm" />
+ 382:                           <span className="small muted">
+ 383:                             No photos were uploaded for this submission (0/{IMG_RULES.listing} Photos).
+ 384:                           </span>
+ 385:                         </div>
+ 386:                       )}
+ 387:                     </>
+ 388:                   ) : (
+ 389:                     <p className="small muted">This listing was deleted by the seller.</p>
+ 390:                   )}
+ 391:                 </div>
+ 392: 
+ 393:                 <div className="mod-detail-info">
+ 394:                   <div className="mod-info-card card flat stack" style={{ gap: 8, background: 'var(--bg)' }}>
+ 395:                     <div className="grid2 small">
+ 396:                       <div>
+ 397:                         <span className="tiny muted">CATEGORY</span>
+ 398:                         <br />
+ 399:                         <b>
+ 400:                           {catOf(p)}
+ 401:                           {subOf(p) ? ' Â· ' + subOf(p) : ''}
+ 402:                         </b>
+ 403:                       </div>
+ 404:                       <div>
+ 405:                         <span className="tiny muted">AVAILABLE</span>
+ 406:                         <br />
+ 407:                         <b className="tnum">{p.left}</b>
+ 408:                       </div>
+ 409:                       <div>
+ 410:                         <span className="tiny muted">PICKUP / SCHEDULE</span>
+ 411:                         <br />
+ 412:                         <b>{p.when}</b>
+ 413:                       </div>
+ 414:                       <div>
+ 415:                         <span className="tiny muted">FULFILLMENT OFFERED</span>
+ 416:                         <br />
+ 417:                         <b>
+ 418:                           {p.fulfillment === 'both'
+ 419:                             ? 'Pickup & Delivery'
+ 420:                             : p.fulfillment === 'delivery'
+ 421:                               ? 'Delivery only'
+ 422:                               : 'Pickup only'}
+ 423:                         </b>
+ 424:                       </div>
+ 425:                     </div>
+ 426:                   </div>
+ 427:                   <div className="mod-description card flat stack" style={{ gap: 4, background: 'var(--bg)' }}>
+ 428:                     <span className="tiny muted">DESCRIPTION</span>
+ 429:                     <p
+ 430:                       className="small"
+ 431:                       style={{ marginTop: 4, overflowWrap: 'anywhere' }}
+ 432:                     >
+ 433:                       {p.desc}
+ 434:                     </p>
+ 435:                   </div>
+ 436:                   <div className="mod-screening card flat stack" style={{ gap: 4, borderColor: 'transparent' }}>
+ 437:                     <div className="row between wrap">
+ 438:                       <div className="stack" style={{ gap: 2 }}>
+ 439:                         <b className="small">Automatic screening</b>
+ 440:                         <span className="small">{f.reason}</span>
+ 441:                       </div>
+ 442:                       <button
+ 443:                         type="button"
+ 444:                         className="link"
+ 445:                         onClick={() => openModal({ kind: 'policy' })}
+ 446:                       >
+ 447:                         Open prohibited items policy
+ 448:                       </button>
+ 449:                     </div>
+ 450:                   </div>
+ 451:                 </div>
+ 452:               </div>
+ 453: 
+ 454:               {f.state === 'open' ? (
+ 455:                 <div className="mod-decision stack" style={{ gap: 8 }}>
+ 456:                   <b>Your decision</b>
+ 457:                   <label className="field">
+ 458:                     <span className="small muted">
+ 459:                       Note to the seller (sent to Notifications and opens a two-way Inbox
+ 460:                       conversation if rejected)
+ 461:                     </span>
+ 462:                     <textarea
+ 463:                       className="input mod-note-textarea"
+ 464:                       id="modnote"
+ 465:                       placeholder="Write the approval note or the reason for rejection so the student can reply in Messages..."
+ 466:                       value={modNote}
+ 467:                       onChange={(e) => setModNote(e.target.value)}
+ 468:                     />
+ 469:                   </label>
+ 470:                   <div className="row wrap">
+ 471:                     <button
+ 472:                       type="button"
+ 473:                       className="btn"
+ 474:                       onClick={() => {
+ 475:                         decideFlag('approved', modNote)
+ 476:                         setModNote('')
+ 477:                       }}
+ 478:                     >
+ 479:                       <Icon name="check" size="sm" />
+ 480:                       Approve and publish
+ 481:                     </button>
+ 482:                     <button
+ 483:                       type="button"
+ 484:                       className="btn danger"
+ 485:                       onClick={() => {
+ 486:                         decideFlag('removed', modNote)
+ 487:                         setModNote('')
+ 488:                       }}
+ 489:                     >
+ 490:                       Reject &amp; message seller
+ 491:                     </button>
+ 492:                   </div>
+ 493:                 </div>
+ 494:               ) : (
+ 495:                 <div className="stack" style={{ gap: 10 }}>
+ 496:                   <div className="note green">
+ 497:                     <Icon name="check" />
+ 498:                     <span className="grow">
+ 499:                       Decision:{' '}
+ 500:                       <b>
+ 501:                         {lst?.modHold
+ 502:                           ? 'Removed by staff (sent to student Inbox)'
+ 503:                           : lst?.paused
+ 504:                             ? 'Paused by staff (sent to student Inbox)'
+ 505:                             : f.state === 'approved'
+ 506:                               ? 'Approved and published'
+ 507:                               : f.state === 'removed'
+ 508:                                 ? 'Rejected (sent to student Inbox)'
+ 509:                                 : 'Needs review'}
+ 510:                       </b>
+ 511:                       {f.note ? `. Note: ${f.note}` : ''}
+ 512:                     </span>
+ 513:                     <button
+ 514:                       type="button"
+ 515:                       className="link"
+ 516:                       onClick={() => reopenFlag()}
+ 517:                     >
+ 518:                       Reopen
+ 519:                     </button>
+ 520:                   </div>
+ 521: 
+ 522:                   {lst && f.state === 'approved' && !lst.modHold && (
+ 523:                     <div className="card flat stack" style={{ background: 'var(--bg)', gap: 8 }}>
+ 524:                       <b className="small">Manage approved student listing</b>
+ 525:                       <span className="tiny muted">
+ 526:                         Pause or delete this published student listing. The student seller will be
+ 527:                         notified and receive your reason in their Messages Inbox.
+ 528:                       </span>
+ 529:                       <input
+ 530:                         className="input mod-reason-input"
+ 531:                         placeholder="Reason to send to the student seller (at least 5 characters for delete)..."
+ 532:                         value={modNote}
+ 533:                         onChange={(e) => setModNote(e.target.value)}
+ 534:                       />
+ 535:                       <div className="row wrap" style={{ gap: 8 }}>
+ 536:                         {lst.paused ? (
+ 537:                           <button
+ 538:                             type="button"
+ 539:                             className="btn sm"
+ 540:                             onClick={() => adminResumeListing(lst.lid)}
+ 541:                           >
+ 542:                             Resume listing
+ 543:                           </button>
+ 544:                         ) : (
+ 545:                           <button
+ 546:                             type="button"
+ 547:                             className="btn yellow sm"
+ 548:                             onClick={() => {
+ 549:                               if (
+ 550:                                 adminPauseListing(
+ 551:                                   lst.lid,
+ 552:                                   modNote.trim() ||
+ 553:                                     'Temporarily paused by administrator for review.',
+ 554:                                 )
+ 555:                               ) {
+ 556:                                 setModNote('')
+ 557:                               }
+ 558:                             }}
+ 559:                           >
+ 560:                             Pause listing &amp; notify student
+ 561:                           </button>
+ 562:                         )}
+ 563:                         <button
+ 564:                           type="button"
+ 565:                           className="btn danger sm"
+ 566:                           onClick={() => {
+ 567:                             if (modNote.trim().length < 5) {
+ 568:                               openModal({ kind: 'admin-remove-listing', lid: lst.lid })
+ 569:                               return
+ 570:                             }
+ 571:                             if (adminRemoveListing(lst.lid, modNote.trim())) {
+ 572:                               setModNote('')
+ 573:                             }
+ 574:                           }}
+ 575:                         >
+ 576:                           Delete listing &amp; notify student
+ 577:                         </button>
+ 578:                       </div>
+ 579:                     </div>
+ 580:                   )}
+ 581:                 </div>
+ 582:               )}
+ 583:             </div>
+ 584:           )}
+ 585:         </div>
+ 586:       )}
+ 587: 
+ 588:       {/* Enlarged Image Inspection Lightbox Modal (Requirement #2) */}
+ 589:       {lightboxOpen && submittedUrls.length > 0 && f
+ 590:         ? (
+ 591:           <>
+ 592:             <div
+ 593:               className="modal-scrim cfm-scrim show mod-lightbox-scrim"
+ 594:               onClick={() => setLightboxOpen(false)}
+ 595:             />
+ 596:             <div
+ 597:               className="card dlg dlg-wide mod-lightbox"
+ 598:               role="dialog"
+ 599:               aria-modal="true"
+ 600:               aria-label="Inspect submitted image"
+ 601:               style={{ zIndex: 112 }}
+ 602:               onClick={(e) => e.stopPropagation()}
+ 603:             >
+ 604:               <div className="row between wrap">
+ 605:                 <div>
+ 606:                   <b className="small">{f.title}</b>
+ 607:                 </div>
+ 608:                 <div className="tiny muted">
+ 609:                   Photo {safeIdx + 1} of {submittedUrls.length}
+ 610:                   {safeIdx === 0 ? ' (Primary listing image)' : ''} Â· Submitted by {f.seller}
+ 611:                 </div>
+ 612:               </div>
+ 613:               <button
+ 614:                 type="button"
+ 615:                 className="iconbtn"
+ 616:                 aria-label="Close image preview"
+ 617:                 onClick={() => setLightboxOpen(false)}
+ 618:               >
+ 619:                 <Icon name="x" />
+ 620:               </button>
+ 621: 
+ 622:               <div className="mod-lightbox-stage">
+ 623:                 <img
+ 624:                   src={currentImgUrl}
+ 625:                   alt={`${f.title} enlarged photo ${safeIdx + 1}`}
+ 626:                 />
+ 627:                 {submittedUrls.length > 1 && (
+ 628:                   <>
+ 629:                     <button
+ 630:                       type="button"
+ 631:                       className="mod-stage-nav prev"
+ 632:                       aria-label="Previous photo"
+ 633:                       onClick={() =>
+ 634:                         setActiveImgIdx(
+ 635:                           (idx) =>
+ 636:                             (idx - 1 + submittedUrls.length) % submittedUrls.length,
+ 637:                         )
+ 638:                       }
+ 639:                     >
+ 640:                       <Icon name="chev" size="sm" />
+ 641:                     </button>
+ 642:                     <button
+ 643:                       type="button"
+ 644:                       className="mod-stage-nav next"
+ 645:                       aria-label="Next photo"
+ 646:                       onClick={() =>
+ 647:                         setActiveImgIdx((idx) => (idx + 1) % submittedUrls.length)
+ 648:                       }
+ 649:                     >
+ 650:                       <Icon name="chev" size="sm" />
+ 651:                     </button>
+ 652:                   </>
+ 653:                 )}
+ 654:               </div>
+ 655: 
+ 656:               {submittedUrls.length > 1 && (
+ 657:                 <div className="mod-thumbs" style={{ justifyContent: 'center' }}>
+ 658:                   {submittedUrls.map((url, idx) => (
+ 659:                     <button
+ 660:                       key={`lb-${idx}`}
+ 661:                       type="button"
+ 662:                       className={`mod-thumb ${idx === safeIdx ? 'on' : ''}`.trim()}
+ 663:                       onClick={() => setActiveImgIdx(idx)}
+ 664:                     >
+ 665:                       <img src={url} alt={`Thumbnail ${idx + 1}`} />
+ 666:                       <span className="mod-thumb-idx">
+ 667:                         {idx === 0 ? 'Main' : `#${idx + 1}`}
+ 668:                       </span>
+ 669:                     </button>
+ 670:                   ))}
+ 671:                 </div>
+ 672:               </div>
+ 673:             </>
+ 674:           )
+ 675:         : null}
+ 676:     </>
+ 677:   )
+ 678: }

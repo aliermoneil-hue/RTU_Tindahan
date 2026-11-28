@@ -47,6 +47,14 @@
   place-items: center;
   flex: none;
 }
+.lt-row .lt-card .lt-label-mobile { display: none !important; }
+.lt-row .lt-card .lt-label-desktop { display: block; font-weight: 700; }
+.lt-card-desc {
+  display: block;
+}
+.lt-mobile-desc {
+  display: none;
+}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -66,10 +74,348 @@
   cursor: pointer;
   padding: 2px;
 }
-.daypick {
+.daypresets {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 8px;
+}
+.daypill {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.daypill.on {
+  border-color: var(--blue);
+  background: #eef4ff;
+  color: var(--blue);
+}
+:root[data-theme='dark'] .daypill.on {
+  border-color: var(--yellow);
+  background: rgba(229, 181, 76, 0.15);
+  color: var(--yellow);
+}
+.daygrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.daybtn {
+  min-height: 44px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.daybtn.on {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+:root[data-theme='dark'] .daybtn {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .daybtn.on {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--yellow-ink);
+}
+.daysummary {
+  margin-top: 4px;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* Custom checkbox — matches BrowsePage .browse-check-input design */
+.sell-check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-bottom: 0;
+  cursor: pointer;
+}
+.sell-check-input {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 2px;
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  border: 1.75px solid var(--muted);
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+.sell-check-input::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(45deg) scale(0);
+  margin-top: -2px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sell-check-input:hover {
+  border-color: var(--navy);
+}
+.sell-check-input:active {
+  transform: scale(0.92);
+}
+.sell-check-input:checked {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.sell-check-input:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+.sell-check-input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(31, 95, 174, 0.25);
+}
+
+/* Dark mode */
+:root[data-theme='dark'] .sell-check-input {
+  border-color: #4b5262;
+  background: #181a1f;
+}
+
+:root[data-theme='dark'] .sell-check-input:hover {
+  border-color: var(--yellow);
+}
+
+:root[data-theme='dark'] .sell-check-input:checked {
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+
+:root[data-theme='dark'] .sell-check-input:checked::after {
+  border-color: var(--yellow-ink, #16171a);
+}
+
+:root[data-theme='dark'] .sell-check-input:focus-visible {
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sell-check-input {
+    transition: none !important;
+  }
+  .sell-check-input::after {
+    transition: none !important;
+  }
+}
+
+/* Reusable custom dropdown (SellSelect) — matches BrowsePage .browse-sort-trigger / .browse-sort-menu */
+.sell-select-wrap {
+  position: relative;
+  width: 100%;
+}
+.sell-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  text-align: left;
+}
+.sell-select-trigger:hover {
+  border-color: var(--navy);
+}
+.sell-select-trigger.open,
+.sell-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(26, 47, 87, 0.14);
+}
+.sell-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sell-select-chev {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s ease;
+}
+.sell-select-trigger.open .sell-select-chev {
+  transform: rotate(180deg);
+  color: var(--navy);
+}
+.sell-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  z-index: 60;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top;
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sell-select-menu.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.sell-select-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.sell-select-opt:hover {
+  background: var(--soft);
+  color: var(--navy);
+}
+.sell-select-opt.on {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 700;
+}
+.sell-select-check {
+  color: var(--yellow);
+  flex-shrink: 0;
+}
+:root[data-theme='dark'] .sell-select-trigger:hover,
+:root[data-theme='dark'] .sell-select-trigger.open,
+:root[data-theme='dark'] .sell-select-trigger:focus-visible {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(244, 182, 58, 0.22);
+}
+:root[data-theme='dark'] .sell-select-trigger.open .sell-select-chev {
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .sell-select-menu {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme='dark'] .sell-select-opt:hover {
+  background: var(--soft);
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .sell-select-opt.on {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+:root[data-theme='dark'] .sell-select-opt.on .sell-select-check {
+  color: var(--yellow-ink);
+}
+
+/* Unified text inputs, number inputs, time inputs, textareas inside .create-two form */
+.create-two .input {
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink);
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+  box-sizing: border-box;
+}
+.create-two .input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+.create-two .input:focus,
+.create-two .input:focus-visible {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(26, 47, 87, 0.14);
+}
+:root[data-theme='dark'] .create-two .input:focus,
+:root[data-theme='dark'] .create-two .input:focus-visible {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(244, 182, 58, 0.22);
+}
+.create-two textarea.input {
+  min-height: 96px;
+  resize: vertical;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.create-two form .field > label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+  display: block;
+}
+.create-two form label.check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-bottom: 0;
+  cursor: pointer;
+}
+.create-two form label.check > span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
 }
 .timepair {
   display: flex;
@@ -84,9 +430,9 @@
   flex: 1 1 0;
   min-width: 0;
 }
-.timepair .input {
-  padding-inline: 8px;
-  min-width: 0;
+.timepair .sell-select-trigger {
+  white-space: nowrap;
+  font-size: 13px;
 }
 .timepair .tp-to {
   padding-bottom: 12px;
@@ -98,8 +444,45 @@
 }
 @media (max-width: 640px) {
   .lt-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+  .lt-card {
+    padding: 8px 12px;
+    border-radius: 12px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 40px;
+  }
+  .lt-row .lt-card .lt-label-mobile { display: inline !important; font-weight: 700; }
+  .lt-row .lt-card .lt-label-desktop { display: none !important; }
+  .lt-card-desc {
+    display: none;
+  }
+  .lt-mobile-desc {
+    display: block;
+    text-align: center;
+    margin: 6px auto 0;
+    font-size: 12px;
+    line-height: 1.4;
+    max-width: 34ch;
+  }
+  .lt-ic {
+    width: auto;
+    height: auto;
+    background: transparent;
+    padding: 0;
+    color: var(--navy);
+  }
+  :root[data-theme='dark'] .lt-ic {
+    color: var(--navy);
+  }
+  :root[data-theme='dark'] .lt-card.on .lt-ic {
+    color: var(--yellow);
+  }
+  .sell-bstep {
+    margin: 10px 0 12px;
   }
 }
 
@@ -315,5 +698,194 @@
   .sell-bstep .lbl {
     font-size: 11px;
     line-height: 1.25;
+  }
+}
+
+html.sell-preview-open,
+body.sell-preview-open,
+html.sell-preview-open .page {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+.sell-preview-trigger {
+  display: none;
+}
+
+/* Desktop preview column: render the real ProductCard at proper proportions */
+.sell-preview-desktop {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+.sell-preview-desktop .pcard {
+  cursor: default;
+}
+.sell-preview-desktop .pcard:hover {
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(26, 47, 87, 0.05);
+  transform: none;
+}
+:root[data-theme='dark'] .sell-preview-desktop .pcard:hover {
+  border-color: var(--line);
+}
+
+@media (max-width: 960px) {
+  /* Hide inline Live Preview card on mobile (rendered in bottom sheet instead) */
+  .sell-preview-desktop {
+    display: none;
+  }
+
+  /* Show Preview trigger button on mobile */
+  .sell-preview-trigger {
+    display: inline-flex;
+  }
+}
+
+/* Preview card state: non-interactive, no hover lift */
+.pcard[data-preview="true"] {
+  cursor: default;
+}
+.pcard[data-preview="true"]:hover {
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(26, 47, 87, 0.05);
+  transform: none;
+}
+:root[data-theme='dark'] .pcard[data-preview="true"]:hover {
+  border-color: var(--line);
+}
+.pcard[data-preview="true"] .heart {
+  display: none !important;
+}
+
+/* Mobile slide-up Live Preview bottom sheet — matches BrowsePage/OrdersPage pattern */
+.sell-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 120;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  touch-action: none;
+  overscroll-behavior: none;
+  transition: opacity 280ms ease, visibility 0s linear 280ms;
+}
+.sell-preview-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 280ms ease, visibility 0s linear 0s;
+}
+
+.sell-preview-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 121;
+  max-height: 86dvh;
+  height: auto;
+  border-radius: 18px 18px 0 0;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
+  transform: translate3d(0, 100%, 0);
+  will-change: transform;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 320ms;
+}
+.sell-preview-sheet.is-open {
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+}
+
+.sell-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.sell-preview-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sell-preview-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--soft);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.sell-preview-close:hover {
+  background: var(--line);
+}
+:root[data-theme='dark'] .sell-preview-close {
+  background: #2a2d33;
+  color: var(--muted);
+}
+:root[data-theme='dark'] .sell-preview-close:hover {
+  background: #353942;
+  color: var(--ink);
+}
+
+.sell-preview-body {
+  padding: 16px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sell-preview-footer {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  position: sticky;
+  bottom: 0;
+}
+.sell-preview-footer .btn {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sell-preview-backdrop,
+  .sell-preview-backdrop.is-open,
+  .sell-preview-sheet,
+  .sell-preview-sheet.is-open {
+    transition: none !important;
+  }
+  .sell-preview-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .sell-preview-sheet {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
   }
 }

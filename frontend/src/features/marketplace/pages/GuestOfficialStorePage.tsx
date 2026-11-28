@@ -104,17 +104,7 @@ export function GuestOfficialStorePage() {
               key={p.id}
               product={p}
               maskedSeller={guest ? 'RTU Staff' : undefined}
-              onOpen={
-                guest
-                  ? () =>
-                      openModal({
-                        kind: 'gate',
-                        route: 'product',
-                        why: 'open a listing and reserve it',
-                        after: `product?id=${p.id}`,
-                      })
-                  : undefined
-              }
+              onOpen={() => navigate(`product?id=${p.id}`)}
             />
           ))}
         </div>

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -7,6 +8,7 @@ import {
   type ReactNode,
   type TouchEvent as ReactTouchEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
 import type { IconName } from '@/common/components/icons'
 import { IMG_RULES, imgAdd, imgEditState, imgOriginalSrc, imgSrc, imgsOf, replaceImgData } from '../imageStore'
@@ -61,6 +63,28 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
+
+  // Lock background scroll while the photo editor is open
+  useEffect(() => {
+    const targets: HTMLElement[] = []
+    const rootEl = document.documentElement
+    const bodyEl = document.body
+    const mainEl = document.querySelector('main, .app-main, .shell-main') as HTMLElement | null
+    if (rootEl) targets.push(rootEl)
+    if (bodyEl) targets.push(bodyEl)
+    if (mainEl) targets.push(mainEl)
+
+    const saved: string[] = targets.map((el) => el.style.overflow)
+    targets.forEach((el) => {
+      el.style.overflow = 'hidden'
+    })
+
+    return () => {
+      targets.forEach((el, idx) => {
+        el.style.overflow = saved[idx] ?? ''
+      })
+    }
+  }, [])
 
   const presetMeta = ASPECT_PRESETS[preset]
   const { viewW: VIEW_W, viewH: VIEW_H } = presetMeta
@@ -245,7 +269,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
       ? Math.min(VIEW_W / iw, VIEW_H / ih)
       : Math.max(VIEW_W / iw, VIEW_H / ih)
 
-  return (
+  return createPortal(
     <div className="crop-overlay" role="dialog" aria-modal="true" aria-label="Adjust photo preview">
       <div className="crop-modal card">
         <div className="row between" style={{ marginBottom: 12 }}>
@@ -374,7 +398,8 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -401,6 +426,28 @@ export function AvatarAdjustModal({ src, onClose, onSave }: AvatarAdjustModalPro
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
+
+  // Lock background scroll while the avatar editor is open
+  useEffect(() => {
+    const targets: HTMLElement[] = []
+    const rootEl = document.documentElement
+    const bodyEl = document.body
+    const mainEl = document.querySelector('main, .app-main, .shell-main') as HTMLElement | null
+    if (rootEl) targets.push(rootEl)
+    if (bodyEl) targets.push(bodyEl)
+    if (mainEl) targets.push(mainEl)
+
+    const saved: string[] = targets.map((el) => el.style.overflow)
+    targets.forEach((el) => {
+      el.style.overflow = 'hidden'
+    })
+
+    return () => {
+      targets.forEach((el, idx) => {
+        el.style.overflow = saved[idx] ?? ''
+      })
+    }
+  }, [])
 
   // Fixed square viewport for avatar (1:1)
   const VIEW_W = 300
@@ -529,7 +576,7 @@ export function AvatarAdjustModal({ src, onClose, onSave }: AvatarAdjustModalPro
   const ih = imgSize ? (isRotated90 ? imgSize.w : imgSize.h) : VIEW_H
   const baseScale = Math.min(VIEW_W / iw, VIEW_H / ih)
 
-  return (
+  return createPortal(
     <div
       className="avatar-adjust-overlay"
       onClick={onClose}
@@ -638,7 +685,8 @@ export function AvatarAdjustModal({ src, onClose, onSave }: AvatarAdjustModalPro
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -747,6 +795,28 @@ export function PhotoUploader({
           void handleFiles(dropped)
         }}
       >
+        {cleanIds.length < max && (
+          <>
+            <label htmlFor={inputId} className={`uadd ${busy ? 'busy' : ''}`.trim()}>
+              <Icon name="plus" />
+              <span className="tiny">{busy ? 'Adding photos' : 'Add photo'}</span>
+            </label>
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple={max > 1}
+              hidden
+              disabled={busy}
+              onChange={(e) => {
+                const selected = Array.from(e.target.files || [])
+                e.target.value = ''
+                void handleFiles(selected)
+              }}
+            />
+          </>
+        )}
         {cleanIds.map((id, i) => {
           const src = imgSrc(id)
           if (!src) return null
@@ -817,29 +887,6 @@ export function PhotoUploader({
             </div>
           )
         })}
-
-        {cleanIds.length < max && (
-          <>
-            <label htmlFor={inputId} className={`uadd ${busy ? 'busy' : ''}`.trim()}>
-              <Icon name="plus" />
-              <span className="tiny">{busy ? 'Adding photos' : 'Add photo'}</span>
-            </label>
-            <input
-              ref={inputRef}
-              id={inputId}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple={max > 1}
-              hidden
-              disabled={busy}
-              onChange={(e) => {
-                const selected = Array.from(e.target.files || [])
-                e.target.value = ''
-                void handleFiles(selected)
-              }}
-            />
-          </>
-        )}
       </div>
 
       <span className="tiny muted">

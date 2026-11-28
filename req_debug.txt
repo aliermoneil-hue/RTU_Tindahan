@@ -1,0 +1,2781 @@
+﻿===== MyShopPage.tsx =====
+import { useMemo, useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
+import { Icon } from '@/common/components/Icon'
+import { navigate } from '@/common/router/router'
+import { baoItemType, baoReserved, baoUnits } from '../baoHelpers'
+import { isSvc, peso } from '../constants'
+import { useTindahan } from '../context/TindahanContext'
+import { imgAdd, imgSrc } from '../imageStore'
+import { AvatarBadge } from '../components/AvatarBadge'
+import { RatingText, StarsDisplay } from '../components/StarRating'
+import './MyShopPage.css'
+
+export function MyShopPage() {
+  const {
+    db,
+    currentAccount,
+    isStaffUser,
+    shopTab,
+    setShopTab,
+    byId,
+    acctByEmail,
+    ratingOf,
+    salesIndex,
+    startEditListing,
+    toggleSellerListingPause,
+    deleteSellerListing,
+    toggleHideOfficialProduct,
+    deleteOfficialProduct,
+    respondSellerRequest,
+    openSellerRequestChat,
+    confirmDeleteReview,
+    openModal,
+    setDraft,
+    setListStep,
+  } = useTindahan()
+
+  const [proofPhotos, setProofPhotos] = useState<Record<string, string[]>>({})
+const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
+
+  const [shopTabDropdownOpen, setShopTabDropdownOpen] = useState(false)
+  const shopTabDropdownRef = useRef<HTMLDivElement>(null)
+
+  // Close shop tab dropdown on click outside or Escape
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        shopTabDropdownOpen &&
+        shopTabDropdownRef.current &&
+        !shopTabDropdownRef.current.contains(e.target as Node)
+      ) {
+        setShopTabDropdownOpen(false)
+      }
+    }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && shopTabDropdownOpen) {
+        setShopTabDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [shopTabDropdownOpen])
+
+// Incoming orders: new / accepted / past filter + overflow menu state
+const [reqFilter, setReqFilter] = useState<'new' | 'accepted' | 'past'>('new')
+const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+// Close overflow menu on click outside or Escape
+useEffect(() => {
+  const handleClickOutside = (e: MouseEvent) => {
+    if (openMenuId) {
+      const t = e.target as Element
+      if (!t.closest('.shop-req-menu') && !t.closest('.shop-req-more')) {
+        setOpenMenuId(null)
+      }
+    }
+  }
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && openMenuId) {
+      setOpenMenuId(null)
+    }
+  }
+  document.addEventListener('mousedown', handleClickOutside)
+  document.addEventListener('keydown', handleEscape)
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside)
+    document.removeEventListener('keydown', handleEscape)
+  }
+}, [openMenuId])
+
+// Product overflow menu state + close handler
+const [openProdMenuId, setOpenProdMenuId] = useState<string | null>(null)
+const [openBottomSheetId, setOpenBottomSheetId] = useState<string | null>(null)
+const [openReqSheetId, setOpenReqSheetId] = useState<string | null>(null)
+const [prodFilter, setProdFilter] = useState<'all' | 'active' | 'hidden'>('all')
+
+// Close product overflow menu / bottom sheet on click outside or Escape
+useEffect(() => {
+  const handleClickOutside = (e: MouseEvent) => {
+    if (openProdMenuId) {
+      const t = e.target as Element
+      if (!t.closest('.shop-prod-menu') && !t.closest('.shop-prod-more')) {
+        setOpenProdMenuId(null)
+      }
+    }
+  }
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && openProdMenuId) {
+      setOpenProdMenuId(null)
+    }
+  }
+  document.addEventListener('mousedown', handleClickOutside)
+  document.addEventListener('keydown', handleEscape)
+  return () => {
+    document.removeEventListener('mousedown', handleClickOutside)
+    document.removeEventListener('keydown', handleEscape)
+  }
+}, [openProdMenuId])
+
+// Lock body scroll while mobile bottom sheet is open + close on Escape
+useEffect(() => {
+  const isSheetOpen = openBottomSheetId !== null || openReqSheetId !== null
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && isSheetOpen) {
+      setOpenBottomSheetId(null)
+      setOpenReqSheetId(null)
+    }
+  }
+
+  const prevOverflows = new Map<Element, string>()
+  const lockEls: Element[] = [document.body, document.documentElement]
+  const main =
+    document.querySelector('main, .app-main, .shell-main') ?? null
+  if (main) lockEls.push(main)
+
+  if (isSheetOpen) {
+    lockEls.forEach((el) => {
+      prevOverflows.set(el, el.style.overflow)
+      el.style.overflow = 'hidden'
+    })
+  }
+
+  document.addEventListener('keydown', handleEscape)
+  return () => {
+    lockEls.forEach((el) => {
+      el.style.overflow = prevOverflows.get(el) ?? ''
+    })
+    document.removeEventListener('keydown', handleEscape)
+  }
+}, [openBottomSheetId, openReqSheetId])
+
+  if (!currentAccount) return null
+
+  const sellerList = currentAccount.sellerList || []
+  const sellerReq = currentAccount.sellerReq || []
+
+  const views = sellerList.reduce((a, l) => a + l.views, 0)
+  const reqs = sellerList.reduce((a, l) => a + l.req, 0)
+  const rate = views ? Math.round((reqs / views) * 100) + '%' : '0%'
+  const openReqs = sellerReq.filter(
+    (r) => r.state === 'new' || r.state === 'accepted',
+  )
+  const newReqs = sellerReq.filter((r) => r.state === 'new')
+  const acceptedReqs = sellerReq.filter((r) => r.state === 'accepted')
+  const pastReqs = sellerReq.filter(
+    (r) => r.state === 'done' || r.state === 'declined',
+  )
+  const activeReqs =
+    reqFilter === 'new'
+      ? newReqs
+      : reqFilter === 'accepted'
+        ? acceptedReqs
+        : pastReqs
+  const emptyMsg =
+    reqFilter === 'new'
+      ? 'No new requests waiting to be accepted.'
+      : reqFilter === 'accepted'
+        ? 'No orders currently awaiting pickup or delivery.'
+        : 'Completed and declined requests are kept here.'
+  const completedCount = sellerReq.filter((r) => r.state === 'done').length
+  const pendingApproval = sellerList.filter((l) => l.status === 'Pending approval')
+  const rejected = sellerList.filter((l) => l.status === 'Rejected')
+  const maxViews = Math.max(1, ...sellerList.map((l) => l.views))
+
+  const sellerKey = isStaffUser ? 'official' : currentAccount.email
+  const sellerRating = ratingOf('seller', sellerKey)
+  const myListingIds = useMemo(
+    () =>
+      new Set([
+        ...db.userListings
+          .filter((l) => l.ownerEmail === currentAccount.email)
+          .map((l) => l.lid),
+        ...(isStaffUser ? db.official.map((p) => p.id) : []),
+      ]),
+    [db.userListings, db.official, currentAccount.email, isStaffUser],
+  )
+
+  const shopReviews = useMemo(
+    () =>
+      db.reviews
+        .filter(
+          (r) =>
+            (r.kind === 'seller' && r.sellerKey === sellerKey) ||
+            (r.kind === 'item' && r.pid && myListingIds.has(r.pid)),
+        )
+        .sort((a, b) => b.ts - a.ts),
+    [db.reviews, sellerKey, myListingIds],
+  )
+
+  const sellerDirectReviews = useMemo(
+    () => db.reviews.filter((r) => r.kind === 'seller' && r.sellerKey === sellerKey),
+    [db.reviews, sellerKey],
+  )
+
+  const totalListingsCount = isStaffUser
+    ? db.official.length + sellerList.filter((l) => !db.official.some((o) => o.id === l.lid)).length
+    : sellerList.length
+  const studentListings = isStaffUser
+    ? sellerList.filter((l) => !db.official.some((o) => o.id === l.lid))
+    : sellerList
+
+  const renderReqRow = (r: (typeof sellerReq)[number]) => {
+  const menuOpen = openMenuId === r.id
+
+  return (
+    <div
+      key={r.id}
+      className={`shop-req-row ${r.state}`}
+      style={
+        menuOpen
+          ? { position: 'relative', zIndex: 50 }
+          : { position: 'relative', zIndex: 'auto' }
+      }
+    >
+      <div className="col buyer">{r.who}</div>
+      <div className="col item">{r.what}</div>
+      <div className="col meetup" title={r.when}>
+        {r.when}
+      </div>
+      <div className="col total"><b className="tnum">{peso(r.amt)}</b></div>
+      <div className="col shop-req-actions">
+        <div className="row wrap" style={{ gap: 6 }}>
+          {r.state === 'new' ? (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                setOpenMenuId(null)
+                respondSellerRequest(r.id, 'accept')
+              }}
+            >
+              Accept
+            </button>
+          ) : r.state === 'accepted' ? (
+            <span className="pill yellow">
+              {r.fulfillment === 'delivery' ? 'Awaiting delivery' : 'Awaiting pickup'}
+            </span>
+          ) : r.state === 'done' ? (
+            <span className="pill green">
+              {r.fulfillment === 'delivery' ? 'Delivered' : 'Picked up'}
+            </span>
+          ) : (
+            <span className="pill red">Declined</span>
+          )}
+          <div className="shop-req-more-wrap">
+            <button
+              type="button"
+              className="shop-req-more"
+              aria-label="More actions"
+              onClick={(e) => {
+                e.stopPropagation()
+                if (
+                  typeof window !== 'undefined' &&
+                  window.matchMedia('(max-width: 768px)').matches
+                ) {
+                  setOpenMenuId(null)
+                  setOpenReqSheetId(r.id)
+                } else {
+                  setOpenMenuId(menuOpen ? null : r.id)
+                }
+              }}
+            >
+              â€¢â€¢â€¢
+            </button>
+            {menuOpen &&
+              typeof window !== 'undefined' &&
+              !window.matchMedia('(max-width: 768px)').matches && (
+              <div className="shop-req-menu">
+                <button
+                  type="button"
+                  className="shop-req-menu-item"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    openSellerRequestChat(r.id)
+                  }}
+                >
+                  <Icon name="msg" size="sm" />
+                  <span className="menu-item-label">Message</span>
+                </button>
+                <button
+                  type="button"
+                  className="shop-req-menu-item"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    openModal({
+                      kind: 'order-report',
+                      orderId: r.orderId,
+                      role: 'seller',
+                      targetEmail: r.buyerEmail,
+                      targetName: r.who,
+                      itemTitle: r.what,
+                    })
+                  }}
+                >
+                  <Icon name="flag" size="sm" />
+                  <span className="menu-item-label">Report buyer</span>
+                </button>
+                {r.state === 'new' && (
+                  <button
+                    type="button"
+                    className="shop-req-menu-item shop-req-menu-item-danger"
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      respondSellerRequest(r.id, 'decline')
+                    }}
+                  >
+                    <Icon name="x" size="sm" />
+                    <span className="menu-item-label">Decline</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {r.state === 'accepted' && (
+        <div className="shop-proof-panel">
+          <div className="shop-proof-header">
+            <b>
+              {r.fulfillment === 'delivery' ? 'Delivery proof' : 'Pickup proof'}
+            </b>
+            <p className="tiny muted">
+              Add one photo of the handover to mark this order as{' '}
+              {r.fulfillment === 'delivery' ? 'delivered' : 'picked up'}.
+            </p>
+          </div>
+          <div className="shop-proof-bar">
+            {proofPhotos[r.id]?.length ? (
+              <div className="shop-proof-file">
+                <img src={imgSrc(proofPhotos[r.id][0])} alt="Proof" />
+                <div className="shop-proof-file-info">
+                  <span className="shop-proof-file-name">
+                    {proofMeta[r.id]?.name || 'handover photo'}
+                  </span>
+                  <span className="shop-proof-file-size">
+                    {(proofMeta[r.id]?.sizeBytes ?? 0) / 1048576 > 1
+                      ? ((proofMeta[r.id]?.sizeBytes ?? 0) / 1048576).toFixed(1) + ' MB'
+                      : ((proofMeta[r.id]?.sizeBytes ?? 0) / 1024).toFixed(0) + ' KB'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="shop-proof-remove"
+                  aria-label="Remove photo"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    setProofPhotos((prev) => {
+                      const next = { ...prev }
+                      delete next[r.id]
+                      return next
+                    })
+                    setProofMeta((prev) => {
+                      const next = { ...prev }
+                      delete next[r.id]
+                      return next
+                    })
+                  }}
+                >
+                  Ã—
+                </button>
+              </div>
+            ) : (
+              <label className="shop-proof-drop">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    void imgAdd(file).then(({ id, err }) => {
+                      e.target.value = ''
+                      if (err || !id) return
+                      setProofPhotos((prev) => ({ ...prev, [r.id]: [id] }))
+                      setProofMeta((prev) => ({
+                        ...prev,
+                        [r.id]: { name: file.name, sizeBytes: file.size },
+                      }))
+                    })
+                  }}
+                />
+                <Icon name="img" size="sm" style={{ flex: 'none', color: 'var(--muted)' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <b>Add handover photo</b>
+                  <span className="tiny muted">
+                    JPEG, PNG or WebP Â· up to 5 MB
+                  </span>
+                </div>
+              </label>
+            )}
+            <button
+              type="button"
+              className={`shop-proof-submit ${
+                !proofPhotos[r.id]?.length ? 'disabled' : ''
+              }`.trim()}
+              disabled={!proofPhotos[r.id]?.length}
+              onClick={() => {
+                setOpenMenuId(null)
+                respondSellerRequest(r.id, 'done', proofPhotos[r.id]?.[0] || null)
+              }}
+            >
+              {r.fulfillment === 'delivery'
+                ? 'Mark as delivered'
+                : 'Mark as picked up'}
+            </button>
+          </div>
+        </div>
+      )}
+      {openReqSheetId === r.id && (
+        <ShopReqBottomSheet
+          onClose={() => setOpenReqSheetId(null)}
+          request={r}
+        />
+      )}
+    </div>
+  )
+}
+
+  const shopTabs = [
+    ['overview', 'Overview', ''],
+    ['orders', 'Incoming orders', String(openReqs.length)],
+    [
+      'listings',
+      isStaffUser ? 'Official store products' : 'Listings',
+      String(totalListingsCount),
+    ],
+    ['reviews', 'Shop ratings', String(shopReviews.length)],
+  ] as const
+  const activeShopTab = shopTabs.find((t) => t[0] === shopTab) || shopTabs[0]
+
+  return (
+    <>
+      <div className="row between wrap">
+        <div>
+          <span className="eyebrow">{isStaffUser ? 'ADMIN | RTU SHOP' : 'MY SHOP'}</span>
+          <h1>{isStaffUser ? 'Admin | RTU Shop' : 'Seller dashboard'}</h1>
+          <p className="muted small">
+            {isStaffUser
+              ? 'Manage Official RTU Store products, publish new official items via Admin | Sell an Item, and review incoming requests.'
+              : 'Track your listings, answer incoming meetup requests and see how your shop is doing.'}
+          </p>
+          <div className="small" style={{ marginTop: 4 }}>
+            {isStaffUser ? 'Official RTU Store rating: ' : 'Your seller rating: '}
+            <RatingText kind="seller" targetKey={sellerKey} />
+          </div>
+        </div>
+      </div>
+
+      {/* Shop tabs */}
+      <div className="shop-tabs-desktop">
+        <div className="tabs" role="tablist" aria-label="My shop sections">
+          {shopTabs.map((t) => (
+            <button
+              key={t[0]}
+              type="button"
+              className={`tab ${shopTab === t[0] ? 'on' : ''}`.trim()}
+              role="tab"
+              aria-selected={shopTab === t[0]}
+              onClick={() => setShopTab(t[0])}
+            >
+              {t[1]}{' '}
+              {t[2] !== '' && (
+                <span className="tnum muted">
+                  ({t[2]})
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="shop-tabs-mobile orders-tab-dropdown" ref={shopTabDropdownRef}>
+        <button
+          type="button"
+          className="orders-tab-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={shopTabDropdownOpen}
+          onClick={(e) => {
+            e.stopPropagation()
+            setShopTabDropdownOpen((prev) => !prev)
+          }}
+        >
+          <span className="orders-tab-label">
+            {activeShopTab[1]}
+            {activeShopTab[2] !== '' && (
+              <span className="orders-tab-count">{activeShopTab[2]}</span>
+            )}
+          </span>
+          <Icon name="chev" size="sm" className="orders-tab-chevron" />
+        </button>
+        {shopTabDropdownOpen && (
+          <div
+            className="orders-tab-menu"
+            role="listbox"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {shopTabs.map((t) => (
+              <button
+                key={t[0]}
+                type="button"
+                className={`orders-tab-option ${shopTab === t[0] ? 'active' : ''}`.trim()}
+                role="option"
+                aria-selected={shopTab === t[0]}
+                onClick={() => {
+                  setShopTab(t[0])
+                  setShopTabDropdownOpen(false)
+                }}
+              >
+                <span className="orders-tab-option-label">{t[1]}</span>
+                {t[2] !== '' && (
+                  <span className="orders-tab-option-count">({t[2]})</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Overview tab */}
+      {shopTab === 'overview' && (
+        <>
+          {pendingApproval.length > 0 && (
+            <div className="note" role="status">
+              <Icon name="clock" />
+              <span>
+                <b>
+                  {pendingApproval.length} listing
+                  {pendingApproval.length === 1 ? ' is' : 's are'} waiting for staff approval:
+                </b>{' '}
+                {pendingApproval.map((l) => l.name).join(', ')}. Buyers will see{' '}
+                {pendingApproval.length === 1 ? 'it' : 'them'} once a moderator approves{' '}
+                {pendingApproval.length === 1 ? 'it' : 'them'}.
+              </span>
+            </div>
+          )}
+
+          {rejected.length > 0 && (
+            <div
+              className="note"
+              role="status"
+              style={{ background: 'var(--red-bg)', borderColor: 'transparent' }}
+            >
+              <Icon name="info" />
+              <span>
+                <b>
+                  {rejected.length} listing{rejected.length === 1 ? ' was' : 's were'} not approved:
+                </b>{' '}
+                {rejected.map((l) => l.name).join(', ')}. Check your Messages inbox or notifications to read the administratorâ€™s review and reply.
+              </span>
+            </div>
+          )}
+
+          {/* 4 KPI cards matching prototype SCREENS.seller */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: 12,
+            }}
+          >
+            {(
+              isStaffUser
+                ? ([
+                    [
+                      'Official products on sale',
+                      `${db.official.filter((p) => !p.hidden).length} of ${db.official.length}`,
+                      'Live in the Official RTU Store',
+                    ],
+                    [
+                      'Listing views',
+                      String(views),
+                      views ? 'From students who opened items' : 'Tracked across store items',
+                    ],
+                    [
+                      'Open store requests',
+                      String(
+                        db.txn.filter(
+                          (t) =>
+                            t.type === 'official' &&
+                            !t.sellerEmail &&
+                            (t.status === 'Pending' || t.status === 'Confirmed'),
+                        ).length,
+                      ),
+                      'Managed in Store orders',
+                    ],
+                    ['Completed pickups', String(completedCount), 'Confirmed on campus'],
+                  ] as const)
+                : ([
+                    [
+                      'Listing views',
+                      String(views),
+                      views ? 'From students who opened your items' : 'Views appear once approved',
+                    ],
+                    [
+                      'Request rate',
+                      rate,
+                      reqs ? `${reqs} request${reqs === 1 ? '' : 's'} received` : 'No requests yet',
+                    ],
+                    [
+                      'Open orders',
+                      String(openReqs.length),
+                      openReqs.length ? 'Waiting in Incoming orders' : 'Nothing waiting',
+                    ],
+                    ['Completed pickups', String(completedCount), 'Confirmed on campus'],
+                  ] as const)
+            ).map((k) => (
+              <div key={k[0]} className="card stack" style={{ gap: 4 }}>
+                <span className="small muted">{k[0]}</span>
+                <b className="tnum" style={{ fontSize: 24 }}>
+                  {k[1]}
+                </b>
+                <span className="tiny" style={{ color: 'var(--green)' }}>
+                  {k[2]}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="card stack">
+            <div className="row between">
+              <b>Views by listing</b>
+              <span className="tiny muted">Since you posted each item</span>
+            </div>
+            {sellerList.length ? (
+              <div className="stack" style={{ gap: 10 }}>
+                {sellerList.map((l, i) => (
+                  <div key={`${l.lid || l.name}-${i}`} className="stack" style={{ gap: 4 }}>
+                    <div className="row between small">
+                      <span style={{ overflowWrap: 'anywhere' }}>
+                        <ItemTitleWithVariant title={l.name} />
+                      </span>
+                      <span className="tnum muted">
+                        {l.views} view{l.views === 1 ? '' : 's'} Â· {l.req} req
+                      </span>
+                    </div>
+                    <div style={{ height: 8, background: 'var(--soft)', borderRadius: 6 }}>
+                      <div
+                        style={{
+                          width: `${Math.round((l.views / maxViews) * 100)}%`,
+                          height: 8,
+                          background: 'var(--blue)',
+                          borderRadius: 6,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="small muted">
+                Post a listing to see how many students view and request it.
+              </p>
+            )}
+          </div>
+
+          </>
+      )}
+
+      {/* Incoming orders tab */}
+      {shopTab === 'orders' && (
+        <div className="card shop-req-card">
+          <div className="shop-req-bar">
+            <div className="shop-req-title">
+              <b>Incoming orders</b>
+              <p className="small muted">
+                Accept to confirm the campus meetup, or message the buyer to agree on a time.
+              </p>
+            </div>
+            <div className="shop-req-seg" role="segmentgroup" aria-label="Request filter">
+              <button
+                type="button"
+                className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
+                aria-pressed={reqFilter === 'new'}
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setReqFilter('new')
+                }}
+              >
+                To accept Â· {newReqs.length}
+              </button>
+              <button
+                type="button"
+                className={`shop-req-seg-btn ${reqFilter === 'accepted' ? 'active' : ''}`.trim()}
+                aria-pressed={reqFilter === 'accepted'}
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setReqFilter('accepted')
+                }}
+              >
+                Awaiting pickup Â· {acceptedReqs.length}
+              </button>
+              <button
+                type="button"
+                className={`shop-req-seg-btn ${reqFilter === 'past' ? 'active' : ''}`.trim()}
+                aria-pressed={reqFilter === 'past'}
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setReqFilter('past')
+                }}
+              >
+                Past Â· {pastReqs.length}
+              </button>
+            </div>
+          </div>
+
+          <div className="shop-req-list">
+            <div className="shop-req-head">
+              <div className="col buyer">Buyer</div>
+              <div className="col item">Item</div>
+              <div className="col meetup">Meetup</div>
+              <div className="col total">Total</div>
+              <div className="col actions">Actions</div>
+            </div>
+
+            {activeReqs.length > 0 ? (
+              activeReqs.map(renderReqRow)
+            ) : (
+              <p className="small muted">{emptyMsg}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Listings tab */}
+      {shopTab === 'listings' && (
+        <div className="stack">
+          {/* Requirement #2: Official RTU Store products rendered in the clean table UI matching Your listings */}
+          {isStaffUser && (
+            <>
+              <div className="card stack shop-prod-card">
+                <div className="shop-prod-bar">
+                  <div className="shop-prod-title">
+                    <b>Official RTU Store products</b>
+                    <p className="small muted">
+                      Edit, hide, or remove the products you've posted.
+                    </p>
+                  </div>
+                  <div className="shop-req-seg" role="group" aria-label="Product filter">
+                    <button
+                      type="button"
+                      className={`shop-req-seg-btn ${prodFilter === 'all' ? 'active' : ''}`.trim()}
+                      aria-pressed={prodFilter === 'all'}
+                      onClick={() => setProdFilter('all')}
+                    >
+                      All Â· {db.official.length}
+                    </button>
+                    <button
+                      type="button"
+                      className={`shop-req-seg-btn ${prodFilter === 'active' ? 'active' : ''}`.trim()}
+                      aria-pressed={prodFilter === 'active'}
+                      onClick={() => setProdFilter('active')}
+                    >
+                      On sale Â· {db.official.filter((p) => !p.hidden).length}
+                    </button>
+                    <button
+                      type="button"
+                      className={`shop-req-seg-btn ${prodFilter === 'hidden' ? 'active' : ''}`.trim()}
+                      aria-pressed={prodFilter === 'hidden'}
+                      onClick={() => setProdFilter('hidden')}
+                    >
+                      Hidden Â· {db.official.filter((p) => p.hidden).length}
+                    </button>
+                  </div>
+                </div>
+
+                {db.official.length ? (
+                  <div className="shop-prod-list">
+                    <div className="shop-prod-head">
+                      <div className="col item">Item</div>
+                      <div className="col status">Status</div>
+                      <div className="col available">Available</div>
+                      <div className="col sold">Sold</div>
+                      <div className="col price">Price</div>
+                      <div className="col shop-prod-actions">Actions</div>
+                    </div>
+                    {db.official
+                      .filter((p) => {
+                        if (prodFilter === 'active') return !p.hidden
+                        if (prodFilter === 'hidden') return p.hidden
+                        return true
+                      })
+                      .map((p) => {
+                      const it = baoItemType(db.bao, p)
+                      const typeName = it ? it.name : p.tag || 'Official'
+                      const sl = sellerList.find((l) => l.lid === p.id)
+                      const itemViews = sl ? sl.views : 0
+                      const units = baoUnits(p)
+                      const available = units.reduce((a, u) => a + u.available, 0)
+                      const reserved = units.reduce((a, u) => a + baoReserved(u), 0)
+                      const sold = salesIndex.get(p.id)?.units || 0
+                      const menuOpen = openProdMenuId === p.id
+                      const firstImg = p.imgs?.[0]
+                      return (
+                        <div
+                          key={p.id}
+                          className={`shop-prod-row ${menuOpen ? 'menu-open' : ''}`}
+                          style={
+                            menuOpen
+                              ? { position: 'relative', zIndex: 50 }
+                              : { position: 'relative', zIndex: 'auto' }
+                          }
+                        >
+                          <div className="col item">
+                            <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+                              <div className="shop-prod-thumb">
+                                {firstImg ? (
+                                  <img src={imgSrc(firstImg)} alt="Item" />
+                                ) : (
+                                  <div className="shop-prod-thumb-empty">
+                                    <Icon name={typeName === 'Uniform' ? 'shirt' : 'tag'} />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="shop-prod-item-info">
+                                <b style={{ overflowWrap: 'anywhere' }}>{p.name}</b>
+                                <span className="tiny muted shop-prod-subline shop-prod-hide-mobile">
+                                  {typeName} Â· {itemViews} views
+                                </span>
+                                <div className="shop-prod-price-status shop-prod-hide-desktop">
+                                  <b className="tnum shop-prod-price">{peso(p.price)}</b>
+                                  <span
+                                    className={`shop-status-dot ${
+                                      p.hidden ? 'hidden' : 'active'
+                                    }`}
+                                  >
+                                    <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                                    {p.hidden ? 'Hidden' : 'On sale'}
+                                  </span>
+                                </div>
+                                <span className="shop-prod-meta shop-prod-hide-desktop">
+                                  {available} available
+                                  {reserved > 0 && (
+                                    <>
+                                      Â· <span className="shop-reserved-inline">{reserved} reserved</span>
+                                    </>
+                                  )}
+                                  Â· {sold} sold
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="col status shop-prod-hide-mobile">
+                            <span
+                              className={`shop-status-dot ${
+                                p.hidden ? 'hidden' : 'active'
+                              }`}
+                            >
+                              <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                              {p.hidden ? 'Hidden' : 'On sale'}
+                            </span>
+                          </div>
+                          <div className="col available shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Available</span>
+                            <div>
+                              <b className="tnum">{available.toLocaleString()}</b>
+                              {reserved > 0 && (
+                                <span className="shop-reserved-note">
+                                  {reserved} reserved
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="col sold shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Sold</span>
+                            <span className="tnum">{sold}</span>
+                          </div>
+                          <div className="col price shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Price</span>
+                            <b className="tnum">{peso(p.price)}</b>
+                          </div>
+                          <div className="col shop-prod-actions">
+                            <div className="shop-prod-more-wrap">
+                              <button
+                                type="button"
+                                className="shop-prod-more"
+                                aria-label="More actions"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+                                    setOpenProdMenuId(null)
+                                    setOpenBottomSheetId(p.id)
+                                  } else {
+                                    setOpenProdMenuId(menuOpen ? null : p.id)
+                                  }
+                                }}
+                              >
+                                â€¢â€¢â€¢
+                              </button>
+                              {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
+                                <div className="shop-prod-menu">
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    navigate(`product?id=${p.id}`)
+                                  }}
+                                >
+                                  <Icon name="external" size="sm" />
+                                  <span className="menu-item-label">View</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    startEditListing(p.id)
+                                  }}
+                                >
+                                  <Icon name="edit" size="sm" />
+                                  <span className="menu-item-label">Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    toggleHideOfficialProduct(p.id)
+                                  }}
+                                >
+                                  <Icon name={p.hidden ? 'eye' : 'eyeoff'} size="sm" />
+                                  <span className="menu-item-label">
+                                    {p.hidden ? 'Publish' : 'Hide'}
+                                  </span>
+                                </button>
+                                <hr className="shop-prod-menu-hr" />
+                                <button
+                                  type="button"
+                                  className="shop-prod-menu-item shop-prod-menu-item-danger"
+                                  onClick={() => {
+                                    setOpenProdMenuId(null)
+                                    deleteOfficialProduct(p.id)
+                                  }}
+                                >
+                                  <Icon name="trash" size="sm" />
+                                  <span className="menu-item-label">Remove</span>
+                                </button>
+                              </div>
+                            )}
+                            </div>
+                            {openBottomSheetId === p.id ? (
+                              <ShopProdBottomSheet
+                                onClose={() => setOpenBottomSheetId(null)}
+                                onEdit={() => {
+                                  setOpenBottomSheetId(null)
+                                  startEditListing(p.id)
+                                }}
+                                onView={() => {
+                                  setOpenBottomSheetId(null)
+                                  navigate(`product?id=${p.id}`)
+                                }}
+                                onToggleHide={() => {
+                                  setOpenBottomSheetId(null)
+                                  toggleHideOfficialProduct(p.id)
+                                }}
+                                onRemove={() => {
+                                  setOpenBottomSheetId(null)
+                                  deleteOfficialProduct(p.id)
+                                }}
+                                itemName={p.name}
+                                isHidden={!!p.hidden}
+                              />
+                            ) : null}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="small muted">
+                    No official products yet. Use â€œAdmin | Sell an Itemâ€ to post an official
+                    product.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn shop-prod-bottom-cta shop-prod-hide-desktop"
+                  onClick={() => {
+                    setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
+                    setListStep(1)
+                    navigate('create')
+                  }}
+                >
+                  <Icon name="plus" size="sm" />
+                  Add product
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* Standard Listings table (for students, or any additional services posted by staff) */}
+          {(!isStaffUser ||
+            sellerList.some((l) => !db.official.some((o) => o.id === l.lid))) && (
+            <div className="card stack shop-prod-card">
+              <div className="shop-prod-bar">
+                <div className="shop-prod-title">
+                  <b>{isStaffUser ? 'Your services & other listings' : 'Your listings'}</b>
+                  <p className="small muted">
+                    Products and services you have posted. Edit details, pause or remove an item at
+                    any time.
+                  </p>
+                </div>
+                <div className="shop-req-seg" role="group" aria-label="Listing filter">
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${prodFilter === 'all' ? 'active' : ''}`.trim()}
+                    aria-pressed={prodFilter === 'all'}
+                    onClick={() => setProdFilter('all')}
+                  >
+                    All Â· {studentListings.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${prodFilter === 'active' ? 'active' : ''}`.trim()}
+                    aria-pressed={prodFilter === 'active'}
+                    onClick={() => setProdFilter('active')}
+                  >
+                    Active Â· {studentListings.filter((l) => l.status === 'Active').length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${prodFilter === 'hidden' ? 'active' : ''}`.trim()}
+                    aria-pressed={prodFilter === 'hidden'}
+                    onClick={() => setProdFilter('hidden')}
+                  >
+                    Paused Â· {studentListings.filter((l) => l.status !== 'Active').length}
+                  </button>
+                </div>
+              </div>
+
+              {sellerList.filter((l) => !isStaffUser || !db.official.some((o) => o.id === l.lid))
+                .length ? (
+                <div className="shop-prod-list">
+                  <div className="shop-prod-head">
+                    <div className="col item">Item</div>
+                    <div className="col status">Status</div>
+                    <div className="col available">Available</div>
+                    <div className="col sold">Sold</div>
+                    <div className="col price">Price</div>
+                    <div className="col shop-prod-actions">Actions</div>
+                  </div>
+                  {sellerList
+                    .filter((l) => {
+                      if (isStaffUser && db.official.some((o) => o.id === l.lid)) return false
+                      if (prodFilter === 'active') return l.status === 'Active'
+                      if (prodFilter === 'hidden') return l.status !== 'Active'
+                      return true
+                    })
+                    .map((l, i) => {
+                    const p = l.lid ? byId(l.lid) : undefined
+                    const sv = p && isSvc(p)
+                    const available = sv ? null : p ? p.left : 0
+                    const reserved = l.lid
+                      ? db.txn
+                          .filter(
+                            (t) =>
+                              t.status === 'Pending' || t.status === 'Confirmed',
+                          )
+                          .reduce(
+                            (acc, t) =>
+                              acc +
+                              (t.lines || [])
+                                .filter((ln) => ln.pid === l.lid)
+                                .reduce((s, ln) => s + ln.qty, 0),
+                            0,
+                          )
+                      : 0
+                    const sold = l.lid ? salesIndex.get(l.lid)?.units || 0 : 0
+                    const menuOpen = openProdMenuId === `${l.lid || l.name}-${i}`
+                    const firstImg = p?.imgs?.[0]
+                    return (
+                      <div
+                        key={`${l.lid || l.name}-${i}`}
+                        className={`shop-prod-row ${menuOpen ? 'menu-open' : ''}`}
+                        style={
+                          menuOpen
+                            ? { position: 'relative', zIndex: 50 }
+                            : { position: 'relative', zIndex: 'auto' }
+                        }
+                      >
+                        <div className="col item">
+                          <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+                            <div className="shop-prod-thumb">
+                              {firstImg ? (
+                                <img src={imgSrc(firstImg)} alt="Item" />
+                              ) : (
+                                <div className="shop-prod-thumb-empty">
+                                  <Icon name={sv ? 'print' : 'tag'} />
+                                </div>
+                              )}
+                            </div>
+                            <div className="shop-prod-item-info">
+                              <b style={{ overflowWrap: 'anywhere' }}>{l.name}</b>
+                              <span className="tiny muted shop-prod-subline shop-prod-hide-mobile">
+                                {sv ? 'Service' : 'Product'} Â· {l.views} views
+                              </span>
+                              <div className="shop-prod-price-status shop-prod-hide-desktop">
+                                <b className="tnum shop-prod-price">{peso(l.price)}</b>
+                                <span
+                                  className={`shop-status-dot ${
+                                    l.status === 'Active' ? 'active' : 'inactive'
+                                  }`}
+                                >
+                                  <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                                  {l.status}
+                                </span>
+                              </div>
+                              <span className="shop-prod-meta shop-prod-hide-desktop">
+                                {sv ? (
+                                  <>By schedule Â· {sold} sold</>
+                                ) : (
+                                  <>
+                                    {available?.toLocaleString()} available
+                                    {reserved > 0 && (
+                                      <>
+                                        Â· <span className="shop-reserved-inline">{reserved} reserved</span>
+                                      </>
+                                    )}
+                                    Â· {sold} sold
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="col status shop-prod-hide-mobile">
+                          <span
+                            className={`shop-status-dot ${
+                              l.status === 'Active' ? 'active' : 'inactive'
+                            }`}
+                          >
+                            <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                            {l.status}
+                          </span>
+                        </div>
+                        <div className="col available shop-prod-hide-mobile">
+                          <span className="shop-prod-stat-label">Available</span>
+                          <div>
+                            {sv ? (
+                              <span className="tiny muted">By schedule</span>
+                            ) : (
+                              <>
+                                <b className="tnum">{available?.toLocaleString()}</b>
+                                {reserved > 0 && (
+                                  <span className="shop-reserved-note">
+                                    {reserved} reserved
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div className="col sold shop-prod-hide-mobile">
+                          <span className="shop-prod-stat-label">Sold</span>
+                          <span className="tnum">{sold}</span>
+                        </div>
+                        <div className="col price shop-prod-hide-mobile">
+                          <span className="shop-prod-stat-label">Price</span>
+                          <b className="tnum">{peso(l.price)}</b>
+                        </div>
+                        <div className="col shop-prod-actions">
+                          <div className="shop-prod-more-wrap">
+                            <button
+                              type="button"
+                              className="shop-prod-more"
+                              aria-label="More actions"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+                                  setOpenProdMenuId(null)
+                                  setOpenBottomSheetId(`${l.lid || l.name}-${i}`)
+                                } else {
+                                  setOpenProdMenuId(
+                                    menuOpen ? null : `${l.lid || l.name}-${i}`,
+                                  )
+                                }
+                              }}
+                            >
+                              â€¢â€¢â€¢
+                            </button>
+                          {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
+                            <div className="shop-prod-menu">
+                              {l.lid && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      navigate(`product?id=${l.lid}`)
+                                    }}
+                                  >
+                                    <Icon name="external" size="sm" />
+                                    <span className="menu-item-label">View</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      startEditListing(l.lid!)
+                                    }}
+                                  >
+                                    <Icon name="edit" size="sm" />
+                                    <span className="menu-item-label">Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      toggleSellerListingPause(i)
+                                    }}
+                                  >
+                                    <Icon name="x" size="sm" />
+                                    <span className="menu-item-label">
+                                      {l.status === 'Active' ? 'Pause' : 'Resume'}
+                                    </span>
+                                  </button>
+                                  <hr className="shop-prod-menu-hr" />
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item shop-prod-menu-item-danger"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      deleteSellerListing(i)
+                                    }}
+                                  >
+                                    <Icon name="trash" size="sm" />
+                                    <span className="menu-item-label">Remove</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          </div>
+                          {openBottomSheetId === `${l.lid || l.name}-${i}` ? (
+                            <ShopProdBottomSheet
+                              onClose={() => setOpenBottomSheetId(null)}
+                              onEdit={() => {
+                                setOpenBottomSheetId(null)
+                                startEditListing(l.lid!)
+                              }}
+                              onView={() => {
+                                setOpenBottomSheetId(null)
+                                navigate(`product?id=${l.lid}`)
+                              }}
+                              onToggleHide={() => {
+                                setOpenBottomSheetId(null)
+                                toggleSellerListingPause(i)
+                              }}
+                              onRemove={() => {
+                                setOpenBottomSheetId(null)
+                                deleteSellerListing(i)
+                              }}
+                              itemName={l.name}
+                              isHidden={l.status !== 'Active'}
+                              isStudentListing
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                ) : (
+                  <p className="small muted">
+                    You have no listings yet. Use â€œSell an itemâ€ to post your first product or
+                    service.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn shop-prod-bottom-cta shop-prod-hide-desktop"
+                  onClick={() => {
+                    setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
+                    setListStep(1)
+                    navigate('create')
+                  }}
+                >
+                  <Icon name="plus" size="sm" />
+                  {isStaffUser ? 'Admin | Sell an Item' : 'Add listing'}
+                </button>
+              </div>
+              )}
+            </div>
+          )}
+
+      {/* Shop ratings tab */}
+      {shopTab === 'reviews' && (
+        <div className="card stack">
+          <div className="row between wrap">
+            <div>
+              <b>Shop ratings and reviews</b>
+              <p className="small muted">
+                Ratings from buyers who completed a pickup with you, for your shop and for your
+                items.
+              </p>
+            </div>
+            <div>
+              <RatingText kind="seller" targetKey={sellerKey} />
+            </div>
+          </div>
+
+          {sellerDirectReviews.length > 0 && (
+            <div className="shop-rate-grid">
+              <div className="row" style={{ gap: 10 }}>
+                <b className="tnum" style={{ fontSize: 30 }}>
+                  {sellerRating.avg.toFixed(1)}
+                </b>
+                <div>
+                  <StarsDisplay avg={sellerRating.avg} />
+                  <div className="tiny muted tnum">
+                    {sellerRating.n} seller {sellerRating.n === 1 ? 'rating' : 'ratings'}
+                  </div>
+                </div>
+              </div>
+              <div className="stack" style={{ gap: 4 }}>
+                {[5, 4, 3, 2, 1].map((s) => {
+                  const c = sellerDirectReviews.filter((r) => r.stars === s).length
+                  return (
+                    <div key={s} className="row tiny" style={{ gap: 6 }}>
+                      <span className="tnum" style={{ width: 28 }}>
+                        {s} â˜…
+                      </span>
+                      <div className="bar">
+                        <div
+                          style={{
+                            width: `${Math.round((c / sellerRating.n) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                      <span
+                        className="tnum muted"
+                        style={{ width: 24, textAlign: 'right' }}
+                      >
+                        {c}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {shopReviews.length ? (
+            <div className="stack" style={{ gap: 10 }}>
+              {shopReviews.map((x) => {
+                const p = x.kind === 'item' && x.pid ? byId(x.pid) : undefined
+                const reviewerAcct = acctByEmail(x.buyerEmail)
+                return (
+                  <div
+                    key={x.id}
+                    className="card flat stack"
+                    style={{ gap: 6, background: 'var(--bg)' }}
+                  >
+                    <div className="row between wrap">
+                      <span className="row wrap" style={{ gap: 8 }}>
+                        <AvatarBadge
+                          account={reviewerAcct}
+                          name={x.buyerName}
+                          size="sm"
+                        />
+                        <b>{x.buyerName}</b>
+                        <span className="pill green">Verified pickup</span>
+                        <span className="pill">
+                          {x.kind === 'seller'
+                            ? 'Seller rating'
+                            : `Item: ${p ? p.name : 'Listing'}`}
+                        </span>
+                        <StarsDisplay avg={x.stars} />
+                      </span>
+                      <span className="row" style={{ gap: 8 }}>
+                        <span className="tiny muted">
+                          {new Date(x.ts).toLocaleDateString('en-PH', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                          {rDateSuffix(x.edited)}
+                        </span>
+                        {isStaffUser && (
+                          <button
+                            type="button"
+                            className="link"
+                            style={{ color: 'var(--red)' }}
+                            onClick={() => confirmDeleteReview(x.id)}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    {x.text ? (
+                      <p className="small" style={{ overflowWrap: 'anywhere' }}>
+                        {x.text}
+                      </p>
+                    ) : (
+                      <p className="tiny muted">Rated with stars only.</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="small muted">
+              No ratings yet. After a buyer completes a pickup, they can rate you and the item from
+              My Orders.
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+function rDateSuffix(edited?: number | null): string {
+  return edited ? ' Â· edited' : ''
+}
+
+function ShopProdBottomSheet({
+  onClose,
+  onEdit,
+  onView,
+  onToggleHide,
+  onRemove,
+  itemName,
+  isHidden,
+  isStudentListing,
+}: {
+  onClose: () => void
+  onEdit: () => void
+  onView: () => void
+  onToggleHide: () => void
+  onRemove: () => void
+  itemName: string
+  isHidden: boolean
+  isStudentListing?: boolean
+}) {
+  return createPortal(
+    <div className="shop-prod-bottom-sheet">
+      <div className="shop-prod-bottom-sheet-backdrop" onClick={onClose} />
+      <div className="shop-prod-bottom-sheet-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="shop-prod-bottom-sheet-handle" />
+        <div className="shop-prod-bottom-sheet-title">{itemName}</div>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onEdit()
+          }}
+        >
+          <Icon name="edit" size="sm" />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onView()
+          }}
+        >
+          <Icon name="external" size="sm" />
+          <span>View listing</span>
+        </button>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onToggleHide()
+          }}
+        >
+          <Icon name={isHidden ? 'eye' : 'eyeoff'} size="sm" />
+          <span>{isStudentListing ? (isHidden ? 'Resume' : 'Pause') : (isHidden ? 'Publish' : 'Hide')}</span>
+        </button>
+        <hr className="shop-prod-bottom-sheet-divider" />
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item shop-prod-bottom-sheet-item-danger"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            onRemove()
+          }}
+        >
+          <Icon name="trash" size="sm" />
+          <span>Remove</span>
+        </button>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function ShopReqBottomSheet({
+  onClose,
+  request,
+}: {
+  onClose: () => void
+  request: (typeof sellerReq)[number]
+}) {
+  return createPortal(
+    <div className="shop-prod-bottom-sheet">
+      <div className="shop-prod-bottom-sheet-backdrop" onClick={onClose} />
+      <div className="shop-prod-bottom-sheet-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="shop-prod-bottom-sheet-handle" />
+        <div className="shop-prod-bottom-sheet-title">{request.who}</div>
+        <span className="tiny muted">{request.what}</span>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            openSellerRequestChat(request.id)
+          }}
+        >
+          <Icon name="msg" size="sm" />
+          <span>Message</span>
+        </button>
+        <button
+          type="button"
+          className="shop-prod-bottom-sheet-item"
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+            openModal({
+              kind: 'order-report',
+              orderId: request.orderId,
+              role: 'seller',
+              targetEmail: request.buyerEmail,
+              targetName: request.who,
+              itemTitle: request.what,
+            })
+          }}
+        >
+          <Icon name="flag" size="sm" />
+          <span>Report buyer</span>
+        </button>
+        {request.state === 'new' && (
+          <>
+            <hr className="shop-prod-bottom-sheet-divider" />
+            <button
+              type="button"
+              className="shop-prod-bottom-sheet-item shop-prod-bottom-sheet-item-danger"
+              onClick={(e) => {
+                e.stopPropagation()
+                onClose()
+                respondSellerRequest(request.id, 'decline')
+              }}
+            >
+              <Icon name="x" size="sm" />
+              <span className="menu-item-label">Decline</span>
+            </button>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+===== MyShopPage.css =====
+/* ==========================================================================
+   MY SHOP / SELLER DASHBOARD PAGE (prototype: .shop-rate-grid, .seller-overview-two)
+   ========================================================================== */
+
+@keyframes shopMenuIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes shopBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shopSheetUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Shared dropdown menus (desktop + mobile) */
+.shop-req-menu,
+.shop-prod-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 164px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  overflow: hidden;
+  animation: shopMenuIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+.shop-tabs-mobile .orders-tab-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 50;
+  transform-origin: top center;
+  animation: shopMenuIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+:root[data-theme='dark'] .shop-req-menu,
+:root[data-theme='dark'] .shop-prod-menu {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+.shop-req-menu-item,
+.shop-prod-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 7px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.shop-req-menu-item:hover,
+.shop-prod-menu-item:hover {
+  background: var(--soft);
+}
+.shop-req-menu-item-danger,
+.shop-prod-menu-item-danger {
+  color: var(--red);
+}
+.shop-req-menu-item-danger:hover,
+.shop-prod-menu-item-danger:hover {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.shop-rate-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 16px;
+  align-items: start;
+}
+.shop-tabs-desktop {
+  display: block;
+}
+.shop-tabs-mobile {
+  display: none;
+}
+@media (max-width: 768px) {
+  .shop-tabs-desktop {
+    display: none;
+  }
+  .shop-tabs-mobile {
+    display: block;
+    margin-bottom: 14px;
+  }
+  .shop-rate-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   INCOMING ORDERS â€” unified card + segmented Open / Past toggle
+   ========================================================================== */
+.shop-req-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.shop-req-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.shop-req-title b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.shop-req-title p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.shop-req-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  white-space: nowrap;
+}
+.shop-req-seg-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  min-width: 0;
+}
+.shop-req-seg-btn:first-child {
+  border-radius: 9px 0 0 9px;
+}
+.shop-req-seg-btn:last-child {
+  border-radius: 0 9px 9px 0;
+}
+.shop-req-seg-btn.active {
+  background: var(--navy);
+  color: #fff;
+}
+:root[data-theme='dark'] .shop-req-seg-btn.active {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+@media (min-width: 769px) {
+  .shop-req-seg-btn:not(:last-child) {
+    border-right: 1px solid var(--line);
+  }
+}
+.shop-req-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.shop-req-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.shop-prod-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Shared base: status dots + indicator (desktop + mobile) */
+.shop-status-dot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.shop-status-dot.active {
+  color: var(--green);
+}
+.shop-status-dot.inactive {
+  color: var(--muted);
+}
+.shop-status-dot.hidden {
+  color: var(--red);
+}
+.shop-status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+  flex: none;
+}
+.shop-reserved-note {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.shop-prod-stat-label {
+  display: none;
+}
+@media (max-width: 768px) {
+  .shop-prod-hide-mobile {
+    display: none !important;
+  }
+}
+@media (min-width: 769px) {
+  .shop-prod-hide-desktop {
+    display: none !important;
+  }
+}
+.shop-reserved-inline {
+  color: #b45309;
+}
+:root[data-theme='dark'] .shop-reserved-inline {
+  color: var(--yellow);
+}
+
+/* Shared base: Pickup proof panel (desktop + mobile) */
+.shop-proof-panel {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg);
+}
+.shop-proof-header b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.shop-proof-header p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.shop-proof-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.shop-proof-drop {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  width: 100%;
+  box-sizing: border-box;
+}
+.shop-proof-drop input {
+  display: none;
+}
+.shop-proof-drop:hover {
+  border-color: var(--navy);
+  background: var(--soft);
+}
+:root[data-theme='dark'] .shop-proof-drop:hover {
+  background: rgba(229, 181, 76, 0.05);
+}
+.shop-proof-drop b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.shop-proof-drop .tiny {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.shop-proof-file {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.shop-proof-file img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+}
+.shop-proof-file-info {
+  min-width: 0;
+  overflow: hidden;
+}
+.shop-proof-file-name {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-proof-file-size {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.shop-proof-remove {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.shop-proof-remove:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+.shop-proof-submit {
+  flex: none;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13.5px;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.shop-proof-submit:not(.disabled) {
+  background: var(--navy);
+  color: #fff;
+  border: 1px solid var(--navy);
+  cursor: pointer;
+}
+.shop-proof-submit:not(.disabled):hover {
+  opacity: 0.9;
+}
+:root[data-theme='dark'] .shop-proof-submit:not(.disabled) {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+  border: 1px solid var(--yellow);
+}
+:root[data-theme='dark'] .shop-proof-submit:not(.disabled):hover {
+  opacity: 0.9;
+}
+
+/* Desktop table-row layout (> 768px) */
+@media (min-width: 769px) {
+  .shop-req-head,
+  .shop-req-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.15fr) minmax(130px, 1fr) minmax(190px, 1.5fr) minmax(100px, 0.7fr) 176px;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 14px;
+  }
+  .shop-req-head {
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .shop-req-head .col {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .shop-req-head .col.actions {
+    text-align: right;
+    justify-self: end;
+  }
+  .shop-req-row {
+    border-bottom: 1px solid var(--line);
+    min-height: 64px;
+    background: transparent;
+  }
+  .shop-proof-panel {
+    grid-column: 1 / -1;
+  }
+  .shop-req-row .col.buyer,
+  .shop-req-row .col.item,
+  .shop-req-row .col.meetup {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .shop-req-row .col.buyer b {
+    font-weight: 700;
+    display: block;
+  }
+  .shop-req-row .col.item {
+    font-weight: 500;
+  }
+  .shop-req-row .col.meetup {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .shop-req-row .col.total {
+    text-align: left;
+    justify-self: start;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .shop-req-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    overflow: visible;
+  }
+  .shop-req-actions .row {
+    gap: 6px;
+    justify-content: flex-end;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .shop-req-more {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+  }
+  .shop-req-more:hover {
+    border-color: var(--navy);
+    color: var(--navy);
+  }
+  .shop-req-sub {
+    grid-column: 1 / -1;
+    padding: 10px 16px 14px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    gap: 8px;
+    display: flex;
+    flex-direction: column;
+  }
+
+}
+
+/* Mobile card layout (max-width: 768px) */
+@media (max-width: 768px) {
+  .shop-req-card {
+    padding: 14px;
+  }
+  .shop-req-bar {
+    padding: 0 0 14px;
+  }
+  .shop-req-seg {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+  }
+  .shop-req-seg-btn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    font-size: 11.5px;
+    padding: 7px 6px;
+    justify-content: center;
+    border-radius: 0;
+  }
+  .shop-req-seg-btn:first-child {
+    border-radius: 0;
+  }
+  .shop-req-seg-btn:last-child {
+    border-radius: 0;
+  }
+  .shop-req-head {
+    display: none;
+  }
+  .shop-req-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    align-items: flex-start;
+  }
+  .shop-req-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 2px;
+  }
+  .shop-req-row .col.buyer {
+    flex: 1 1 100%;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-req-row .col.total {
+    flex: 1 1 100%;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-req-row .col.item {
+    flex: 1 1 100%;
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .shop-req-row .col.meetup {
+    flex: 1 1 100%;
+    font-size: 12.5px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .shop-req-row .col.shop-req-actions {
+    width: 100%;
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    overflow: visible;
+  }
+  .shop-req-row .col.shop-req-actions .row {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .shop-req-row .col.shop-req-actions .btn.sm {
+    flex: 1;
+    min-height: 38px;
+    font-size: 12.5px;
+  }
+  .shop-req-row .col.shop-req-actions .shop-req-more {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+  }
+  .shop-req-row .col.shop-req-actions .shop-req-more:hover {
+    border-color: var(--navy);
+    color: var(--navy);
+  }
+  .shop-req-sub {
+    grid-column: 1 / -1;
+    padding: 10px 14px 14px;
+    border-top: 1px solid var(--line);
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .shop-req-sub .row {
+    gap: 8;
+  }
+
+  /* Mobile: Pickup proof panel */
+  .shop-proof-panel {
+    width: 100%;
+    padding: 10px 0 4px;
+    background: transparent;
+  }
+  .shop-proof-bar {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .shop-proof-submit {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* ==========================================================================
+   PRODUCT LIST â€” clean 6-column grid (Official RTU Store products & Your listings)
+   ========================================================================== */
+.shop-prod-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.shop-prod-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.shop-prod-title b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.shop-prod-title p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.shop-prod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Desktop table-row layout (> 768px) */
+@media (min-width: 769px) {
+  .shop-prod-head,
+  .shop-prod-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 2.2fr) minmax(110px, 0.9fr) minmax(110px, 0.9fr) minmax(70px, 0.6fr) minmax(110px, 0.9fr) 64px;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 16px;
+  }
+  .shop-prod-head {
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .shop-prod-head .col {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .shop-prod-head .col.item,
+  .shop-prod-head .col.status,
+  .shop-prod-head .col.available,
+  .shop-prod-head .col.sold,
+  .shop-prod-head .col.price {
+    text-align: left;
+    justify-self: start;
+  }
+  .shop-prod-head .col.shop-prod-actions {
+    text-align: right;
+    justify-self: end;
+  }
+  .shop-prod-row {
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+  }
+  .shop-prod-row:last-child {
+    border-bottom: 0;
+  }
+  .shop-prod-row .col.item,
+  .shop-prod-row .col.status,
+  .shop-prod-row .col.available,
+  .shop-prod-row .col.sold,
+  .shop-prod-row .col.price {
+    display: block;
+    text-align: left;
+    justify-self: start;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .shop-prod-row .shop-prod-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: var(--soft);
+    overflow: hidden;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .shop-prod-row .shop-prod-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .shop-prod-row .shop-prod-thumb-empty {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 16px;
+  }
+  .shop-prod-row .shop-prod-item-info {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .shop-prod-row .shop-prod-item-info b {
+    display: block;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-prod-row .shop-prod-subline {
+    display: block;
+    font-size: 11.5px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-prod-row .col.available {
+    min-width: 0;
+  }
+  .shop-prod-row .col.available b {
+    font-variant-numeric: tabular-nums;
+  }
+  .shop-prod-row .col.shop-prod-actions {
+    text-align: right;
+    justify-self: end;
+  }
+  .shop-prod-row .col.sold .tnum,
+  .shop-prod-row .col.price .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .shop-prod-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    overflow: visible;
+  }
+  .shop-prod-actions .row {
+    gap: 6px;
+    justify-content: flex-end;
+    display: flex;
+    align-items: center;
+  }
+  .shop-prod-more {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+  }
+  .shop-prod-more:hover {
+    border-color: var(--navy);
+    color: var(--navy);
+  }
+  .shop-prod-menu-hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 6px 0;
+  }
+}
+
+/* Mobile card layout (max-width: 768px) */
+@media (max-width: 768px) {
+  .shop-prod-head {
+    display: none;
+  }
+  .shop-prod-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .shop-prod-row .col.item {
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+  }
+  .shop-prod-row .col.item > .row {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 12px;
+  }
+  .shop-prod-row .col.shop-prod-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .shop-prod-row .col.status,
+  .shop-prod-row .col.available,
+  .shop-prod-row .col.sold,
+  .shop-prod-row .col.price {
+    display: none;
+  }
+  .shop-prod-row .shop-prod-thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--soft);
+    overflow: hidden;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .shop-prod-row .shop-prod-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .shop-prod-row .shop-prod-thumb-empty {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 16px;
+  }
+  .shop-prod-row .shop-prod-item-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .shop-prod-row .shop-prod-item-info b {
+    font-weight: 700;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shop-prod-row .shop-prod-subline {
+    display: none;
+  }
+  .shop-prod-row .shop-prod-price-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .shop-prod-row .shop-prod-price {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .shop-prod-row .shop-status-dot {
+    white-space: nowrap;
+  }
+  .shop-prod-row .shop-prod-meta {
+    display: block;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+  }
+  .shop-prod-row .col.shop-prod-actions .shop-prod-more {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .shop-prod-row .col.shop-prod-actions .shop-prod-more:hover {
+    background: var(--soft);
+  }
+  .shop-prod-row .col.shop-prod-actions .row {
+    display: none;
+  }
+  /* Bottom sheet */
+  .shop-prod-bottom-sheet, .shop-prod-bottom-sheet-portal {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    overscroll-behavior: contain;
+    touch-action: none;
+  }
+  .shop-prod-bottom-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(2px);
+    animation: shopBackdropIn 200ms ease both;
+    overscroll-behavior: contain;
+    touch-action: none;
+    z-index: 120;
+  }
+  .shop-prod-bottom-sheet-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 130;
+    background: var(--card);
+    border-radius: 16px 16px 0 0;
+    padding: 12px 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 30px rgba(20, 36, 68, 0.16);
+    max-height: 85vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: shopSheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    pointer-events: auto;
+    touch-action: pan-y;
+  }
+  :root[data-theme='dark'] .shop-prod-bottom-sheet-panel {
+    box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.45);
+  }
+  .shop-prod-bottom-sheet-handle {
+    width: 32px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--muted);
+    margin: 0 auto 12px;
+  }
+  .shop-prod-bottom-sheet-title {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+    margin-bottom: 10px;
+  }
+  .shop-prod-bottom-sheet-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 14px;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    border-radius: 8px;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .shop-prod-bottom-sheet-item:hover {
+    background: var(--soft);
+  }
+  .shop-prod-bottom-sheet-item-danger {
+    color: var(--red);
+  }
+  .shop-prod-bottom-sheet-item-danger:hover {
+    background: var(--red-bg);
+    color: var(--red);
+  }
+  .shop-prod-bottom-sheet-divider {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 8px 0;
+  }
+  /* Bottom CTA */
+  .shop-prod-bottom-cta {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px;
+    margin: 12px 0 0;
+    box-sizing: border-box;
+    font-weight: 700;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-req-menu,
+  .shop-prod-menu,
+  .shop-tabs-mobile .orders-tab-menu,
+  .shop-prod-bottom-sheet-backdrop,
+  .shop-prod-bottom-sheet-panel,
+  .shop-req-menu-item,
+  .shop-prod-menu-item,
+  .shop-prod-bottom-sheet-item {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+===== openSellerRequestChat =====
+
+  frontend\src\features\marketplace\context\TindahanContext.tsx:662:  startProductConversation: (productId: string, text: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:663:  sendOrderMessage: (orderId: string, text: string, navigateToMessages?: boolean) => boolean
+> frontend\src\features\marketplace\context\TindahanContext.tsx:664:  openSellerRequestChat: (reqId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:665:  openSellerConversation: (sellerEmail: string | null, productId?: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:666:  sendChatMessage: (convId: string, text: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:667:  reactToChatMessage: (convId: string, msgIdx: number, emoji: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:668:  markConvRead: (convId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:669:  openContextOrder: (orderId: string, convId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:670:
+  frontend\src\features\marketplace\context\TindahanContext.tsx:671:  // Forum
+  frontend\src\features\marketplace\context\TindahanContext.tsx:672:  createForumPost: (title: string, body: string, topic: string, asNotice: boolean, imgs: string[]) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:673:  editForumPost: (postId: string, title: string, body: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:674:  deleteForumPost: (postId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:675:  toggleForumReaction: (postId: string, react: ReactionKey) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:676:  togglePinPost: (postId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:677:  toggleHidePost: (postId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:678:  addForumComment: (postId: string, parentId: string | null, text: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:679:  editForumComment: (postId: string, commentId: string, text: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:680:  deleteForumComment: (postId: string, commentId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:681:  toggleHideComment: (postId: string, commentId: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:682:  submitForumReport: (postId: string, commentId: string | null, reason: string, details: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:683:  submitOrderReport: (orderId: string, role: 'buyer' | 'seller', targetEmail: string | null, targetName: string, 
+itemTitle: string, reason: string, details: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:684:  setForumReportStatus: (reportId: string, st: 'open' | 'reviewed' | 'dismissed') => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:685:  applyForumModerationAction: (reportId: string, act: 'hide' | 'restore' | 'delete' | 'warn', note: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:686:
+  frontend\src\features\marketplace\context\TindahanContext.tsx:687:  // Admin / Staff
+  frontend\src\features\marketplace\context\TindahanContext.tsx:688:  selectedFlagId: string | null
+  frontend\src\features\marketplace\context\TindahanContext.tsx:689:  setSelectedFlagId: (id: string | null) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:690:  modTab: 'open' | 'done'
+  frontend\src\features\marketplace\context\TindahanContext.tsx:691:  setModTab: (t: 'open' | 'done') => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:692:  decideFlag: (decision: 'approved' | 'removed', note: string) => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:693:  reopenFlag: () => void
+  frontend\src\features\marketplace\context\TindahanContext.tsx:694:  adminSetUserStatus: (email: string, to: 'active' | 'suspended' | 'banned', reason: string) => boolean
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4586:  )
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4587:
+> frontend\src\features\marketplace\context\TindahanContext.tsx:4588:  const openSellerRequestChat = useCallback(
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4589:    (reqId: string) => {
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4590:      if (!currentAccount) return
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4591:      const r = currentAccount.sellerReq.find((x) => x.id === reqId)
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4592:      if (!r) return
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4593:      const buyer = acctByEmail(r.buyerEmail)
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4594:      if (!buyer) {
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4595:        toast('That buyer account is no longer available.')
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4596:        return
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4597:      }
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4598:      let targetConvId = ''
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4599:      const now = new Date().toISOString()
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4600:
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4601:      setDb((prev) => {
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4602:        const next: DatabaseSnapshot = JSON.parse(JSON.stringify(prev))
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4603:        const pk = pairKey(r.buyerEmail, currentAccount.email)
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4604:        let c = next.conv.find((x) => pairKey(x.buyer, x.seller) === pk)
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4605:        if (!c) {
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4606:          c = {
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4607:            id: 'cv' + ++next.seq.cv,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4608:            buyer: buyer.email,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4609:            buyerName: buyer.name,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4610:            seller: currentAccount.email,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4611:            sellerName: currentAccount.name,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4612:            ref: { type: 'order', id: r.orderId, name: r.what, pid: null },
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4613:            msgs: [],
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4614:            last: now,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4615:            created: now,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4616:            seen: {},
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4617:          }
+  frontend\src\features\marketplace\context\TindahanContext.tsx:4618:          next.conv.push(c)
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7879:      startProductConversation,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7880:      sendOrderMessage,
+> frontend\src\features\marketplace\context\TindahanContext.tsx:7881:      openSellerRequestChat,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7882:      openSellerConversation,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7883:      sendChatMessage,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7884:      reactToChatMessage,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7885:      markConvRead,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7886:      openContextOrder,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7887:      createForumPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7888:      editForumPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7889:      deleteForumPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7890:      toggleForumReaction,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7891:      togglePinPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7892:      toggleHidePost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7893:      addForumComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7894:      editForumComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7895:      deleteForumComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7896:      toggleHideComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7897:      submitForumReport,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7898:      submitOrderReport,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7899:      setForumReportStatus,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7900:      applyForumModerationAction,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7901:      selectedFlagId,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7902:      setSelectedFlagId,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7903:      modTab,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7904:      setModTab,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7905:      decideFlag,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7906:      reopenFlag,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7907:      adminSetUserStatus,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7908:      adminRemoveListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7909:      adminRestoreListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7910:      adminPauseListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:7911:      adminResumeListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8032:      startProductConversation,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8033:      sendOrderMessage,
+> frontend\src\features\marketplace\context\TindahanContext.tsx:8034:      openSellerRequestChat,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8035:      openSellerConversation,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8036:      sendChatMessage,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8037:      reactToChatMessage,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8038:      markConvRead,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8039:      openContextOrder,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8040:      createForumPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8041:      editForumPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8042:      deleteForumPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8043:      toggleForumReaction,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8044:      togglePinPost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8045:      toggleHidePost,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8046:      addForumComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8047:      editForumComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8048:      deleteForumComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8049:      toggleHideComment,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8050:      submitForumReport,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8051:      submitOrderReport,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8052:      setForumReportStatus,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8053:      applyForumModerationAction,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8054:      selectedFlagId,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8055:      modTab,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8056:      decideFlag,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8057:      reopenFlag,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8058:      adminSetUserStatus,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8059:      adminRemoveListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8060:      adminRestoreListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8061:      adminPauseListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8062:      adminResumeListing,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8063:      adminActTransaction,
+  frontend\src\features\marketplace\context\TindahanContext.tsx:8064:      exportTransactionsCsv,
+
+
+
