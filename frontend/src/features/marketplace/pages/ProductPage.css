@@ -2,6 +2,70 @@
    PRODUCT DETAIL PAGE (prototype: .pgrid2, .vopt, .qty)
    ========================================================================== */
 
+/* Guest page container: centered, max-width, padding (matches logged-in .page-content-shell) */
+.pdp-shell {
+  max-width: 1320px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Top clearance for guest Product Detail pages only — clears the sticky
+   PubTop navbar + scalloped awning strip so breadcrumbs are fully visible.
+   Skips when .pdp-shell is inside AppLayout's .page-content-shell (logged-in
+   view), which handles its own offset via --header-offset. */
+:not(.page-content-shell) > .pdp-shell {
+  padding-top: 18px;
+  padding-bottom: 40px;
+  padding-inline: 24px;
+}
+
+@media (max-width: 900px) {
+  :not(.page-content-shell) > .pdp-shell {
+    padding-top: 12px;
+    padding-bottom: 32px;
+    padding-inline: 14px;
+  }
+}
+
+/* Breadcrumbs + Go back row */
+.crumbs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+/* Go back button — compact pill style */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.back-btn:hover {
+  background: var(--soft);
+  border-color: var(--navy);
+}
+:root[data-theme='dark'] .back-btn {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .back-btn:hover {
+  background: var(--soft);
+  border-color: var(--yellow);
+}
+
 .pgrid2 {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -10,6 +74,11 @@
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
+}
+
+/* Vertical spacing between gallery and about card inside the left column */
+.pgrid2-left {
+  gap: 20px;
 }
 
 /* CTA row: Add to request cart + Reserve side by side */
@@ -283,6 +352,31 @@
   background: rgba(0, 0, 0, 0.75);
 }
 
+/* Header: title + single close button (mobile) */
+.lightbox-header {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  background: var(--card);
+}
+.lightbox-header-main {
+  min-width: 0;
+  flex: 1;
+}
+.lightbox-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
 /* Left stage */
 .lightbox-stage {
   position: relative;
@@ -320,6 +414,7 @@
   z-index: 5;
   transition: background-color 0.15s ease, opacity 0.15s ease;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  opacity: 1;
 }
 .lightbox-nav:hover {
   background: rgba(255, 255, 255, 0.95);
@@ -347,22 +442,7 @@
   z-index: 5;
 }
 
-/* Right sidebar */
-.lightbox-sidebar {
-  padding: 14px 16px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
-}
-
-.lightbox-sidebar h2 {
-  font-size: 18px;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
+/* Thumbnails (desktop: grid in sidebar) */
 .lightbox-thumbs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -402,34 +482,131 @@
   outline-color: var(--yellow);
 }
 
-/* Mobile: single column layout */
+/* ===== Mobile lightbox (<= 768px): single-column viewer ===== */
 @media (max-width: 768px) {
+  .lightbox-backdrop {
+    padding: 12px;
+  }
+
   .lightbox-modal {
-    width: min(920px, 92vw);
-    height: min(640px, 84vh);
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
+    display: flex;
+    flex-direction: column;
+    width: calc(100vw - 24px);
+    max-height: 88dvh;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    border-radius: 16px;
   }
 
-  .lightbox-sidebar {
-    padding: 12px 14px;
+  /* Show header on mobile, hide on desktop */
+  .lightbox-header {
+    display: flex;
   }
 
-  .lightbox-thumbs {
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-    margin-top: 8px;
+  /* Desktop close button hidden on mobile (close is in header instead) */
+  .lightbox-close {
+    position: static;
+    width: 32px;
+    height: 32px;
+    font-size: 24px;
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .lightbox-close:hover {
+    background: var(--soft);
   }
 
+  /* Main image stage */
+  .lightbox-stage {
+    flex: 1 1 auto;
+    min-height: 240px;
+    max-height: 58dvh;
+    height: auto;
+    padding: 8px;
+  }
+
+  /* Matching Prev / Next buttons: identical high-contrast circular styling */
+  .lightbox-nav {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+    opacity: 1;
+    font-size: 16px;
+  }
+  .lightbox-nav:hover {
+    background: var(--soft);
+  }
+  .lightbox-nav:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Counter pill: bottom-right */
   .lightbox-counter {
     bottom: 10px;
     right: 10px;
-    font-size: 11px;
-    padding: 3px 8px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* Single-row horizontal thumbnail strip */
+  .lightbox-thumbs {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    flex: none;
+    background: var(--card);
+    margin-top: 0;
+  }
+  .lightbox-thumb {
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    overflow: hidden;
+    padding: 0;
+    border: 2px solid var(--line);
+    scroll-snap-align: start;
+    background: var(--soft);
+  }
+  .lightbox-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .lightbox-thumb:hover {
+    border-color: var(--navy);
+  }
+  .lightbox-thumb.on {
+    border-color: var(--navy);
+  }
+  :root[data-theme='dark'] .lightbox-thumb:hover {
+    border-color: var(--yellow);
+  }
+  :root[data-theme='dark'] .lightbox-thumb.on {
+    border-color: var(--yellow);
   }
 }
 
-/* Very narrow mobile: stack thumbnails horizontally scrollable */
+/* Very narrow mobile: adjust thumb size */
 @media (max-width: 400px) {
   .lightbox-modal {
     padding: 0;
@@ -486,4 +663,60 @@
 :root[data-theme='dark'] .gal-nav:hover {
   background: var(--soft);
   border-color: var(--yellow);
+}
+
+/* Mobile (<= 768px): Label & Value list for fulfillment info card */
+@media (max-width: 768px) {
+  .info-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .info-list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .info-list-row:last-child {
+    border-bottom: 0;
+  }
+  .info-list-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .info-list-left .ico {
+    flex: none;
+    color: var(--muted);
+  }
+  .info-list-label {
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .info-list-right {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .info-list-right .btn.sm {
+    font-size: 12px;
+    padding: 4px 8px;
+    min-height: auto;
+  }
+  :root[data-theme='dark'] .info-list-left .ico {
+    color: var(--muted);
+  }
 }

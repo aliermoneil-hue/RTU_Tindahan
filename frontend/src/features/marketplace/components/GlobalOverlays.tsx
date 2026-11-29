@@ -80,6 +80,33 @@ export function GlobalOverlays() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [confirmDialog, activeModal, closeConfirmDlg, closeModal])
 
+  useEffect(() => {
+    const isOpen = Boolean(activeModal)
+    const targets: HTMLElement[] = []
+    const rootEl = document.documentElement
+    const bodyEl = document.body
+    const mainEl = document.querySelector('main, .app-main, .shell-main') as HTMLElement | null
+    if (rootEl) targets.push(rootEl)
+    if (bodyEl) targets.push(bodyEl)
+    if (mainEl) targets.push(mainEl)
+
+    const saved: string[] = []
+    if (isOpen) {
+      targets.forEach((el) => {
+        saved.push(el.style.overflow)
+        el.style.overflow = 'hidden'
+      })
+    }
+
+    return () => {
+      targets.forEach((el, idx) => {
+        el.style.overflow = saved[idx] ?? ''
+      })
+    }
+  }, [activeModal])
+
+  const [proofPhotoPreview, setProofPhotoPreview] = useState<string | null>(null)
+
   return (
     <>
       <div id="toast-host" aria-live="polite" aria-atomic="true">
@@ -164,7 +191,48 @@ export function GlobalOverlays() {
             adminActTransaction={adminActTransaction}
             resetEverything={resetEverything}
             bumpImgVersion={bumpImgVersion}
+            setProofPhotoPreview={setProofPhotoPreview}
           />
+        </>
+      )}
+      {proofPhotoPreview && (
+        <>
+          <div
+            className="modal-scrim show"
+            onClick={() => setProofPhotoPreview(null)}
+          />
+          <div
+            className="card dlg dlg-wide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="proof-title"
+          >
+            <div className="row between">
+              <h3 id="proof-title">Proof photo</h3>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label="Close"
+                onClick={() => setProofPhotoPreview(null)}
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+            <img
+              src={proofPhotoPreview}
+              alt="Proof photo"
+              className="proof-photo-big"
+            />
+            <div className="row dlg-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setProofPhotoPreview(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </>
       )}
     </>
@@ -197,6 +265,7 @@ interface ModalContentProps {
   adminActTransaction: ReturnType<typeof useTindahan>['adminActTransaction']
   resetEverything: ReturnType<typeof useTindahan>['resetEverything']
   bumpImgVersion: () => void
+  setProofPhotoPreview: (src: string | null) => void
 }
 
 function DialogShell({
@@ -229,7 +298,7 @@ function DialogShell({
 }
 
 function ModalContent(props: ModalContentProps) {
-  const { activeModal, closeModal } = props
+  const { activeModal, closeModal, setProofPhotoPreview } = props
 
   switch (activeModal.kind) {
     case 'guidelines':
@@ -700,6 +769,39 @@ function ModalContent(props: ModalContentProps) {
     case 'txn-view': {
       const t = props.db.txn.find((x) => x.id === activeModal.txnId)
       if (!t) return null
+
+      // Fallback: look up proof data from sellerReq or order if txn doesn't have it yet
+      let proofPhoto = t.proofPhoto || null
+      let proofBy: string | null | undefined = t.proofBy || null
+      let proofRole: 'buyer' | 'seller' | undefined = t.proofRole
+      let proofAt: string | null | undefined = t.proofAt || null
+      if (!proofPhoto) {
+        // Try sellerReq first
+        for (const acct of props.db.accounts) {
+          const r = acct.sellerReq?.find((x) => x.orderId === t.orderId)
+          if (r?.proofPhoto) {
+            proofPhoto = r.proofPhoto
+            proofBy = r.proofBy
+            proofRole = r.proofRole as 'buyer' | 'seller' | undefined
+            proofAt = r.proofAt
+            break
+          }
+        }
+        // Try buyer order
+        if (!proofPhoto) {
+          for (const acct of props.db.accounts) {
+            const o = acct.orders?.find((x) => x.id === t.orderId)
+            if (o?.proofPhoto) {
+              proofPhoto = o.proofPhoto
+              proofBy = o.proofBy
+              proofRole = o.proofRole as 'buyer' | 'seller' | undefined
+              proofAt = o.proofAt
+              break
+            }
+          }
+        }
+      }
+
       const mine = !t.sellerEmail
       const acts: [string, string, string][] =
         t.status === 'Pending'
@@ -763,19 +865,44 @@ function ModalContent(props: ModalContentProps) {
             ))}
           </div>
 
-          <div>
-            <b className="small">Status history</b>
-            <div className="tl" style={{ marginTop: 8 }}>
-              {(t.history || []).map((h, idx) => (
-                <div key={idx}>
-                  <b className="small">{h.status}</b>{' '}
-                  <span className="tiny muted">
-                    {stamp(h.ts)} · {h.by}
-                  </span>
-                  <div className="tiny muted">{h.note || ''}</div>
-                </div>
-              ))}
+          <div className="txn-history-grid">
+            <div>
+              <b className="small">Status history</b>
+              <div className="tl" style={{ marginTop: 8 }}>
+                {(t.history || []).map((h, idx) => (
+                  <div key={idx}>
+                    <b className="small">{h.status}</b>{' '}
+                    <span className="tiny muted">
+                      {stamp(h.ts)} · {h.by}
+                    </span>
+                    <div className="tiny muted">{h.note || ''}</div>
+                  </div>
+                ))}
+              </div>
             </div>
+            {proofPhoto && imgSrc(proofPhoto) && (
+              <div className="txn-proof-card">
+                <div className="txn-proof-header">
+                  <b>Pickup proof</b>
+                  <span className={`pill ${proofRole === 'buyer' ? 'green' : 'blue'}`}>
+                    {proofRole === 'buyer' ? 'Buyer' : 'Seller'}
+                  </span>
+                </div>
+                <img
+                  src={imgSrc(proofPhoto)}
+                  alt="Pickup proof"
+                  className="txn-proof-img"
+                  onClick={() => setProofPhotoPreview(imgSrc(proofPhoto))}
+                />
+                <div className="txn-proof-caption">
+                  <span className="tiny muted">
+                    Confirmed by {proofRole === 'buyer' ? 'Buyer' : 'Seller'} ·{' '}
+                    {proofBy || ''}
+                  </span>
+                  <span className="tiny muted">{proofAt ? stamp(proofAt) : ''}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {acts.length > 0 && mine ? (
@@ -1282,60 +1409,153 @@ function OrderReportDialog(
   const [reason, setReason] = useState<string>(reasons[0])
   const [details, setDetails] = useState('')
   const [err, setErr] = useState('')
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches,
+  )
+  const [reasonMenuOpen, setReasonMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const media = window.matchMedia('(max-width: 768px)')
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    media.addEventListener('change', handler)
+    return () => media.removeEventListener('change', handler)
+  }, [])
+
+  const selectedReason = reasons.find((r) => r === reason) || reasons[0]
+
+  const handleClickOutside = (e: MouseEvent) => {
+    if (reasonMenuOpen) {
+      const t = e.target as Element
+      if (!t.closest('.order-report-reason-wrap') && !t.closest('.order-report-reason-menu')) {
+        setReasonMenuOpen(false)
+      }
+    }
+  }
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && reasonMenuOpen) {
+      setReasonMenuOpen(false)
+    }
+  }
+  useEffect(() => {
+    if (reasonMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+      document.addEventListener('keydown', handleEscape)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [reasonMenuOpen])
 
   return (
-    <DialogShell
-      title={
-        props.role === 'seller'
-          ? `Report buyer (${props.targetName})`
-          : `Report seller (${props.targetName})`
-      }
-      onClose={props.closeModal}
+    <form
+      className="stack"
+      style={{ gap: 12 }}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (details.trim().length < 5) {
+          setErr('Please describe what happened (at least 5 characters).')
+          return
+        }
+        const ok = submitOrderReport(
+          props.orderId,
+          props.role,
+          props.targetEmail,
+          props.targetName,
+          props.itemTitle,
+          reason,
+          details,
+        )
+        if (ok) props.closeModal()
+      }}
     >
-      <form
-        className="stack"
-        style={{ gap: 12 }}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (details.trim().length < 5) {
-            setErr('Please describe what happened (at least 5 characters).')
-            return
-          }
-          const ok = submitOrderReport(
-            props.orderId,
-            props.role,
-            props.targetEmail,
-            props.targetName,
-            props.itemTitle,
-            reason,
-            details,
-          )
-          if (ok) props.closeModal()
-        }}
+      <div
+        className={`card dlg ${isMobile ? 'report-modal-sheet' : ''}`.trim()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="order-report-title"
       >
-        <p className="small muted">
-          Report a transaction or meetup problem for <b>Order {props.orderId}</b> ({props.itemTitle}
-          ). RTU administrators will review this report and can warn, suspend, or ban the reported
-          account if needed.
-        </p>
-        <div className="field">
-          <label htmlFor="orp-reason">Problem / Reason</label>
-          <select
-            id="orp-reason"
-            className="input"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          >
-            {reasons.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+        {isMobile && (
+          <div className="report-sheet-handle" />
+        )}
+        <div className="row between" style={{ gap: 8 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <h3 id="order-report-title" style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>
+            {props.role === 'seller'
+              ? `Report buyer (${props.targetName})`
+              : `Report seller (${props.targetName})`}
+          </h3>
+          <span className="tiny muted">
+            Order {props.orderId} · {props.itemTitle}
+          </span>
         </div>
+        <button
+          type="button"
+          className="order-report-close iconbtn"
+          aria-label="Close"
+          onClick={props.closeModal}
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="report-sheet-body stack" style={{ gap: 10 }}>
+        <p className="small muted">
+          Report a transaction or meetup problem for <b>Order {props.orderId}</b>{' · '}
+          {props.itemTitle}. RTU administrators will review this report and can warn, suspend, or ban
+          the reported account if needed.
+        </p>
+
         <div className="field">
-          <label htmlFor="orp-text">What happened? (Required)</label>
+          <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>
+            Problem / Reason
+          </label>
+          <div className={`order-report-reason-wrap${reasonMenuOpen ? ' open' : ''}`}>
+            <button
+              type="button"
+              className="order-report-reason-trigger"
+              aria-expanded={reasonMenuOpen}
+              onClick={(e) => {
+                e.stopPropagation()
+                setReasonMenuOpen(!reasonMenuOpen)
+              }}
+            >
+              <span className="order-report-reason-label">
+                {selectedReason}
+              </span>
+              <Icon name="chev" size="sm" className="order-report-reason-chev" />
+            </button>
+            {reasonMenuOpen && (
+              <div className="order-report-reason-menu" role="listbox">
+                {reasons.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`order-report-reason-option ${
+                      reason === r ? 'on' : ''
+                    }`.trim()}
+                    role="option"
+                    aria-selected={reason === r}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setReason(r)
+                      setReasonMenuOpen(false)
+                    }}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="field">
+          <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>
+            What happened? (Required)
+          </label>
           <textarea
             id="orp-text"
             className="input"
@@ -1358,16 +1578,22 @@ function OrderReportDialog(
             </span>
           )}
         </div>
-        <div className="row dlg-actions">
-          <button type="button" className="btn ghost" onClick={props.closeModal}>
-            Cancel
-          </button>
-          <button type="submit" className="btn danger">
-            Submit report
-          </button>
-        </div>
-      </form>
-    </DialogShell>
+      </div>
+
+      <div className="report-sheet-footer">
+        <button type="button" className="btn ghost" onClick={props.closeModal}>
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="btn danger order-report-submit"
+          disabled={details.trim().length < 5}
+        >
+          Submit report
+        </button>
+      </div>
+    </div>
+    </form>
   )
 }
 

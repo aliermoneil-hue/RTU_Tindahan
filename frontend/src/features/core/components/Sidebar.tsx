@@ -97,7 +97,7 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
   }
 
   const activeOrders = (currentAccount?.orders || []).filter((o) => o.tab === 'Active').length
-  const newSellerReqs = (currentAccount?.sellerReq || []).filter((r) => r.state === 'new').length
+  const newSellerReqs = (currentAccount?.sellerReq || []).filter((r) => r.state === 'new' || r.state === 'accepted').length
   const openFlags = db.flags.filter((f) => f.state === 'open').length
   const openForumReports = db.freports.filter((r) => r.status === FR_STATUS.pending).length
   const baoWaitingCount = db.txn
@@ -210,8 +210,12 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
                         }}
                       >
                         <Icon name={p.icon} aria-hidden="true" />
-                        <span>{showAdmin && p.path === 'create' ? 'Admin | Sell an Item' : showAdmin && p.path === 'shop' ? 'Admin | RTU Shop' : p.title}</span>
-                        {badge > 0 && <span className="badge" aria-label={`${badge} notifications`}>{badge}</span>}
+                        <span className="nav-label">{showAdmin && p.path === 'create' ? 'Admin | Sell an Item' : showAdmin && p.path === 'shop' ? 'Admin | RTU Shop' : p.title}</span>
+                        {badge > 0 && (
+                          <span className="badge" aria-label={`${badge} notifications`} title={String(badge)}>
+                            {badge > 99 ? '99+' : badge}
+                          </span>
+                        )}
                       </Link>
                     )
                   })}

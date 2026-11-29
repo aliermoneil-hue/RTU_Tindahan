@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { ScreeningNotice } from '@/common/components/ScreeningNotice'
+import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
 import { navigate } from '@/common/router/router'
 import type { IconName } from '@/common/components/icons'
@@ -14,17 +15,16 @@ import {
   SVC_UNITS,
   VAR_LIMITS,
   cleanDays,
-  peso,
-  sellerLabel,
   timeError,
   toMin,
   vSyncRows,
   winText,
 } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { IMG_RULES, imgSrc } from '../imageStore'
+import { IMG_RULES } from '../imageStore'
 import type { FulfillmentMethod } from '../types'
 import { PhotoUploader } from '../components/PhotoUploader'
+import { ProductCard } from '../components/ProductCard'
 import './CreateListingPage.css'
 
 const FULFILLMENT_OPTIONS: {
@@ -53,6 +53,107 @@ const FULFILLMENT_OPTIONS: {
   },
 ]
 
+// 30-minute time slots from 7:00 AM to 7:00 PM for the window picker
+const TIME_SLOTS: { value: string; label: string }[] = (() => {
+  const slots: { value: string; label: string }[] = []
+  for (let h = 7; h <= 19; h++) {
+    for (const m of [0, 30]) {
+      if (h === 19 && m > 0) break
+      const v = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0')
+      const l12 = h % 12 || 12
+      slots.push({ value: v, label: l12 + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM') })
+    }
+  }
+  return slots
+})()
+
+// Reusable custom dropdown matching BrowsePage .browse-sort-trigger / .browse-sort-menu design
+const SellSelect = ({
+  value,
+  options,
+  onChange,
+}: {
+  value: string
+  options: (string | { value: string; label: string })[]
+  onChange: (val: string) => void
+}) => {
+  const [open, setOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  const optLabel = (o: string | { value: string; label: string }) =>
+    typeof o === 'string' ? o : o.label
+  const optValue = (o: string | { value: string; label: string }) =>
+    typeof o === 'string' ? o : o.value
+
+  // Close on outside click
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target as Node) &&
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
+
+  // Close on Escape
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [])
+
+  return (
+    <div className="sell-select-wrap">
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`sell-select-trigger ${open ? 'open' : ''}`.trim()}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="sell-select-value">{optLabel(options.find((o) => optValue(o) === value) || value)}</span>
+        <Icon name="chev" size="sm" className={`sell-select-chev ${open ? 'open' : ''}`.trim()} />
+      </button>
+      <div
+        ref={menuRef}
+        className={`sell-select-menu ${open ? 'open' : ''}`.trim()}
+        role="listbox"
+      >
+        {options.map((opt) => {
+          const ov = optValue(opt)
+          const ol = optLabel(opt)
+          return (
+            <button
+              key={ov}
+              type="button"
+              role="option"
+              aria-selected={ov === value}
+              className={`sell-select-opt ${ov === value ? 'on' : ''}`.trim()}
+              onClick={() => {
+                onChange(ov)
+                setOpen(false)
+              }}
+            >
+              <span>{ol}</span>
+              {ov === value && <Icon name="check" size="sm" className="sell-select-check" />}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function CreateListingPage() {
   const {
     currentAccount,
@@ -75,6 +176,42 @@ export function CreateListingPage() {
   const [optInputs, setOptInputs] = useState<[string, string, string]>(['', '', ''])
   // Confirmation modal before final submission (Requirement #4)
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
+  // Mobile slide-up Live Preview sheet
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 960px)').matches,
+  )
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 960px)')
+    const handleChange = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
+
+  // Lock body scroll while mobile preview sheet is open
+  useEffect(() => {
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewOpen(false)
+    }
+    const shouldLock = previewOpen && isMobile
+    document.documentElement.classList.toggle('sell-preview-open', shouldLock)
+    document.body.classList.toggle('sell-preview-open', shouldLock)
+    const pageEl = document.querySelector('.page')
+    if (shouldLock) {
+      pageEl?.classList.add('sell-preview-open')
+      window.addEventListener('keydown', handleKeydown)
+    } else {
+      pageEl?.classList.remove('sell-preview-open')
+      window.removeEventListener('keydown', handleKeydown)
+    }
+    return () => {
+      document.documentElement.classList.remove('sell-preview-open')
+      document.body.classList.remove('sell-preview-open')
+      document.querySelector('.page')?.classList.remove('sell-preview-open')
+      window.removeEventListener('keydown', handleKeydown)
+    }
+  }, [previewOpen, isMobile])
   const presetPlaces = PLACES.filter((p) => p !== 'Others')
   const [othersPlaceMode, setOthersPlaceMode] = useState(
     () => Boolean(draft.place && !presetPlaces.includes(draft.place)),
@@ -107,11 +244,46 @@ export function CreateListingPage() {
   const eMin = toMin(draft.tEnd)
   const timeErrNow = timeError(draft)
   const validWin = !timeErrNow && sMin !== null && eMin !== null ? winText(sMin, eMin) : draft.window
-  const firstImgSrc = draft.images.length ? imgSrc(draft.images[0]) : ''
   const activeFulfillment: FulfillmentMethod =
     draft.fulfillment === 'pickup' || draft.fulfillment === 'delivery' || draft.fulfillment === 'both'
       ? draft.fulfillment
       : 'pickup'
+
+  // Format draft.days for the "Shown to buyers as:" summary line
+  const formatDays = (days: string[]): string => {
+    const d = cleanDays(days)
+    if (d.length === 0) return 'No days picked'
+    if (d.length === 7) return 'Every day'
+    if (d.join(',') === 'Mon,Tue,Wed,Thu,Fri') return 'Mon to Fri'
+    if (d.join(',') === 'Sat,Sun') return 'Sat & Sun'
+    // Consecutive ranges of 3+ days
+    if (d.length >= 3) {
+      const idxs = d.map((x) => DAYS.indexOf(x as (typeof DAYS)[number]))
+      const isConsecutive = idxs.every((v, i) => i === 0 || v === idxs[i - 1] + 1)
+      if (isConsecutive) return `${d[0]} to ${d[d.length - 1]}`
+    }
+    return d.join(', ')
+  }
+
+  const isWeekdays = () => cleanDays(draft.days).join(',') === 'Mon,Tue,Wed,Thu,Fri'
+  const isWeekends = () => cleanDays(draft.days).join(',') === 'Sat,Sun'
+  const isEveryday = () => cleanDays(draft.days).length === 7
+
+  const setDaysPreset = (next: string[]) => {
+    setDraft((prev) => ({ ...prev, days: cleanDays(next) }))
+    setDraftErrs((prev) => ({ ...prev, days: '' }))
+  }
+
+  const toggleDay = (day: string) => {
+    setDraft((prev) => {
+      const has = prev.days.includes(day)
+      const nextDays = cleanDays(
+        has ? prev.days.filter((x) => x !== day) : [...prev.days, day],
+      )
+      return { ...prev, days: nextDays }
+    })
+    setDraftErrs((prev) => ({ ...prev, days: '' }))
+  }
 
   const addVarOption = (idx: 0 | 1 | 2) => {
     const val = (optInputs[idx] || '').trim().slice(0, VAR_LIMITS.optName)
@@ -154,6 +326,29 @@ export function CreateListingPage() {
     })
   }
 
+  const previewProduct = {
+    id: 'preview',
+    name: draft.title || (svc ? 'Your service name' : 'Your listing title'),
+    price: draft.price ? Number(draft.price) : 0,
+    cat: isStaffUser ? 'Official' : (draft.cat || 'Study'),
+    sub: draft.sub || '',
+    tone: m[0],
+    icon: m[1],
+    tag: svc ? 'Service' : (draft.sub || m[2] || ''),
+    seller: currentAccount?.name || 'Seller',
+    owner: currentAccount?.email,
+    left: varStock,
+    unit: draft.unit,
+    when: draft.window || '',
+    avail: formatDays(draft.days),
+    cond: draft.cond,
+    desc: draft.desc || '',
+    imgs: draft.images,
+    svcType: draft.svcType,
+    fulfillment: activeFulfillment,
+    kind: svc ? 'service' : undefined,
+  } as const
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     // On Step 1 or Step 2, advance normally
@@ -171,6 +366,14 @@ export function CreateListingPage() {
     }
     submitListingStepOrPublish()
   }
+
+  const previewCard = (
+    <ProductCard
+      product={previewProduct}
+      showFav={false}
+      preview
+    />
+  )
 
   return (
     <>
@@ -246,12 +449,20 @@ export function CreateListingPage() {
               <Icon name={t[1] as IconName} />
             </span>
             <span>
-              <b style={{ display: 'block' }}>{t[2]}</b>
-              <span className="small muted">{t[3]}</span>
+              <span className="lt-label-mobile">
+                {t[2] === 'Sell a product' ? 'Product' : 'Service'}
+              </span>
+              <span className="lt-label-desktop">{t[2]}</span>
+              <span className="lt-card-desc small muted">{t[3]}</span>
             </span>
           </button>
         ))}
       </div>
+      <p className="lt-mobile-desc small muted">
+        {draft.type === 'product'
+          ? 'Books, uniforms, calculators, food and other physical items.'
+          : 'Printing, tutoring, ID photos, repairs, rentals and commission work.'}
+      </p>
 
       {/* Circular stepper */}
       <ol className="sell-bstep" aria-label="Listing progress">
@@ -311,20 +522,11 @@ export function CreateListingPage() {
                 <div className="grid2">
                   <div className="field">
                     <label htmlFor="lst">Type of service</label>
-                    <select
-                      className="input"
-                      id="lst"
+                    <SellSelect
                       value={draft.svcType}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, svcType: e.target.value }))
-                      }
-                    >
-                      {Object.keys(SVC_TYPES).map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
+                      options={Object.keys(SVC_TYPES)}
+                      onChange={(val) => setDraft((prev) => ({ ...prev, svcType: val }))}
+                    />
                     {draftErrs.svcType && (
                       <span className="err" role="alert">
                         {draftErrs.svcType}
@@ -333,20 +535,11 @@ export function CreateListingPage() {
                   </div>
                   <div className="field">
                     <label htmlFor="lu">Charged</label>
-                    <select
-                      className="input"
-                      id="lu"
+                    <SellSelect
                       value={draft.unit}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, unit: e.target.value }))
-                      }
-                    >
-                      {SVC_UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
+                      options={SVC_UNITS}
+                      onChange={(val) => setDraft((prev) => ({ ...prev, unit: val }))}
+                    />
                     {draftErrs.unit && (
                       <span className="err" role="alert">
                         {draftErrs.unit}
@@ -439,26 +632,18 @@ export function CreateListingPage() {
                 <div className="grid2">
                   <div className="field">
                     <label htmlFor="lc">Category</label>
-                    <select
-                      className="input"
-                      id="lc"
+                    <SellSelect
                       value={draft.cat}
-                      onChange={(e) => {
-                        const nextCat = e.target.value
+                      options={[...CATEGORIES]}
+                      onChange={(val) => {
                         setDraft((prev) => ({
                           ...prev,
-                          cat: nextCat,
-                          sub: (SUBCATS[nextCat] || []).includes(prev.sub) ? prev.sub : '',
+                          cat: val,
+                          sub: (SUBCATS[val] || []).includes(prev.sub) ? prev.sub : '',
                         }))
                         setDraftErrs((prev) => ({ ...prev, cat: '' }))
                       }}
-                    >
-                      {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     {draftErrs.cat && (
                       <span className="err" role="alert">
                         {draftErrs.cat}
@@ -468,20 +653,11 @@ export function CreateListingPage() {
 
                   <div className="field">
                     <label htmlFor="lco">Condition</label>
-                    <select
-                      className="input"
-                      id="lco"
+                    <SellSelect
                       value={draft.cond}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, cond: e.target.value }))
-                      }
-                    >
-                      {CONDITIONS.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                      options={CONDITIONS}
+                      onChange={(val) => setDraft((prev) => ({ ...prev, cond: val }))}
+                    />
                     {draftErrs.cond && (
                       <span className="err" role="alert">
                         {draftErrs.cond}
@@ -493,21 +669,11 @@ export function CreateListingPage() {
                 {subs.length > 0 && (
                   <div className="field">
                     <label htmlFor="lsub">Subcategory (optional)</label>
-                    <select
-                      className="input"
-                      id="lsub"
+                    <SellSelect
                       value={draft.sub}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, sub: e.target.value }))
-                      }
-                    >
-                      <option value="">None</option>
-                      {subs.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
+                      options={['None', ...subs]}
+                      onChange={(val) => setDraft((prev) => ({ ...prev, sub: val === 'None' ? '' : val }))}
+                    />
                   </div>
                 )}
 
@@ -605,9 +771,10 @@ export function CreateListingPage() {
 
                 {/* Variation editor (varEditorHtml in js/9d-listings.js) */}
                 <div className="card flat stack" style={{ background: 'var(--bg)', gap: 10 }}>
-                  <label className="check">
+                  <label className="check sell-check">
                     <input
                       type="checkbox"
+                      className="sell-check-input"
                       checked={draft.vOn}
                       onChange={(e) => {
                         const checked = e.target.checked
@@ -869,16 +1036,14 @@ export function CreateListingPage() {
                     ? 'Base campus location / delivery hub'
                     : 'Preferred campus meetup spot'}
                 </label>
-                <select
-                  className="input"
-                  id="lpl"
+                <SellSelect
                   value={
                     othersPlaceMode || !presetPlaces.includes(draft.place)
                       ? 'Others'
                       : draft.place
                   }
-                  onChange={(e) => {
-                    const val = e.target.value
+                  options={PLACES}
+                  onChange={(val) => {
                     if (val === 'Others') {
                       setOthersPlaceMode(true)
                       if (presetPlaces.includes(draft.place)) {
@@ -890,13 +1055,7 @@ export function CreateListingPage() {
                     }
                     setDraftErrs((prev) => ({ ...prev, place: '' }))
                   }}
-                >
-                  {PLACES.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+                />
                 {(othersPlaceMode || !presetPlaces.includes(draft.place)) && (
                   <div style={{ marginTop: 8 }}>
                     <input
@@ -926,16 +1085,16 @@ export function CreateListingPage() {
                 <div className="timepair">
                   <div className="tp">
                     <span className="tiny muted">Start</span>
-                    <input
-                      className="input tnum"
-                      id="lts"
-                      type="time"
-                      min="07:00"
-                      max="19:00"
+                    <SellSelect
                       value={draft.tStart}
-                      aria-label="Start time"
-                      onChange={(e) => {
-                        setDraft((prev) => ({ ...prev, tStart: e.target.value }))
+                      options={[
+                        ...TIME_SLOTS,
+                        ...(draft.tStart && !TIME_SLOTS.some((s) => s.value === draft.tStart)
+                          ? [{ value: draft.tStart, label: draft.tStart }]
+                          : []),
+                      ]}
+                      onChange={(val) => {
+                        setDraft((prev) => ({ ...prev, tStart: val }))
                         setDraftErrs((prev) => ({ ...prev, window: '' }))
                       }}
                     />
@@ -943,16 +1102,16 @@ export function CreateListingPage() {
                   <span className="muted tp-to">to</span>
                   <div className="tp">
                     <span className="tiny muted">End</span>
-                    <input
-                      className="input tnum"
-                      id="lte"
-                      type="time"
-                      min="07:00"
-                      max="19:00"
+                    <SellSelect
                       value={draft.tEnd}
-                      aria-label="End time"
-                      onChange={(e) => {
-                        setDraft((prev) => ({ ...prev, tEnd: e.target.value }))
+                      options={[
+                        ...TIME_SLOTS,
+                        ...(draft.tEnd && !TIME_SLOTS.some((s) => s.value === draft.tEnd)
+                          ? [{ value: draft.tEnd, label: draft.tEnd }]
+                          : []),
+                      ]}
+                      onChange={(val) => {
+                        setDraft((prev) => ({ ...prev, tEnd: val }))
                         setDraftErrs((prev) => ({ ...prev, window: '' }))
                       }}
                     />
@@ -970,8 +1129,31 @@ export function CreateListingPage() {
 
               <div className="field">
                 <label>{svc ? 'Days you are available' : 'Selling days'}</label>
+                <div className="daypresets">
+                  <button
+                    type="button"
+                    className={`daypill ${isWeekdays() ? 'on' : ''}`.trim()}
+                    onClick={() => setDaysPreset(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])}
+                  >
+                    Weekdays
+                  </button>
+                  <button
+                    type="button"
+                    className={`daypill ${isWeekends() ? 'on' : ''}`.trim()}
+                    onClick={() => setDaysPreset(['Sat', 'Sun'])}
+                  >
+                    Weekends
+                  </button>
+                  <button
+                    type="button"
+                    className={`daypill ${isEveryday() ? 'on' : ''}`.trim()}
+                    onClick={() => setDaysPreset([...DAYS])}
+                  >
+                    Every day
+                  </button>
+                </div>
                 <div
-                  className="daypick"
+                  className="daygrid"
                   role="group"
                   aria-label={svc ? 'Days you are available' : 'Selling days'}
                 >
@@ -981,25 +1163,17 @@ export function CreateListingPage() {
                       <button
                         key={day}
                         type="button"
-                        className={`btn sm ${on ? '' : 'ghost'}`.trim()}
+                        className={`daybtn ${on ? 'on' : ''}`.trim()}
                         aria-pressed={on}
-                        onClick={() => {
-                          setDraft((prev) => {
-                            const has = prev.days.includes(day)
-                            const nextDays = cleanDays(
-                              has
-                                ? prev.days.filter((x) => x !== day)
-                                : [...prev.days, day],
-                            )
-                            return { ...prev, days: nextDays }
-                          })
-                          setDraftErrs((prev) => ({ ...prev, days: '' }))
-                        }}
+                        onClick={() => toggleDay(day)}
                       >
                         {day}
                       </button>
                     )
                   })}
+                </div>
+                <div className="daysummary small muted">
+                  Shown to buyers as: <b>{formatDays(draft.days)}</b>
                 </div>
                 {currentAccount?.windows.length > 0 && (
                   <p className="tiny muted">
@@ -1069,9 +1243,10 @@ export function CreateListingPage() {
                 </div>
               </div>
 
-              <label className="check">
+              <label className="check sell-check">
                 <input
                   type="checkbox"
+                  className="sell-check-input"
                   id="lagree"
                   checked={draft.agree}
                   onChange={(e) => {
@@ -1127,76 +1302,35 @@ export function CreateListingPage() {
                   Save draft
                 </button>
               )}
+              {isMobile && (
+                <button
+                  type="button"
+                  className="btn ghost sell-preview-trigger"
+                  onClick={() => setPreviewOpen(true)}
+                >
+                  <Icon name="eye" size="sm" /> Preview
+                </button>
+              )}
               <button
                 type="submit"
-                className={`btn ${listStep === 3 ? 'yellow lg' : ''}`.trim()}
+                className={`btn ${listStep === 3 ? 'yellow' : ''}`.trim()}
               >
                 {listStep < 3
                   ? 'Continue'
                   : editing
                     ? 'Save changes'
                     : isStaffUser
-                      ? 'Publish now'
+                      ? 'Publish'
                       : 'Submit for approval'}
               </button>
             </div>
           </div>
         </form>
 
-        {/* Right live preview card */}
-        <div className="card stack">
-          <span className="eyebrow">LIVE PREVIEW</span>
-          <div
-            className={`photo ${m[0]} ${firstImgSrc ? 'has-img' : ''}`.trim()}
-            style={{ aspectRatio: '4 / 3' }}
-          >
-            {firstImgSrc ? (
-              <img className="pimg" src={firstImgSrc} alt="Preview" />
-            ) : null}
-            <Icon name={m[1] as IconName} />
-            <span className="tag">{svc ? 'Service' : m[2]}</span>
-          </div>
-
-          <div className="row wrap" style={{ gap: 6 }}>
-            <span className={`srcpill ${isStaffUser ? 'school' : 'student'}`}>
-              {isStaffUser ? 'Official RTU Store' : 'Student seller'}
-            </span>
-            {svc ? (
-              <span className="srcpill svc">Service · {draft.svcType}</span>
-            ) : (
-              draft.sub && <span className="pill">{draft.sub}</span>
-            )}
-            <span className="pill blue">
-              {activeFulfillment === 'both'
-                ? 'Pickup or Delivery'
-                : activeFulfillment === 'delivery'
-                  ? 'Delivery only'
-                  : 'Pickup only'}
-            </span>
-          </div>
-
-          <h3 style={{ overflowWrap: 'anywhere' }}>
-            {draft.title || (svc ? 'Your service name' : 'Your listing title')}
-          </h3>
-
-          <span className="price tnum">
-            {draft.price ? peso(Number(draft.price)) : '₱0'}
-            {svc ? <small> {draft.unit}</small> : null}
-          </span>
-
-          <p className="small muted" style={{ overflowWrap: 'anywhere' }}>
-            {draft.desc || 'Your description will appear here as you type.'}
-          </p>
-
-          <div className="tiny muted">
-            {draft.place} · {validWin} · {cleanDays(draft.days).join(', ') || 'No days picked'}
-            {svc ? '' : ` · ${varStock} available`}
-          </div>
-
-          <div className="tiny muted">
-            Seller: <b>{sellerLabel(currentAccount)}</b> · Verified
-          </div>
-        </div>
+        {/* Right live preview card (desktop only) */}
+        {!isMobile && (
+          <div className="sell-preview-desktop">{previewCard}</div>
+        )}
       </div>
 
       {/* Requirement #4: Seller Confirmation Popup Modal Before Submitting for Approval */}
@@ -1286,6 +1420,55 @@ export function CreateListingPage() {
               </button>
             </div>
           </div>
+        </>
+      )}
+
+      {/* Mobile slide-up Live Preview bottom sheet */}
+      {isMobile && previewOpen && (
+        <>
+          {createPortal(
+            <div
+              className={`sell-preview-backdrop${previewOpen ? ' is-open' : ''}`}
+              onClick={() => setPreviewOpen(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setPreviewOpen(false)
+              }}
+              aria-hidden={!previewOpen}
+            />,
+            document.body
+          )}
+          {createPortal(
+            <div
+              className={`sell-preview-sheet${previewOpen ? ' is-open' : ''}`}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Live preview"
+              aria-hidden={!previewOpen}
+            >
+              <div className="sell-preview-header">
+                <h2>Live preview</h2>
+                <button
+                  type="button"
+                  className="sell-preview-close"
+                  aria-label="Close preview"
+                  onClick={() => setPreviewOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div className="sell-preview-body stack">{previewCard}</div>
+              <div className="sell-preview-footer">
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => setPreviewOpen(false)}
+                >
+                  Back to edit
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
         </>
       )}
     </>

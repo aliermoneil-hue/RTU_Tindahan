@@ -1,6 +1,5 @@
 import { Icon } from '@/common/components/Icon'
 import { navigate } from '@/common/router/router'
-import { baoItemType } from '../baoHelpers'
 import { useTindahan } from '../context/TindahanContext'
 import { ProductCard } from '../components/ProductCard'
 import { Banderitas } from '@/common/components/Banderitas'
@@ -13,37 +12,13 @@ import './GuestMarketplacePages.css'
 export function GuestOfficialStorePage() {
   const {
     currentAccount,
-    db,
     allOnSale,
-    openModal,
   } = useTindahan()
 
   const guest = !currentAccount
 
   // Exclusively display products managed and sold by authorized RTU administrators
   const officialItems = allOnSale.filter((p) => p.cat === 'Official')
-
-  // Dynamic tabs from BAO item types
-  const dynamicTabs: Array<[string, string, number]> = [
-    ['All', 'All official products', officialItems.length],
-    ...db.bao.types
-      .filter((t) => t.active)
-      .map((t): [string, string, number] => {
-        const label =
-          t.name === 'Uniform'
-            ? 'Uniforms'
-            : t.name === 'Book'
-              ? 'Books & manuals'
-              : t.name === 'Merchandise'
-                ? 'RTU merchandise'
-                : t.name
-        const count = officialItems.filter((p) => {
-          const it = baoItemType(db.bao, p)
-          return Boolean(it && it.id === t.id)
-        }).length
-        return [t.id, label, count]
-      }),
-  ]
 
   const totalCount = officialItems.length
   const shown = guest ? officialItems.slice(0, 50) : officialItems
@@ -71,32 +46,6 @@ export function GuestOfficialStorePage() {
         </div>
       </div>
 
-      {/* Category filter pills */}
-      <div className="guest-pills" role="tablist" aria-label="Official store categories">
-        {dynamicTabs.map(([id, label, count]) => {
-          const isActive = id === 'All'
-          return (
-            <button
-              key={id}
-              type="button"
-              className={`guest-pill ${isActive ? 'on' : ''}`}
-              role="tab"
-              aria-pressed={isActive}
-              onClick={() => {
-                if (guest) {
-                  openModal({ kind: 'gate', route: 'store', why: 'browse the store tabs' })
-                  return
-                }
-                navigate('store')
-              }}
-            >
-              {label}
-              <span className="guest-pill-count tnum">({count})</span>
-            </button>
-          )
-        })}
-      </div>
-
       {shown.length ? (
         <div className="guest-pgrid">
           {shown.map((p) => (
@@ -104,17 +53,7 @@ export function GuestOfficialStorePage() {
               key={p.id}
               product={p}
               maskedSeller={guest ? 'RTU Staff' : undefined}
-              onOpen={
-                guest
-                  ? () =>
-                      openModal({
-                        kind: 'gate',
-                        route: 'product',
-                        why: 'open a listing and reserve it',
-                        after: `product?id=${p.id}`,
-                      })
-                  : undefined
-              }
+              onOpen={() => navigate(`product?id=${p.id}`)}
             />
           ))}
         </div>

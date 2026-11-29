@@ -46,22 +46,13 @@
   border: 0;
   box-shadow: none;
   color: var(--navy, #0e2f5a);
-  cursor: pointer;
+  cursor: default;
+  user-select: none;
+  pointer-events: none;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   text-align: left;
-  transition: opacity 0.15s ease, transform 0.1s ease;
-}
-
-.seller-marquee-item:hover {
-  opacity: 0.82;
-}
-
-.seller-marquee-item:focus-visible {
-  outline: 2px solid var(--navy, #0e2f5a);
-  outline-offset: 2px;
-  opacity: 0.82;
 }
 
 .seller-avatar {
@@ -142,12 +133,6 @@
   background: linear-gradient(to left, var(--yellow, #f4b63a), transparent);
 }
 
-/* Pause on hover / focus-within */
-.seller-marquee:hover .seller-marquee-track,
-.seller-marquee:focus-within .seller-marquee-track {
-  animation-play-state: paused;
-}
-
 /* Infinite scroll keyframes */
 @keyframes sellerMarqueeScroll {
   from {
@@ -172,16 +157,9 @@
   border-radius: 0;
   box-shadow: none;
   color: var(--ink);
-}
-
-:root[data-theme='dark'] .seller-marquee-item:hover {
-  opacity: 0.82;
-}
-
-:root[data-theme='dark'] .seller-marquee-item:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-  opacity: 0.82;
+  cursor: default;
+  user-select: none;
+  pointer-events: none;
 }
 
 :root[data-theme='dark'] .seller-avatar {
@@ -260,6 +238,24 @@
   color: #fff;
   position: relative;
   overflow: hidden;
+  /* Pull hero up behind the fixed navbar so the navy background fills the
+     gap, then push content down below the navbar via padding-top. */
+  margin-top: -80px;
+  padding-top: 80px;
+}
+
+@media (max-width: 900px) {
+  .ld-hero {
+    margin-top: -64px;
+    padding-top: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  .ld-hero {
+    margin-top: -56px;
+    padding-top: 56px;
+  }
 }
 
 .ld-hero .g-wrap.ld-hero-grid,

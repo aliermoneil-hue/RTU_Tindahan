@@ -8,9 +8,12 @@
   align-items: center;
   gap: 14px;
   padding: 14px clamp(16px, 4.45vw, 64px);
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 30;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 1000;
   background: var(--navy);
   border-bottom: 0;
   color: #fff;
@@ -195,7 +198,12 @@ repeat-x;
     flex-wrap: wrap;
     padding: 10px 16px;
     gap: 8px 10px;
-    position: relative;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 1000;
   }
 
   /* Awning/shingle stripe: flows naturally below the pub-top bar instead of

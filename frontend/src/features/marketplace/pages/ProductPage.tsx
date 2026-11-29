@@ -71,6 +71,19 @@ export function ProductPage() {
     { x: number; y: number; id: number; r: string; tx: number; ty: number }[]
   >([])
   const [ripple, setRipple] = useState<{ x: number; y: number; active: boolean } | null>(null)
+  const [isMobileView, setIsMobileView] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return window.matchMedia('(max-width: 768px)').matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mql = window.matchMedia('(max-width: 768px)')
+    setIsMobileView(mql.matches)
+    const handler = (e: MediaQueryListEvent) => setIsMobileView(e.matches)
+    mql.addEventListener('change', handler)
+    return () => mql.removeEventListener('change', handler)
+  }, [])
 
   // Keyboard navigation for lightbox
   useEffect(() => {
@@ -111,6 +124,14 @@ export function ProductPage() {
       setChosenFulfillment('pickup')
     }
   }, [p?.id, sellerFulfillment])
+
+  const handleGoBack = () => {
+    if (window.history.length > 1) {
+      window.history.back()
+    } else {
+      navigate('marketplace')
+    }
+  }
 
   const handleHeartClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
@@ -262,28 +283,33 @@ export function ProductPage() {
           <MiniLoader variant="section" size="lg" label="Loading campus listings…" />
         </div>
       ) : (
-        <>
-      <div className="crumbs">
-        <button type="button" onClick={() => navigate('marketplace')}>
-          Marketplace
-        </button>{' '}
-        /
-        <button type="button" onClick={() => browseFor({ cats: [cat] })}>
-          {cat}
+        <div className="pdp-shell">
+      <div className="crumbs-row">
+        <button type="button" className="back-btn" onClick={handleGoBack}>
+          ← Back
         </button>
-        {sub && (
-          <>
-            {' '}
-            /{' '}
-            <button
-              type="button"
-              onClick={() => browseFor({ cats: [cat], sub })}
-            >
-              {sub}
-            </button>
-          </>
-        )}{' '}
-        / <ItemTitleWithVariant title={p.name} />
+        <div className="crumbs">
+          <button type="button" onClick={() => navigate('marketplace')}>
+            Marketplace
+          </button>{' '}
+          /
+          <button type="button" onClick={() => browseFor({ cats: [cat] })}>
+            {cat}
+          </button>
+          {sub && (
+            <>
+              {' '}
+              /{' '}
+              <button
+                type="button"
+                onClick={() => browseFor({ cats: [cat], sub })}
+              >
+                {sub}
+              </button>
+            </>
+          )}{' '}
+          / <ItemTitleWithVariant title={p.name} />
+        </div>
       </div>
 
       <div className={`pgrid2 pdp-main-card ${svc ? 'type-service' : sk === 'school' ? 'type-school' : 'type-student'}`}>
@@ -402,71 +428,138 @@ export function ProductPage() {
             </div>
 
             {/* Combined fulfillment info card: Meetup point + Pickup window + Fulfillment method */}
-            <div className="card flat stack info-card" style={{ background: 'var(--soft)', gap: 10, padding: '12px 14px' }}>
-              <div className="info-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16, alignItems: 'start' }}>
-                <div className="info-col">
-                  <div className="row" style={{ alignItems: 'flex-start', gap: 6 }}>
-                    <Icon name="pin" size="sm" />
-                    <div>
-                      <span className="tiny muted" style={{ textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
-                        {activeFulfillmentChoice === 'delivery' ? 'DELIVERY HUB' : 'MEETUP POINT'}
+            <div className="card flat stack info-card" style={{ background: 'var(--soft)', gap: 10, padding: isMobileView ? '4px 16px' : '12px 14px' }}>
+              {isMobileView ? (
+                <div className="info-list">
+                  <div className="info-list-row">
+                    <div className="info-list-left">
+                      <Icon name="pin" size="sm" />
+                      <span className="info-list-label">Method</span>
+                    </div>
+                    <div className="info-list-right">
+                      {sellerFulfillment === 'pickup' ? (
+                        <span className="info-list-value">Campus pickup only</span>
+                      ) : sellerFulfillment === 'delivery' ? (
+                        <span className="info-list-value">Campus delivery only</span>
+                      ) : (
+                        <div className="row wrap" role="radiogroup" aria-label="Choose fulfillment method" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          {(sellerFulfillment === 'both') && (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={activeFulfillmentChoice === 'pickup'}
+                              className={`btn sm ${activeFulfillmentChoice === 'pickup' ? '' : 'ghost'}`.trim()}
+                              onClick={() => setChosenFulfillment('pickup')}
+                            >
+                              <Icon name="pin" size="sm" />
+                              Pickup
+                            </button>
+                          )}
+                          {(sellerFulfillment === 'both') && (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={activeFulfillmentChoice === 'delivery'}
+                              className={`btn sm ${activeFulfillmentChoice === 'delivery' ? '' : 'ghost'}`.trim()}
+                              onClick={() => setChosenFulfillment('delivery')}
+                            >
+                              <Icon name="bag" size="sm" />
+                              Delivery
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="info-list-row">
+                    <div className="info-list-left">
+                      <Icon name="pin" size="sm" />
+                      <span className="info-list-label">Meetup point</span>
+                    </div>
+                    <div className="info-list-right">
+                      <span className="info-list-value">{place || p.when}</span>
+                    </div>
+                  </div>
+                  <div className="info-list-row">
+                    <div className="info-list-left">
+                      <Icon name="clock" size="sm" />
+                      <span className="info-list-label">Pickup window</span>
+                    </div>
+                    <div className="info-list-right">
+                      <span className="info-list-value">
+                        {activeFulfillmentChoice === 'delivery'
+                          ? win || 'Delivery window'
+                          : win || '12:00 to 1:00 PM'}
                       </span>
-                      <br />
-                      <b className="small">{place || p.when}</b>
                     </div>
                   </div>
                 </div>
-                <div className="info-col">
-                  <div className="row" style={{ alignItems: 'flex-start', gap: 6 }}>
-                    <Icon name="clock" size="sm" />
-                    <div>
-                      <span className="tiny muted" style={{ textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
-                        {activeFulfillmentChoice === 'delivery' ? 'DELIVERY WINDOW' : 'PICKUP WINDOW'}
-                      </span>
-                      <br />
-                      <b className="small">{win || '12:00 to 1:00 PM'}</b>
+              ) : (
+                <div className="info-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16, alignItems: 'start' }}>
+                  <div className="info-col">
+                    <div className="row" style={{ alignItems: 'flex-start', gap: 6 }}>
+                      <Icon name="pin" size="sm" />
+                      <div>
+                        <span className="tiny muted" style={{ textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
+                          {activeFulfillmentChoice === 'delivery' ? 'DELIVERY HUB' : 'MEETUP POINT'}
+                        </span>
+                        <br />
+                        <b className="small">{place || p.when}</b>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="info-col">
-                  <div className="row" style={{ alignItems: 'flex-start', gap: 6 }}>
-                    <div>
-                      <span className="tiny muted" style={{ textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
-                        FULFILLMENT METHOD
-                      </span>
-                      <br />
-                      <div className="row wrap" role="radiogroup" aria-label="Choose fulfillment method" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                        {(sellerFulfillment === 'pickup' || sellerFulfillment === 'both') && (
-                          <button
-                            type="button"
-                            role="radio"
-                            aria-checked={activeFulfillmentChoice === 'pickup'}
-                            className={`btn sm ${activeFulfillmentChoice === 'pickup' ? '' : 'ghost'}`.trim()}
-                            onClick={() => setChosenFulfillment('pickup')}
-                          >
-                            <Icon name="pin" size="sm" />
-                            Pickup
-                            {sellerFulfillment === 'pickup' ? ' (Only option)' : ''}
-                          </button>
-                        )}
-                        {(sellerFulfillment === 'delivery' || sellerFulfillment === 'both') && (
-                          <button
-                            type="button"
-                            role="radio"
-                            aria-checked={activeFulfillmentChoice === 'delivery'}
-                            className={`btn sm ${activeFulfillmentChoice === 'delivery' ? '' : 'ghost'}`.trim()}
-                            onClick={() => setChosenFulfillment('delivery')}
-                          >
-                            <Icon name="bag" size="sm" />
-                            Delivery
-                            {sellerFulfillment === 'delivery' ? ' (Only option)' : ''}
-                          </button>
-                        )}
+                  <div className="info-col">
+                    <div className="row" style={{ alignItems: 'flex-start', gap: 6 }}>
+                      <Icon name="clock" size="sm" />
+                      <div>
+                        <span className="tiny muted" style={{ textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
+                          {activeFulfillmentChoice === 'delivery' ? 'DELIVERY WINDOW' : 'PICKUP WINDOW'}
+                        </span>
+                        <br />
+                        <b className="small">{win || '12:00 to 1:00 PM'}</b>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="info-col">
+                    <div className="row" style={{ alignItems: 'flex-start', gap: 6 }}>
+                      <div>
+                        <span className="tiny muted" style={{ textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
+                          FULFILLMENT METHOD
+                        </span>
+                        <br />
+                        <div className="row wrap" role="radiogroup" aria-label="Choose fulfillment method" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                          {(sellerFulfillment === 'pickup' || sellerFulfillment === 'both') && (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={activeFulfillmentChoice === 'pickup'}
+                              className={`btn sm ${activeFulfillmentChoice === 'pickup' ? '' : 'ghost'}`.trim()}
+                              onClick={() => setChosenFulfillment('pickup')}
+                            >
+                              <Icon name="pin" size="sm" />
+                              Pickup
+                              {sellerFulfillment === 'pickup' ? ' (Only option)' : ''}
+                            </button>
+                          )}
+                          {(sellerFulfillment === 'delivery' || sellerFulfillment === 'both') && (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={activeFulfillmentChoice === 'delivery'}
+                              className={`btn sm ${activeFulfillmentChoice === 'delivery' ? '' : 'ghost'}`.trim()}
+                              onClick={() => setChosenFulfillment('delivery')}
+                            >
+                              <Icon name="bag" size="sm" />
+                              Delivery
+                              {sellerFulfillment === 'delivery' ? ' (Only option)' : ''}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* BAO v1.6 Official Store ordering window, student limit & claim notes */}
@@ -941,17 +1034,22 @@ export function ProductPage() {
             className="lightbox-modal"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Close button */}
-            <button
-              type="button"
-              className="lightbox-close"
-              aria-label="Close lightbox"
-              onClick={() => setLightboxOpen(false)}
-            >
-              ×
-            </button>
+            {/* Header: title + single close button */}
+            <div className="lightbox-header">
+              <div className="lightbox-header-main">
+                <div className="lightbox-title">{p.name}</div>
+              </div>
+              <button
+                type="button"
+                className="lightbox-close"
+                aria-label="Close lightbox"
+                onClick={() => setLightboxOpen(false)}
+              >
+                ×
+              </button>
+            </div>
 
-            {/* Left stage: zoomed image */}
+            {/* Main image stage */}
             <div className="lightbox-stage">
               <button
                 type="button"
@@ -988,11 +1086,8 @@ export function ProductPage() {
               </span>
             </div>
 
-            {/* Right sidebar: title + thumbnails */}
-            <div className="lightbox-sidebar">
-              <h2 style={{ fontSize: 18, margin: 0, overflowWrap: 'anywhere' }}>
-                {p.name}
-              </h2>
+            {/* Thumbnail strip (shown when total > 1) */}
+            {imgsOf(p).length > 1 && (
               <div className="lightbox-thumbs">
                 {imgsOf(p).map((id, i) => {
                   const src = imgSrc(id)
@@ -1013,11 +1108,11 @@ export function ProductPage() {
                   )
                 })}
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
-        </>
+        </div>
       )}
     </>
   )

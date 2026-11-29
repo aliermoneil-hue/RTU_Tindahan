@@ -15,6 +15,7 @@ interface ProductCardProps {
   extraActions?: ReactNode
   maskedSeller?: string
   onOpen?: (product: PrototypeProduct) => void
+  preview?: boolean
 }
 
 export function ProductCard({
@@ -24,6 +25,7 @@ export function ProductCard({
   extraActions,
   maskedSeller: _maskedSeller,
   onOpen,
+  preview = false,
 }: ProductCardProps) {
   const { currentAccount, openProduct, sellerKind, toggleFav, ratingOf, sellerKeyOf } = useTindahan()
   const sk = sellerKind(product)
@@ -90,11 +92,12 @@ export function ProductCard({
       className={`pcard src-${sk} ${typeCls}`.trim()}
       data-go="product"
       data-id={product.id}
-      tabIndex={0}
-      role="link"
+      data-preview={preview || undefined}
+      tabIndex={preview ? -1 : 0}
+      role={preview ? 'none' : 'link'}
       aria-label={product.name}
-      onClick={handleOpen}
-      onKeyDown={(e) => {
+      onClick={preview ? undefined : handleOpen}
+      onKeyDown={preview ? undefined : (e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) {
           handleOpen()
         }
@@ -143,7 +146,7 @@ export function ProductCard({
           )}
         </span>
       </div>
-      {showFav && (
+      {!preview && showFav && (
         <button
           type="button"
           className={`heart ${fav ? 'on' : ''}`.trim()}
