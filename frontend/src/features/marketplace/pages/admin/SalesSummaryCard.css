@@ -1,0 +1,661 @@
+/* ==========================================================================
+   SALES SUMMARY CARD — custom header + pure-CSS calendar date-range picker
+   Light/dark via data-theme. Responsive: desktop (1440px) grid header +
+   mobile (375px) compact header + centered popover.
+   ========================================================================== */
+
+/* ---------- Header: 3-column grid (desktop > 768px) ---------- */
+.sales-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Left column: Sales · {periodLabel} */
+.sales-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sales-title {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 14px;
+}
+.sales-period {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Middle column: segmented pill bar, centred */
+.sales-pills-col {
+  justify-self: center;
+}
+.sales-period-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+}
+.sales-period-track .sales-period-btn {
+  height: 30px;
+  padding: 0 14px;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.sales-period-track .sales-period-btn:hover:not(.is-active) {
+  background: rgba(26, 47, 87, 0.06);
+  color: var(--ink);
+}
+.sales-period-track .sales-period-btn.is-active {
+  background: var(--navy, #1a2f57);
+  color: #ffffff;
+}
+
+/* Right column: custom date trigger (desktop) */
+.sales-cal-trigger-col {
+  justify-self: end;
+}
+
+/* ---------- Custom date-range trigger button ---------- */
+.sales-cal-wrap {
+  position: relative; /* anchoring context for the desktop popover */
+}
+.sales-cal-trigger {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+}
+.sales-cal-trigger:hover {
+  border-color: var(--navy);
+}
+.sales-cal-trigger .sales-cal-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.sales-cal-trigger .sales-cal-text {
+  font-weight: 600;
+}
+.sales-cal-trigger .sales-cal-text.placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ---------- Calendar popover ---------- */
+.sales-cal-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: 316px;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  outline: none;
+  user-select: none;
+}
+.sales-cal-popover:focus {
+  outline: none;
+}
+/* Compact range summary strip: START / END pills */
+.sales-cal-range-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sales-cal-range-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sales-cal-range-pill:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sales-cal-range-pill.is-active {
+  border: 1.5px solid var(--navy, #1a2f57);
+  background: var(--card);
+  box-shadow: 0 0 0 2px rgba(26, 47, 87, 0.12);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .sales-cal-range-pill.is-active {
+  border-color: var(--yellow, #ffbd59);
+}
+.sales-cal-range-pill.waiting-start {
+  border-color: var(--navy, #1a2f57);
+  color: var(--ink);
+}
+.sales-cal-range-pill.waiting-end {
+  border-color: var(--navy, #1a2f57);
+  color: var(--ink);
+}
+.sales-cal-range-pill .sales-cal-range-label {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.sales-cal-range-pill .sales-cal-range-date {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+:root[data-theme='dark'] .sales-cal-range-pill .sales-cal-range-date {
+  color: #ffffff;
+}
+
+/* Month header: < Month YYYY > */
+.sales-cal-month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+.sales-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.sales-cal-nav:hover {
+  background: var(--soft);
+  border-color: var(--navy);
+}
+.sales-cal-nav:active {
+  transform: translateY(1px);
+}
+.sales-cal-month-label {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Clickable Month + Year header label (opens wheel view) */
+.sales-cal-header-center {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+  min-width: 110px;
+}
+.sales-cal-header-center:hover {
+  background: var(--soft);
+}
+.sales-cal-header-center:active {
+  background: var(--soft);
+}
+.sales-cal-year-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sales-cal-wheel-chev {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+/* ---------- Calendar body (fixed height) ---------- */
+.cal-body {
+  width: 100%;
+  height: 244px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow: visible;
+}
+
+/* ---------- Month + Year scroll wheels ---------- */
+.sales-cal-wheels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  align-items: stretch;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cal-wheel-highlight {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 36px;
+  border-radius: 10px;
+  background: var(--soft);
+  pointer-events: none;
+  z-index: 0;
+}
+.cal-wheel-col {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  flex: 1;
+  max-width: 120px;
+}
+.cal-wheel-col::-webkit-scrollbar {
+  display: none;
+}
+.sales-cal-wheel-item {
+  flex: 0 0 36px;
+  height: 36px;
+  scroll-snap-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: color 0.15s, opacity 0.15s, font-weight 0.15s;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+.sales-cal-wheel-item:hover:not(.is-selected) {
+  color: var(--ink);
+  opacity: 0.7;
+}
+.sales-cal-wheel-item.is-selected {
+  color: var(--navy, #1a2f57);
+  opacity: 1;
+  font-weight: 700;
+  background: transparent;
+}
+:root[data-theme='dark'] .sales-cal-wheel-item.is-selected {
+  color: #ffffff;
+}
+
+/* Fade masks on top and bottom of wheels */
+.cal-wheel-col {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+}
+
+/* Weekday row: Su Mo Tu We Th Fr Sa */
+.sales-cal-weekdays {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* 7-column day grid */
+.sales-cal-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px;
+  box-sizing: border-box;
+}
+.sales-cal-day {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  height: 34px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+}
+.sales-cal-day.empty {
+  cursor: default;
+  pointer-events: none;
+}
+.sales-cal-day:hover:not(.empty):not(.is-start):not(.is-end):not(.is-in-range):not(.is-today) {
+  background: var(--soft);
+}
+.sales-cal-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--yellow, #ffbd59);
+  font-weight: 700;
+}
+.sales-cal-day.is-in-range {
+  background: rgba(26, 47, 87, 0.12);
+  color: var(--ink);
+  border-radius: 4px;
+}
+:root[data-theme='dark'] .sales-cal-day.is-in-range {
+  background: rgba(255, 189, 89, 0.2);
+  color: #ffffff;
+}
+.sales-cal-day.is-start,
+.sales-cal-day.is-end {
+  background: var(--navy, #1a2f57);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 8px;
+  position: relative;
+}
+.sales-cal-day.is-start.is-end {
+  border-radius: 8px;
+}
+.sales-cal-day.is-picking-start::after,
+.sales-cal-day.is-picking-end::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background: var(--yellow, #ffbd59);
+  border-radius: 50%;
+  z-index: 2;
+}
+
+/* Footer: Clear (left) / Done (right) */
+.sales-cal-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.sales-cal-btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1;
+}
+.sales-cal-btn-clear {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.sales-cal-btn-clear:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sales-cal-btn-now {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.sales-cal-btn-now:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sales-cal-btn-done {
+  background: var(--navy);
+  color: #fff;
+}
+.sales-cal-btn-done:hover {
+  background: var(--navy2);
+}
+:root[data-theme='dark'] .sales-cal-btn-done {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+:root[data-theme='dark'] .sales-cal-btn-done:hover {
+  background: #f4c76e;
+}
+
+/* ---------- Mobile header alignment (<= 768px) ---------- */
+.sales-mobile-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 12px;
+  width: 100%;
+}
+.sales-mobile-title {
+  flex: 0 0 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+.sales-mobile-title .sales-title {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 14px;
+}
+.sales-mobile-period {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 132px;
+  margin-left: auto;
+}
+
+/* ---------- Mobile bottom sheet (<= 768px) ---------- */
+.sales-cal-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 999;
+}
+.sales-cal-sheet-mobile {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  z-index: 1000;
+  border-radius: 18px 18px 0 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.2);
+  animation: salesSheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-left: 0;
+  border-right: 0;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.sales-cal-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  margin: 0 auto 12px;
+}
+@keyframes salesSheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* ---------- KPI grid ---------- */
+.sales-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sales-kpi {
+  min-width: 0;
+}
+.sales-kpi-value {
+  font-size: clamp(15px, 4.2vw, 20px);
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+/* ---------- Mobile KPI hierarchy (<= 768px) ---------- */
+@media (max-width: 768px) {
+  .sales-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  /* Row 1: Sales amount hero — full width */
+  .sales-kpi-sales-amount {
+    grid-column: 1 / -1;
+    order: -1;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    border-right: 0;
+  }
+  .sales-kpi-sales-amount .sales-kpi-value {
+    font-size: clamp(22px, 6.5vw, 28px);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+    font-weight: 700;
+  }
+  /* Row 2: Completed sales | All requests */
+  .sales-kpi-completed {
+    padding-right: 14px;
+    border-right: 1px solid var(--line);
+  }
+  .sales-kpi-completed .sales-kpi-value {
+    font-size: 22px;
+    color: var(--green, #2d7a47);
+    font-weight: 700;
+  }
+  .sales-kpi-requests {
+    padding-left: 14px;
+    border-right: 0;
+  }
+  .sales-kpi-requests .sales-kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+}
+
+/* Desktop (> 768px): hide mobile backdrop and anchored popover */
+@media (min-width: 769px) {
+  .sales-cal-mobile-backdrop {
+    display: none;
+  }
+  .sales-cal-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+  }
+}
+
+/* Mobile (<= 768px): bottom sheet popover + backdrop */
+@media (max-width: 768px) {
+  .sales-cal-mobile-backdrop {
+    display: block;
+  }
+  .sales-cal-popover {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    z-index: 1000;
+    border-radius: 18px 18px 0 0;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.2);
+    animation: salesSheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-left: 0;
+    border-right: 0;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+}

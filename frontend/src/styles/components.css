@@ -176,14 +176,25 @@
   font-weight: 600;
 }
 .input,
-select.input,
+select.input {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  line-height: 1.2;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
 textarea.input {
   width: 100%;
   border: 1px solid var(--line);
   background: var(--card);
   border-radius: 9px;
-  padding: 9px 11px;
-  font-size: 13px;
   min-width: 0;
 }
 .input::placeholder {
@@ -318,9 +329,8 @@ textarea.input {
     overflow: auto;
   }
   .input,
-  select.input,
-  textarea.input {
-    font-size: 16px; /* stops iPhones zooming into inputs */
+  select.input {
+    font-size: 13.5px;
   }
 }
 @media (max-width: 640px) {

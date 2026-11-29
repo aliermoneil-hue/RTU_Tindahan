@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { navigate } from '@/common/router/router'
 import { catOf, isSvc, peso, stamp } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
@@ -22,7 +23,6 @@ export function UsersAuditPage() {
     confirmDlg,
     adminRestoreListing,
     adminResumeListing,
-    toggleHideOfficialProduct,
     toast,
   } = useTindahan()
 
@@ -76,7 +76,11 @@ export function UsersAuditPage() {
   const filteredUsers = db.accounts
     .filter((a) => {
       const st = a.status || 'active'
-      if (ust !== 'all' && st !== ust) return false
+      if (ust !== 'all') {
+        if (ust === 'blocked') {
+          if (st !== 'suspended' && st !== 'banned') return false
+        } else if (st !== ust) return false
+      }
       if (urole !== 'all' && (urole === 'staff') !== (a.role === 'moderator'))
         return false
       const q = uq.trim().toLowerCase()
@@ -134,38 +138,51 @@ export function UsersAuditPage() {
       <div className="adm-stats">
         {(
           [
-            ['Accounts', db.accounts.length, ''],
-            ['Suspended or banned', blocked, ''],
-            ['Listings removed by staff', held, ''],
+            ['Accounts', db.accounts.length, 'users'],
+            ['Suspended or banned', blocked, 'blocked'],
+            ['Listings removed by staff', held, 'removed'],
             ['Open forum reports', reports, 'forum-reports'],
             ['Listings waiting for approval', waiting, 'moderation'],
           ] as const
-        ).map((x) =>
-          x[2] ? (
-            <button
-              key={x[0]}
-              type="button"
-              className="card flat stack adm-stat"
-              style={{ gap: 2, textAlign: 'left' }}
-              onClick={() => navigate(x[2])}
-            >
-              <span className="small muted">{x[0]}</span>
-              <b className="tnum" style={{ fontSize: 22 }}>
-                {x[1]}
-              </b>
-            </button>
-          ) : (
-            <div key={x[0]} className="card flat stack adm-stat" style={{ gap: 2 }}>
-              <span className="small muted">{x[0]}</span>
-              <b className="tnum" style={{ fontSize: 22 }}>
-                {x[1]}
-              </b>
-            </div>
-          ),
-        )}
+        ).map((x) => (
+          <button
+            key={x[0]}
+            type="button"
+            className="card flat stack adm-stat"
+            style={{ gap: 2, textAlign: 'left' }}
+            onClick={() => {
+              if (x[0] === 'Accounts') {
+                setTab('users')
+                setUq('')
+                setUst('all')
+                setUrole('all')
+              } else if (x[0] === 'Suspended or banned') {
+                setTab('users')
+                setUq('')
+                setUrole('all')
+                setUst('blocked')
+              } else if (x[0] === 'Listings removed by staff') {
+                setTab('listings')
+                setLq('')
+                setLkind('all')
+                setLowner('')
+                setLst('staff')
+              } else if (x[2] === 'forum-reports') {
+                navigate('forum-reports')
+              } else if (x[2] === 'moderation') {
+                navigate('moderation')
+              }
+            }}
+          >
+            <span className="small muted">{x[0]}</span>
+            <b className="tnum" style={{ fontSize: 22 }}>
+              {x[1]}
+            </b>
+          </button>
+        ))}
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Users and audit sections">
+      <div className="tabs adm-tabs" role="tablist" aria-label="Users and audit sections">
         {ADM_TABS.map((t) => (
           <button
             key={t[0]}
@@ -198,30 +215,33 @@ export function UsersAuditPage() {
               </div>
               <div className="field">
                 <label htmlFor="adm-st">Status</label>
-                <select
-                  className="input"
+                <SelectDropdown
                   id="adm-st"
                   value={ust}
-                  onChange={(e) => setUst(e.target.value)}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="suspended">Suspended</option>
-                  <option value="banned">Banned</option>
-                </select>
+                  options={[
+                    { label: 'All statuses', value: 'all' },
+                    { label: 'Active', value: 'active' },
+                    { label: 'Suspended', value: 'suspended' },
+                    { label: 'Banned', value: 'banned' },
+                    { label: 'Suspended or banned', value: 'blocked' },
+                  ]}
+                  onChange={(val) => setUst(String(val))}
+                  aria-label="User status filter"
+                />
               </div>
               <div className="field">
                 <label htmlFor="adm-role">Role</label>
-                <select
-                  className="input"
+                <SelectDropdown
                   id="adm-role"
                   value={urole}
-                  onChange={(e) => setUrole(e.target.value)}
-                >
-                  <option value="all">Students and staff</option>
-                  <option value="student">Students</option>
-                  <option value="staff">Staff</option>
-                </select>
+                  options={[
+                    { label: 'Students and staff', value: 'all' },
+                    { label: 'Students', value: 'student' },
+                    { label: 'Staff', value: 'staff' },
+                  ]}
+                  onChange={(val) => setUrole(String(val))}
+                  aria-label="User role filter"
+                />
               </div>
             </div>
 
@@ -267,13 +287,17 @@ export function UsersAuditPage() {
                       const st = a.status || 'active'
                       return (
                         <tr key={a.email}>
-                          <td>
+                          <td data-label="Name">
                             <b>{a.name}</b>
                             <div className="tiny muted">{a.sid || ''}</div>
                           </td>
-                          <td style={{ overflowWrap: 'anywhere' }}>{a.email}</td>
-                          <td>{a.role === 'moderator' ? 'Staff' : 'Student'}</td>
-                          <td>
+                          <td data-label="Email" style={{ overflowWrap: 'anywhere' }}>
+                            {a.email}
+                          </td>
+                          <td data-label="Role">
+                            {a.role === 'moderator' ? 'Staff' : 'Student'}
+                          </td>
+                          <td data-label="Status">
                             <span
                               className={`pill ${
                                 st === 'banned'
@@ -290,7 +314,7 @@ export function UsersAuditPage() {
                                   : 'Active'}
                             </span>
                           </td>
-                          <td className="tnum">
+                          <td data-label="Joined" className="tnum">
                             {a.since
                               ? new Date(a.since).toLocaleDateString('en-PH', {
                                   month: 'short',
@@ -299,12 +323,32 @@ export function UsersAuditPage() {
                                 })
                               : ''}
                           </td>
-                          <td className="tnum">
-                            {a.adminListingCount ??
-                              db.userListings.filter((l) => l.ownerEmail === a.email).length}
+                          <td data-label="Listings" className="tnum">
+                            {
+                              (() => {
+                                const cnt =
+                                  a.adminListingCount ??
+                                  db.userListings.filter((l) => l.ownerEmail === a.email).length
+                                return cnt > 0 ? (
+                                  <button
+                                    type="button"
+                                    className="link tnum"
+                                    onClick={() => {
+                                      setTab('listings')
+                                      setLowner(a.email)
+                                      setLq('')
+                                      setLst('all')
+                                      setLkind('all')
+                                    }}
+                                  >
+                                    {cnt}
+                                  </button>
+                                ) : cnt
+                              })()
+                            }
                           </td>
-                          <td className="tnum">{a.adminOrderCount ?? a.orders.length}</td>
-                          <td>
+                          <td data-label="Orders" className="tnum">{a.adminOrderCount ?? a.orders.length}</td>
+                          <td data-label="Actions" className="adm-td-actions">
                             <button
                               type="button"
                               className="btn ghost sm"
@@ -363,33 +407,35 @@ export function UsersAuditPage() {
               </div>
               <div className="field">
                 <label htmlFor="adm-lst">Status</label>
-                <select
-                  className="input"
+                <SelectDropdown
                   id="adm-lst"
                   value={lst}
-                  onChange={(e) => setLst(e.target.value)}
-                >
-                  <option value="all">All statuses</option>
-                  <option value="live">Live</option>
-                  <option value="paused">Paused by seller</option>
-                  <option value="review">Pending review</option>
-                  <option value="rejected">Not approved</option>
-                  <option value="staff">Removed by staff</option>
-                  <option value="hidden">Hidden, seller suspended or banned</option>
-                </select>
+                  options={[
+                    { label: 'All statuses', value: 'all' },
+                    { label: 'Live', value: 'live' },
+                    { label: 'Paused by seller', value: 'paused' },
+                    { label: 'Pending review', value: 'review' },
+                    { label: 'Not approved', value: 'rejected' },
+                    { label: 'Removed by staff', value: 'staff' },
+                    { label: 'Hidden, seller suspended or banned', value: 'hidden' },
+                  ]}
+                  onChange={(val) => setLst(String(val))}
+                  aria-label="Listing status filter"
+                />
               </div>
               <div className="field">
                 <label htmlFor="adm-lkind">Type</label>
-                <select
-                  className="input"
+                <SelectDropdown
                   id="adm-lkind"
                   value={lkind}
-                  onChange={(e) => setLkind(e.target.value)}
-                >
-                  <option value="all">Products and services</option>
-                  <option value="product">Products</option>
-                  <option value="service">Services</option>
-                </select>
+                  options={[
+                    { label: 'Products and services', value: 'all' },
+                    { label: 'Products', value: 'product' },
+                    { label: 'Services', value: 'service' },
+                  ]}
+                  onChange={(val) => setLkind(String(val))}
+                  aria-label="Listing type filter"
+                />
               </div>
             </div>
 
@@ -450,7 +496,7 @@ export function UsersAuditPage() {
                       const p = r.l.product
                       return (
                         <tr key={r.l.lid}>
-                          <td>
+                          <td data-label="Listing">
                             <b>{p.name}</b>
                             {r.l.modHold && (
                               <div className="tiny muted">
@@ -458,13 +504,30 @@ export function UsersAuditPage() {
                               </div>
                             )}
                           </td>
-                          <td>{r.o ? r.o.name : r.l.ownerEmail}</td>
-                          <td>{isSvc(p) ? 'Service' : catOf(p)}</td>
-                          <td className="tnum">{peso(p.price)}</td>
-                          <td>
+                          <td data-label="Seller">
+                            {r.o && lowner !== r.l.ownerEmail ? (
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => {
+                                  setLowner(r.l.ownerEmail)
+                                  setLq('')
+                                  setLst('all')
+                                  setLkind('all')
+                                }}
+                              >
+                                {r.o.name}
+                              </button>
+                            ) : (
+                              r.o ? r.o.name : r.l.ownerEmail
+                            )}
+                          </td>
+                          <td data-label="Type">{isSvc(p) ? 'Service' : catOf(p)}</td>
+                          <td data-label="Price" className="tnum">{peso(p.price)}</td>
+                          <td data-label="Status">
                             <span className={`pill ${r.st[1]}`}>{r.st[0]}</span>
                           </td>
-                          <td>
+                          <td data-label="Actions" className="adm-td-actions">
                             <span className="row wrap" style={{ gap: 6 }}>
                               <button
                                 type="button"
@@ -480,7 +543,7 @@ export function UsersAuditPage() {
                                   onClick={() =>
                                     confirmDlg({
                                       title: 'Restore this listing?',
-                                      msg: `“${p.name}” goes back to the state it had before it was removed, and the seller is told.`,
+                                      msg: `"${p.name}" goes back to the state it had before it was removed, and the seller is told.`,
                                       yes: 'Restore listing',
                                       no: 'Cancel',
                                       run: () => {
@@ -566,68 +629,6 @@ export function UsersAuditPage() {
               </div>
             )}
 
-            <section className="card stack" style={{ gap: 10 }}>
-              <div className="row between wrap">
-                <div>
-                  <b>Official RTU Store</b>
-                  <p className="small muted">
-                    Items sold by the school. Hiding an item is reversible. Add, edit or remove
-                    items in Admin | RTU Shop.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => navigate('shop')}
-                >
-                  Open Admin | RTU Shop
-                </button>
-              </div>
-              {db.official.length ? (
-                <div className="scroll-x">
-                  <table className="tbl adm-tbl">
-                    <thead>
-                      <tr>
-                        <th>Item</th>
-                        <th>Price</th>
-                        <th>In stock</th>
-                        <th>Status</th>
-                        <th>
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {db.official.map((p) => (
-                        <tr key={p.id}>
-                          <td>
-                            <b>{p.name}</b>
-                          </td>
-                          <td className="tnum">{peso(p.price)}</td>
-                          <td className="tnum">{p.left == null ? '' : p.left}</td>
-                          <td>
-                            <span className={`pill ${p.hidden ? 'yellow' : 'green'}`}>
-                              {p.hidden ? 'Hidden' : 'On sale'}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn ghost sm"
-                              onClick={() => toggleHideOfficialProduct(p.id)}
-                            >
-                              {p.hidden ? 'Publish' : 'Hide'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="small muted">No official items yet.</p>
-              )}
-            </section>
           </>
         )}
 
@@ -655,41 +656,35 @@ export function UsersAuditPage() {
               </div>
               <div className="field">
                 <label htmlFor="adm-aact">Action</label>
-                <select
-                  className="input"
+                <SelectDropdown
                   id="adm-aact"
                   value={aact}
-                  onChange={(e) => {
-                    setAact(e.target.value)
+                  options={[
+                    { label: 'All actions', value: 'all' },
+                    ...auditActs.map((a) => ({ label: a, value: a })),
+                  ]}
+                  onChange={(val) => {
+                    setAact(String(val))
                     setAlimit(50)
                   }}
-                >
-                  <option value="all">All actions</option>
-                  {auditActs.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
+                  aria-label="Audit action filter"
+                />
               </div>
               <div className="field">
                 <label htmlFor="adm-atype">Target</label>
-                <select
-                  className="input"
+                <SelectDropdown
                   id="adm-atype"
                   value={atype}
-                  onChange={(e) => {
-                    setAtype(e.target.value)
+                  options={[
+                    { label: 'All targets', value: 'all' },
+                    ...auditTypes.map((t) => ({ label: t, value: t })),
+                  ]}
+                  onChange={(val) => {
+                    setAtype(String(val))
                     setAlimit(50)
                   }}
-                >
-                  <option value="all">All targets</option>
-                  {auditTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  aria-label="Audit target filter"
+                />
               </div>
             </div>
 
@@ -731,17 +726,19 @@ export function UsersAuditPage() {
                     <tbody>
                       {shownAudit.map((a) => (
                         <tr key={a.id}>
-                          <td className="tnum" style={{ whiteSpace: 'nowrap' }}>
+                          <td data-label="When" className="tnum" style={{ whiteSpace: 'nowrap' }}>
                             {stamp(a.ts)}
                           </td>
-                          <td>{a.byName || a.by}</td>
-                          <td>
+                          <td data-label="Staff">{a.byName || a.by}</td>
+                          <td data-label="Action">
                             <b>{a.action}</b>
                           </td>
-                          <td>
+                          <td data-label="Target">
                             {a.targetType}: {a.targetName || a.targetId}
                           </td>
-                          <td style={{ overflowWrap: 'anywhere' }}>{a.note || ''}</td>
+                          <td data-label="Note" style={{ overflowWrap: 'anywhere' }}>
+                            {a.note || ''}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

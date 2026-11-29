@@ -9,6 +9,8 @@
   background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(2px);
   z-index: 90;
+  overscroll-behavior: contain;
+  touch-action: none;
   animation: fadeInScrim 0.18s ease-out;
 }
 .modal-scrim.cfm-scrim {
@@ -75,4 +77,305 @@
   .dlg-actions .btn {
     flex: 1 1 140px;
   }
+}
+
+/* ==========================================================================
+   ORDER REPORT MODAL — mobile bottom sheet + custom dropdown
+   ========================================================================== */
+
+/* Mobile bottom-sheet presentation */
+@media (max-width: 768px) {
+  .report-modal-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 90vh;
+    max-height: 90dvh;
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    z-index: 130;
+    box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.45);
+    animation: none;
+  }
+  .report-modal-sheet .report-sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+    margin: 0 auto 12px;
+  }
+  .report-modal-sheet .report-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .report-modal-sheet .report-sheet-footer {
+    flex: none;
+    display: flex;
+    gap: 10px;
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+  }
+  .report-modal-sheet .report-sheet-footer > button {
+    flex: 1;
+    min-height: 42px;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .report-modal-sheet .order-report-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--soft);
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex: none;
+    padding: 0;
+    line-height: 1;
+    font-size: 20px;
+  }
+  .report-modal-sheet .order-report-close:hover {
+    background: var(--line);
+  }
+  :root[data-theme='dark'] .report-modal-sheet .order-report-close {
+    background: #2a2d33;
+  }
+  :root[data-theme='dark'] .report-modal-sheet .order-report-close:hover {
+    background: #353942;
+    color: var(--ink);
+  }
+}
+
+/* Custom reason dropdown (desktop + mobile) */
+.order-report-reason-wrap {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+.order-report-reason-trigger {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  font-family: inherit;
+  outline: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.order-report-reason-trigger:focus,
+.order-report-reason-trigger[aria-expanded="true"] {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(20, 36, 68, 0.08);
+}
+:root[data-theme='dark'] .order-report-reason-trigger:focus,
+:root[data-theme='dark'] .order-report-reason-trigger[aria-expanded="true"] {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.14);
+}
+.order-report-reason-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-report-reason-chev {
+  flex: none;
+  transition: transform 180ms ease;
+}
+.order-report-reason-trigger[aria-expanded="true"] .order-report-reason-chev,
+.order-report-reason-wrap.open .order-report-reason-chev {
+  transform: rotate(180deg);
+}
+.order-report-reason-menu {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  margin-top: 6px;
+  z-index: 40;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  max-height: 210px;
+  overflow-y: auto;
+  animation: shopMenuIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.order-report-reason-option {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  line-height: 1.35;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--ink);
+}
+.order-report-reason-option:hover {
+  background: var(--soft);
+}
+.order-report-reason-option.on {
+  background: var(--navy);
+  color: #fff;
+}
+:root[data-theme='dark'] .order-report-reason-option.on {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+/* Order report submit button styling */
+.order-report-submit {
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* Mobile textarea styling — matches design system */
+.report-modal-sheet textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+}
+.report-modal-sheet textarea::placeholder {
+  color: var(--muted);
+  font-size: 13px;
+}
+.report-modal-sheet textarea:focus {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(20, 36, 68, 0.08);
+}
+:root[data-theme='dark'] .report-modal-sheet textarea:focus {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.14);
+}
+
+/* Mobile slide-up animation for the sheet backdrop/scrim */
+@media (max-width: 768px) {
+  .modal-scrim.show {
+    animation: shopBackdropIn 200ms ease both;
+  }
+  .report-modal-sheet {
+    animation: shopSheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-modal-sheet,
+  .order-report-reason-menu {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   TRANSACTION TICKET — Pickup proof beside Status history
+   ========================================================================== */
+.txn-history-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 10px;
+}
+@media (min-width: 601px) {
+  .txn-history-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+}
+.txn-history-grid > :only-child {
+  grid-column: 1 / -1;
+}
+.txn-proof-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.txn-proof-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.txn-proof-header b {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.txn-proof-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  background: var(--bg);
+}
+.txn-proof-img:hover {
+  border-color: var(--navy);
+}
+.txn-proof-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.txn-proof-caption .tiny {
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.proof-photo-big {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #000;
+  display: block;
+  margin: 0 auto;
 }

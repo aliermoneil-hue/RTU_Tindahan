@@ -108,8 +108,9 @@ export interface SellerRequestItem {
   buyerEmail: string
   fulfillment?: ChosenFulfillment
   proofPhoto?: string | null
-  proofAt?: string | null
   proofBy?: string | null
+  proofRole?: 'buyer' | 'seller'
+  proofAt?: string | null
 }
 
 export interface OrderLine {
@@ -143,8 +144,9 @@ export interface OrderRecord {
   lines: OrderLine[]
   fulfillment?: ChosenFulfillment
   proofPhoto?: string | null
-  proofAt?: string | null
   proofBy?: string | null
+  proofRole?: 'buyer' | 'seller'
+  proofAt?: string | null
 }
 
 export interface CartLine {
@@ -479,6 +481,10 @@ export interface TransactionRecord {
   staff?: string
   staffEmail?: string
   bhist?: BaoStatusHistoryItem[]
+  proofPhoto?: string | null
+  proofBy?: string | null
+  proofRole?: 'buyer' | 'seller'
+  proofAt?: string | null
 }
 
 export interface ReviewRecord {
