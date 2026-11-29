@@ -315,6 +315,8 @@
   visibility: visible;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "stage header" "stage thumbs";
   max-width: 960px;
   width: 100%;
   height: min(82vh, 640px);
@@ -349,8 +351,24 @@
   background: var(--line);
 }
 
+/* Header: title + close button, top-right grid cell on desktop */
+.mod-lightbox-header {
+  grid-area: header;
+  position: relative;
+  padding: 16px 16px 12px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  background: var(--card);
+}
+
 /* Left stage: image */
 .mod-lightbox-stage {
+  grid-area: stage;
   position: relative;
   background: var(--soft);
   display: flex;
@@ -422,12 +440,16 @@
   z-index: 5;
 }
 
-/* Thumbnail grid (desktop: 3-col grid in sidebar) */
+/* Thumbnail grid (desktop: 3-col grid in right sidebar) */
 .mod-lightbox-thumbs {
+  grid-area: thumbs;
+  padding: 14px 16px;
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  align-content: start;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 6px;
 }
 .mod-lightbox-thumb {
   position: relative;

@@ -750,7 +750,7 @@ export function ForumPostPage() {
           <div className="freact-stack">
             {Object.entries(f.reacts || {})
               .filter(([, c]) => typeof c === 'number' && c > 0)
-              .sort(([, a], [, b]) => b - a)
+              .sort(([, a], [, b]) => (b as number) - (a as number))
               .slice(0, 3)
               .map(([emoji, count]) => {
                 const label =

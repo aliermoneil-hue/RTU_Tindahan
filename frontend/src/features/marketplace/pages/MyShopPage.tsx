@@ -9,6 +9,7 @@ import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc } from '../imageStore'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { RatingText, StarsDisplay } from '../components/StarRating'
+import { SalesSummaryCard } from './admin/SalesSummaryCard'
 import './MyShopPage.css'
 
 export function MyShopPage() {
@@ -33,6 +34,7 @@ export function MyShopPage() {
     openModal,
     setDraft,
     setListStep,
+    toast,
   } = useTindahan()
 
   const [proofPhotos, setProofPhotos] = useState<Record<string, string[]>>({})
@@ -390,12 +392,17 @@ useEffect(() => {
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   hidden
+                  id={`handover-photo-${r.id}`}
                   onChange={(e) => {
                     const file = e.target.files?.[0]
+                    e.target.value = ''
                     if (!file) return
                     void imgAdd(file).then(({ id, err }) => {
-                      e.target.value = ''
-                      if (err || !id) return
+                      if (err) {
+                        toast(err)
+                        return
+                      }
+                      if (!id) return
                       setProofPhotos((prev) => ({ ...prev, [r.id]: [id] }))
                       setProofMeta((prev) => ({
                         ...prev,
@@ -497,6 +504,9 @@ useEffect(() => {
               aria-selected={shopTab === t[0]}
               onClick={() => setShopTab(t[0])}
             >
+              {t[0] === 'orders' && openReqs.length > 0 && (
+                <span className="tab-alert-dot" aria-hidden="true" />
+              )}
               {t[1]}{' '}
               {t[2] !== '' && (
                 <span className="tnum muted">
@@ -587,6 +597,8 @@ useEffect(() => {
               </span>
             </div>
           )}
+
+          <SalesSummaryCard sellerReq={sellerReq} />
 
           {/* 4 KPI cards matching prototype SCREENS.seller */}
           <div

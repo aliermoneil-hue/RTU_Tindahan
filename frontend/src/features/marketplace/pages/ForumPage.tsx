@@ -389,11 +389,11 @@ export function ForumPage() {
             reactLabels[r[0]] = r[2]
           })
 
-          const topReacts: Array<[string, number]> = Object.entries(
-            f.reacts || {},
+          const topReacts: Array<[string, number]> = (
+            Object.entries(f.reacts || {}) as unknown as [string, number][]
           )
             .filter(([, c]) => typeof c === 'number' && c > 0)
-            .sort(([, a], [, b]) => b - a)
+            .sort(([, a], [, b]) => (b as number) - (a as number))
             .slice(0, 3)
 
           const firstReactEmoji =

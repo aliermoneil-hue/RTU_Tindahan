@@ -86,6 +86,25 @@
 .shop-tabs-mobile {
   display: none;
 }
+
+/* Shop tab buttons: centered inline-flex so the red alert dot sits on the left of the label */
+.shop-tabs-desktop .tabs .tab,
+.shop-tabs-mobile .tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tab-alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red, #c25959);
+  flex: none;
+  display: inline-block;
+}
+
 @media (max-width: 768px) {
   .shop-tabs-desktop {
     display: none;
@@ -1030,6 +1049,118 @@
     margin: 12px 0 0;
     box-sizing: border-box;
     font-weight: 700;
+  }
+}
+
+/* ==========================================================================
+   SALES SUMMARY CARD (Overview tab)
+   ========================================================================== */
+
+.sales-summary-card .period-pill {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.sales-summary-card .period-pill:hover {
+  border-color: var(--navy);
+}
+.sales-summary-card .period-pill.on {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.sales-summary-card .custom-date-range input.input {
+  width: auto;
+  min-width: 130px;
+  max-width: 170px;
+}
+
+.sales-info-icon {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: help;
+}
+
+.sales-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sales-kpi-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sales-kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sales-kpi-middle .sales-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sales-bar-wrap {
+  margin: 10px 0;
+}
+.sales-segmented-bar {
+  height: 8px;
+  border-radius: 99px;
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+  background: var(--soft);
+}
+.sales-segment {
+  height: 100%;
+  border-radius: 99px;
+}
+.sales-segment-green { background: var(--green); }
+.sales-segment-blue { background: var(--blue); }
+.sales-segment-yellow { background: var(--yellow); }
+.sales-segment-red { background: var(--red); }
+
+.sales-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sales-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Mobile: compact labels */
+@media (max-width: 768px) {
+  .sales-summary-card .sales-title {
+    font-size: 15px;
+  }
+  .sales-summary-card .sales-period {
+    display: none;
+  }
+  .sales-kpi-label {
+    font-size: 11px;
+  }
+  .sales-kpi-value {
+    font-size: 18px;
+  }
+  .sales-legend-item {
+    font-size: 11px;
   }
 }
 

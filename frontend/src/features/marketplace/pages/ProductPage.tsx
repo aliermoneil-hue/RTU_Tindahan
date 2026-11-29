@@ -438,7 +438,7 @@ export function ProductPage() {
                         <span className="info-list-value">Campus delivery only</span>
                       ) : (
                         <div className="row wrap" role="radiogroup" aria-label="Choose fulfillment method" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          {(sellerFulfillment === 'pickup' || sellerFulfillment === 'both') && (
+                          {(sellerFulfillment === 'both') && (
                             <button
                               type="button"
                               role="radio"
@@ -450,7 +450,7 @@ export function ProductPage() {
                               Pickup
                             </button>
                           )}
-                          {(sellerFulfillment === 'delivery' || sellerFulfillment === 'both') && (
+                          {(sellerFulfillment === 'both') && (
                             <button
                               type="button"
                               role="radio"

@@ -4,24 +4,143 @@
 
 .adm-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
 }
+
 button.adm-stat {
+  text-align: left;
   cursor: pointer;
   font: inherit;
   color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 button.adm-stat:hover {
   border-color: var(--blue);
 }
+button.adm-stat:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .adm-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
   align-items: end;
 }
+
+/* Stretch custom dropdowns to fill their filter column */
+.adm-filters .field {
+  min-width: 0;
+  width: 100%;
+}
+.adm-filters .select-dropdown-wrap {
+  width: 100%;
+  display: block;
+}
+.adm-filters .select-dropdown-trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+.adm-filters .select-dropdown-menu {
+  width: 100%;
+  min-width: 100%;
+}
+
+/* Even 3-column tab alignment */
+.adm-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  width: 100%;
+}
+.adm-tabs .tab {
+  width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  white-space: nowrap;
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .adm-tabs .tab {
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+}
+
 .adm-tbl td,
 .adm-tbl th {
-  vertical-align: top;
+  vertical-align: middle;
+}
+.adm-td-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ===== Mobile stacked-card layout (<= 768px) ===== */
+@media (max-width: 768px) {
+  .adm-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .adm-stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .adm-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .adm-tbl thead {
+    display: none;
+  }
+  .adm-tbl,
+  .adm-tbl tbody {
+    display: block;
+    width: 100%;
+  }
+  .adm-tbl tr {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+  }
+  .adm-tbl td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+    font-size: 13px;
+  }
+  .adm-tbl td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .adm-tbl td.adm-td-actions {
+    justify-content: flex-end;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+    width: 100%;
+  }
 }

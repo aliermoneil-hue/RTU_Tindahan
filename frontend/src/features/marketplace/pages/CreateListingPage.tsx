@@ -333,7 +333,7 @@ export function CreateListingPage() {
     sub: draft.sub || '',
     tone: m[0],
     icon: m[1],
-    tag: svc ? 'Service' : (draft.sub || m[2]),
+    tag: svc ? 'Service' : (draft.sub || m[2] || ''),
     seller: currentAccount?.name || 'Seller',
     owner: currentAccount?.email,
     left: varStock,
