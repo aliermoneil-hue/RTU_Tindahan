@@ -172,3 +172,95 @@ class ScreeningAccuracyTests(TestCase):
             self.assertIn("screening_model_v2.joblib", lines[1] + str(ScreeningResult.objects.first().model_name))
         finally:
             target.unlink(missing_ok=True)
+
+
+class ExportPhotoLabelsTests(TestCase):
+    """The labelling inbox: photos staged by the machine's guess, ready to sort."""
+
+    def setUp(self):
+        parent = Category.objects.create(name="Marketplace")
+        Category.objects.create(name="Books", parent=parent)
+        self.seller = User.objects.create_user(
+            email="2024-123456@rtu.edu.ph",
+            display_name="Seller",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=2,
+        )
+        self.seller.verify()
+
+    def a_photo_listing(self, title, verdict, size=(600, 400)):
+        from django.core.files.base import ContentFile
+
+        from apps.catalog.models import ListingPhoto
+        from apps.screening.tests import png_without_text
+
+        listing = Listing.objects.create(
+            seller=self.seller,
+            category=Category.objects.get(name="Books"),
+            title=title,
+            description="An ordinary listing with enough words to be judged.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price="100.00",
+            quantity=1,
+            meetup_place="Main gate",
+        )
+        ListingPhoto.objects.create(
+            listing=listing,
+            image=ContentFile(png_without_text(size), name=f"{title}.png"),
+            sort_order=0,
+        )
+        ScreeningResult.objects.create(
+            listing=listing,
+            verdict=verdict,
+            score=90,
+            reasons=["photo reason"],
+            provider="clip+photo",
+            model_name="clip-vit-b32",
+            screened_text="Item",
+        )
+        return listing
+
+    def test_it_stages_photos_by_guess_with_a_manifest(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        # Different bytes on purpose: identical photographs are de-duplicated.
+        self.a_photo_listing("Vape pods", "rejected", size=(620, 400))
+        self.a_photo_listing("Rubber shoes", "clean", size=(600, 420))
+        target = Path(tempfile.mkdtemp())
+
+        call_command("export_photo_labels", "--dest", str(target), stdout=StringIO())
+
+        self.assertEqual(len(list((target / "prohibited").iterdir())), 1)
+        self.assertEqual(len(list((target / "clean").iterdir())), 1)
+        manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest), 2)
+        self.assertEqual({row["guess"] for row in manifest}, {"clean", "rejected"})
+        self.assertTrue(all(row["file"].split("/")[0] in {"clean", "prohibited"} for row in manifest))
+
+    def test_duplicate_photos_are_written_once(self):
+        import tempfile
+        from pathlib import Path
+
+        # Two listings carrying the same bytes: the stress dataset repeats photos.
+        self.a_photo_listing("First", "clean", size=(600, 400))
+        self.a_photo_listing("Second", "clean", size=(600, 400))
+        target = Path(tempfile.mkdtemp())
+
+        call_command("export_photo_labels", "--dest", str(target), stdout=StringIO())
+
+        self.assertEqual(len(list((target / "clean").iterdir())), 1)
+
+    def test_it_says_so_when_there_are_no_photos(self):
+        import tempfile
+        from pathlib import Path
+
+        target = Path(tempfile.mkdtemp())
+        out = StringIO()
+        call_command("export_photo_labels", "--dest", str(target), stdout=out)
+
+        self.assertIn("No photos yet", out.getvalue())

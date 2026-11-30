@@ -265,3 +265,6 @@ Thumbs.db
 # Local backup copies and tunnel state
 *.bak
 *.bak-*
+# Labelled photos for the image probe: hundreds of JPEGs, and the staging inbox
+# is scratch. The workflow is documented in ml/data/labeled_photos/README.md.
+ml/data/labeled_photos/

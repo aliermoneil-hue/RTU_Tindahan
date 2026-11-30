@@ -648,6 +648,9 @@ python manage.py seed_screening_demo --clear
 # AI-15: the machine's answer against the moderator's, on the same rows.
 python manage.py screening_accuracy
 python manage.py screening_accuracy --csv /tmp/accuracy.csv --since 2026-12-01
+
+# stage the queue's photos for labelling the image probe (see ml/data/labeled_photos)
+python manage.py export_photo_labels
 ```
 
 The seed exists because a demo with an empty queue shows nothing: every listing
