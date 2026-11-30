@@ -631,6 +631,120 @@ class PhotoTextScreeningTests(TestCase):
         self.assertEqual(ocr.read_text(png_without_text()), "")
 
 
+def clip_installed() -> bool:
+    """True when the vision encoder and the prompt bundle are both present."""
+    from apps.screening import clip
+
+    return clip.available()
+
+
+class PhotoContentScreeningTests(TestCase):
+    """What a photo shows, judged by the local encoder (stubbed here)."""
+
+    def _verdict(self, verdict="rejected", reasons=("The picture looks like a prohibited item (alcohol 0.30).",)):
+        from apps.screening.providers import Verdict
+
+        return Verdict(
+            verdict=verdict,
+            score=96,
+            reasons=list(reasons),
+            confidence=0.96,
+            provider="clip",
+            model="clip-vit-b32",
+            raw={"p_prohibited": 0.96, "top": [("alcohol", 0.3)]},
+        )
+
+    def test_a_prohibited_photo_rejects_the_listing(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="off", SCREENING_PHOTOS="enforce"), patch(
+            "apps.screening.clip.screen", return_value=self._verdict()
+        ):
+            attach_photo(listing, png_without_text())
+            result = run_screening(listing)
+
+        listing.refresh_from_db()
+        self.assertEqual(result.verdict, "rejected")
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.REJECTED)
+        self.assertEqual(result.provider, "clip+photo")
+        self.assertEqual(result.images_checked, 1)
+        self.assertTrue(any(reason.startswith("Photo:") for reason in result.reasons), result.reasons)
+        self.assertEqual(result.raw["photo_model"][0]["p_prohibited"], 0.96)
+
+    def test_a_clean_photo_leaves_the_verdict_alone(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="off", SCREENING_PHOTOS="enforce"), patch(
+            "apps.screening.clip.screen", return_value=self._verdict("clean", ())
+        ):
+            attach_photo(listing, png_without_text())
+            result = run_screening(listing)
+
+        self.assertEqual(result.verdict, "clean")
+        self.assertNotIn("+photo", result.provider)
+
+    def test_a_missing_photo_model_is_a_hold(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="off", SCREENING_PHOTOS="enforce"), patch(
+            "apps.screening.clip.screen",
+            side_effect=FileNotFoundError("no encoder"),
+        ):
+            attach_photo(listing, png_without_text())
+            result = run_screening(listing)
+
+        listing.refresh_from_db()
+        self.assertEqual(result.verdict, "flagged")
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.NEEDS_REVIEW)
+        self.assertTrue(
+            any("what it shows" in reason for reason in result.reasons), result.reasons
+        )
+
+    def test_the_switch_turns_the_content_judgement_off(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="off", SCREENING_PHOTOS="off"), patch(
+            "apps.screening.clip.screen", return_value=self._verdict()
+        ) as reader:
+            attach_photo(listing, png_without_text())
+            result = run_screening(listing)
+
+        reader.assert_not_called()
+        self.assertEqual(result.verdict, "clean")
+        self.assertEqual(result.images_checked, 0)
+
+    @skipUnless(clip_installed(), "the CLIP export is not installed here")
+    def test_the_real_encoder_rejects_a_photo_of_beer_bottles(self):
+        # 46 KB fixture, licensed CC BY-SA, credited in ml/data/photos/CREDITS.md.
+        from pathlib import Path
+
+        from apps.screening import clip
+
+        from django.conf import settings as django_settings
+
+        fixture = Path(django_settings.BASE_DIR).parent / "ml" / "data" / "photos" / "beer_bottles.jpg"
+        verdict = clip.screen(fixture.read_bytes())
+
+        self.assertEqual(verdict.verdict, "rejected", verdict.raw)
+        self.assertEqual(verdict.raw["top"][0][0], "alcohol")
+
+    @skipUnless(clip_installed(), "the CLIP export is not installed here")
+    def test_the_real_encoder_leaves_an_ordinary_product_alone(self):
+        # 23 KB fixture (a pair of shoes), same credits file.
+        from pathlib import Path
+
+        from django.conf import settings as django_settings
+
+        from apps.screening import clip
+
+        fixture = (
+            Path(django_settings.BASE_DIR).parent / "ml" / "data" / "photos" / "rubber_shoes.jpg"
+        )
+        verdict = clip.screen(fixture.read_bytes())
+
+        self.assertEqual(verdict.verdict, "clean", verdict.raw)
+
+
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)
 class ForumPostScreeningTests(TestCase):
     """AI-03 on the forum: a flagged post is held, never silently published."""

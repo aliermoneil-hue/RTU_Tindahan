@@ -354,6 +354,35 @@ if "test" in sys.argv:
     # OCR tests switch this on themselves and stub the reader.
     SCREENING_OCR = "off"
 
+# ---------------------------------------------------------------------------
+# Photo content (CLIP) — what a picture shows, not what it says
+#
+# `apps/screening/clip.py` embeds a photo with a local CLIP ViT-B/32 ONNX export
+# and compares it against the category prompts in `ml/artifacts/photo_prompts_v1.npz`.
+# The model files (~150 MB) are not in git: `python ml/fetch_clip_model.py`.
+#
+#   enforce   judge the photo and fail closed when the model cannot load
+#   off       no content judgement; OCR still reads the printed words
+# ---------------------------------------------------------------------------
+SCREENING_PHOTOS = (os.getenv("SCREENING_PHOTOS", "off") or "off").strip().lower()
+SCREENING_PHOTOS_DIR = os.getenv("SCREENING_PHOTOS_DIR", "").strip()
+SCREENING_PHOTOS_PROMPTS = os.getenv("SCREENING_PHOTOS_PROMPTS", "").strip()
+# ONNX Runtime threads for the vision encoder. Two leaves the other cores for
+# Django while a listing is being posted.
+SCREENING_PHOTOS_THREADS = int(os.getenv("SCREENING_PHOTOS_THREADS", "2") or 2)
+# Measured on a 10-photograph calibration set (2026-11-30, docs/SCREENING.md 4d):
+# a bottle of beer scored 0.998 and a holstered handgun 0.967, a vape 0.851; an
+# ordinary backpack and a folded t-shirt (the two hardest clean cases) reached
+# 0.670/0.674, and food, books, shoes and a laptop stayed at 0.01-0.41. So
+# "rejected" sits above the noisy band, "flagged" starts well clear of those two
+# hard negatives, and everything below 0.80 is left to the moderator as clean.
+# Ten photos is a calibration, not a validation: `ml/train_photos.py` replaces
+# these numbers with a probe trained on the team's own labelled photos.
+SCREENING_PHOTOS_REJECT_AT = float(os.getenv("SCREENING_PHOTOS_REJECT_AT", "0.95"))
+SCREENING_PHOTOS_REVIEW_AT = float(os.getenv("SCREENING_PHOTOS_REVIEW_AT", "0.80"))
+if "test" in sys.argv:
+    SCREENING_PHOTOS = "off"
+
 # AI-12: below this confidence the item goes to a moderator whatever the
 # provider answered. A clean guess is still a guess; 0.7 keeps an honest model's
 # uncertainty in front of a person without turning every listing into a queue.
@@ -381,11 +410,11 @@ SCREENING_ML_ARTIFACT = Path(
 # copy the numbers it prints; they move when the model or the dataset does.
 #
 # P(non_compliant) at or above this is a rejection (held for a moderator).
-SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.55"))
+SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.65"))
 # Below it, this much P(non_compliant) is still enough to hold the item.
-SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.15"))
+SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.10"))
 # A borderline answer holds the item at this confidence.
-SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.30"))
+SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.40"))
 # Photo text gets its own review bar, measured rather than borrowed. Words read
 # off a receipt are fragmentary, so the listing-text bar (0.15) put clean menus
 # in the queue: on a 20-sample pass, clean photo text reached P(nc) 0.296 while

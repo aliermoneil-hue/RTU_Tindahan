@@ -66,10 +66,9 @@ def _store(
     photo_texts=(),
     photos_checked=0,
     photo_verdicts=(),
+    photo_scores=(),
 ):
     """Write the audit row (AI-08), including the cleaned text the provider read."""
-    if photo_texts:
-        raw = {**(raw or {}), "photo_text": [text[:300] for text in photo_texts]}
     if photo_verdicts:
         merged = _worst(
             Verdict(
@@ -90,6 +89,12 @@ def _store(
         provider = merged.provider
         model = merged.model
         raw = merged.raw
+
+    # Written after the merge, or _worst's own raw would drop them.
+    if photo_texts:
+        raw = {**(raw or {}), "photo_text": [text[:300] for text in photo_texts]}
+    if photo_scores:
+        raw = {**(raw or {}), "photo_model": list(photo_scores)}
     screened_text = ""
     redactions = ""
     if subject is not None:
@@ -116,13 +121,19 @@ RANK = {"clean": 0, "flagged": 1, "rejected": 2}
 
 
 def _photographs(pictures, author_name):
-    """Read the words off each photo and screen them with the same provider.
+    """Read each photo twice: the words printed in it, and what it shows.
 
-    Returns (verdicts, checked, texts). The count is what actually reached OCR,
-    so the audit row never claims more coverage than there was. A photo that
-    could not be read becomes `flagged` — a picture nobody looked at is not a
-    picture that was fine, which is the same fail-closed rule the vision path
-    had.
+    Returns (verdicts, checked, texts, scores). Two independent signals:
+
+      * OCR (SCREENING_OCR) turns printed words into a `TextSubject` that the
+        same provider screens — this is the screenshot-of-an-answer-key path;
+      * the CLIP encoder (SCREENING_PHOTOS) answers "what is this a photo of?",
+        which is the only thing that catches a vape pod with no label on it.
+
+    Either can be switched off. A photo that could not be read or judged becomes
+    `flagged`: a picture nobody looked at is not a picture that was fine. The
+    count is what was actually attempted, so the audit row never claims more
+    coverage than there was.
     """
     import logging
 
@@ -130,8 +141,12 @@ def _photographs(pictures, author_name):
 
     log = logging.getLogger(__name__)
     limit = int(getattr(settings, "SCREENING_OCR_MAX", 2) or 0)
+    ocr_on = (getattr(settings, "SCREENING_OCR", "enforce") or "off").strip().lower() == "enforce"
+    photos_on = (getattr(settings, "SCREENING_PHOTOS", "off") or "off").strip().lower() == "enforce"
+
     verdicts: list[Verdict] = []
     texts: list[str] = []
+    scores: list[dict] = []
     checked = 0
 
     for picture in list(pictures)[:limit]:
@@ -152,23 +167,54 @@ def _photographs(pictures, author_name):
             )
             continue
 
-        try:
-            text = ocr.read_text(raw)
-        except Exception as exc:  # noqa: BLE001 - unknown means hold, not pass
-            log.warning("photo OCR failed: %s: %s", type(exc).__name__, exc)
-            verdicts.append(
-                Verdict(
-                    verdict="flagged",
-                    score=None,
-                    reasons=[
-                        "A photo could not be read for text "
-                        f"({type(exc).__name__}). A moderator should look at it."
-                    ],
-                    confidence=0.0,
-                    provider="photo-error",
+        text = ""
+        if ocr_on:
+            try:
+                text = ocr.read_text(raw)
+            except Exception as exc:  # noqa: BLE001 - unknown means hold, not pass
+                log.warning("photo OCR failed: %s: %s", type(exc).__name__, exc)
+                verdicts.append(
+                    Verdict(
+                        verdict="flagged",
+                        score=None,
+                        reasons=[
+                            "A photo could not be read for text "
+                            f"({type(exc).__name__}). A moderator should look at it."
+                        ],
+                        confidence=0.0,
+                        provider="photo-error",
+                    )
                 )
-            )
-            continue
+
+        if photos_on:
+            try:
+                from . import clip
+
+                content = clip.screen(raw)
+                content.reasons = [
+                    f"Photo: {reason}" for reason in (content.reasons or [])
+                ]
+                verdicts.append(content)
+                scores.append(
+                    {
+                        "p_prohibited": content.raw.get("p_prohibited"),
+                        "top": content.raw.get("top"),
+                    }
+                )
+            except Exception as exc:  # noqa: BLE001 - unknown means hold
+                log.warning("photo model failed: %s: %s", type(exc).__name__, exc)
+                verdicts.append(
+                    Verdict(
+                        verdict="flagged",
+                        score=None,
+                        reasons=[
+                            "A photo could not be checked for what it shows "
+                            f"({type(exc).__name__}). A moderator should look at it."
+                        ],
+                        confidence=0.0,
+                        provider="photo-error",
+                    )
+                )
 
         if not text:
             continue  # a picture of a shoe is a picture of a shoe
@@ -183,7 +229,7 @@ def _photographs(pictures, author_name):
         ] or ["Photo text matched the screening rules."]
         verdicts.append(photo_verdict)
 
-    return verdicts, checked, texts
+    return verdicts, checked, texts, scores
 
 
 def _worst(text_verdict, photo_verdicts):
@@ -204,7 +250,7 @@ def _worst(text_verdict, photo_verdicts):
         # A photo verdict is only as certain as the reading that produced it:
         # take the weakest, so AI-12's floor sees the photo path's doubt.
         confidence=min(confidences) if confidences else None,
-        provider=f"{text_verdict.provider}+photo",
+        provider=f"{getattr(worst, 'provider', 'photo')}+photo",
         model=getattr(text_verdict, "model", ""),
         raw={**(getattr(text_verdict, "raw", {}) or {}), "photo_decided": True},
     )
@@ -223,10 +269,14 @@ def _run(target, subject, pictures=(), author_name="") -> ScreeningResult:
 
     # The photos first: a photo that settles the question makes the text
     # verdict irrelevant, and the audit row must carry both.
-    if (getattr(settings, "SCREENING_OCR", "enforce") or "off").strip().lower() == "enforce":
-        photo_verdicts, photos_checked, photo_texts = _photographs(pictures, author_name)
+    ocr_on = (getattr(settings, "SCREENING_OCR", "enforce") or "off").strip().lower() == "enforce"
+    photos_on = (getattr(settings, "SCREENING_PHOTOS", "off") or "off").strip().lower() == "enforce"
+    if (ocr_on or photos_on) and pictures:
+        photo_verdicts, photos_checked, photo_texts, photo_scores = _photographs(
+            pictures, author_name
+        )
     else:
-        photo_verdicts, photos_checked, photo_texts = [], 0, []
+        photo_verdicts, photos_checked, photo_texts, photo_scores = [], 0, [], []
 
     try:
         verdict = get_provider().screen(subject)
@@ -248,6 +298,7 @@ def _run(target, subject, pictures=(), author_name="") -> ScreeningResult:
                 photo_texts=photo_texts,
                 photos_checked=photos_checked,
                 photo_verdicts=photo_verdicts,
+                photo_scores=photo_scores,
             )
         else:
             result = _store(
@@ -264,6 +315,7 @@ def _run(target, subject, pictures=(), author_name="") -> ScreeningResult:
                 photo_texts=photo_texts,
                 photos_checked=photos_checked,
                 photo_verdicts=photo_verdicts,
+                photo_scores=photo_scores,
             )
     else:
         result = _store(
@@ -279,6 +331,7 @@ def _run(target, subject, pictures=(), author_name="") -> ScreeningResult:
             photo_texts=photo_texts,
             photos_checked=photos_checked,
             photo_verdicts=photo_verdicts,
+            photo_scores=photo_scores,
         )
 
     return result

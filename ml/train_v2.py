@@ -235,7 +235,16 @@ def tune_thresholds(y_true, proba, classes):
                 missed = sum(
                     1 for t, p in zip(truth, predicted) if t == POSITIVE and p == "approve"
                 )
+                # Rejecting an ordinary listing is the other expensive mistake: it
+                # tells an honest seller their item matched a prohibited rule.
+                # Both are weighted the same, so the sweep cannot buy recall by
+                # accusing people.
+                accused = sum(
+                    1 for t, p in zip(truth, predicted)
+                    if t != POSITIVE and p == "reject"
+                )
                 penalty = 3.0 * missed / max(1, (truth == POSITIVE).sum())
+                penalty += 2.0 * accused / max(1, (truth != POSITIVE).sum())
                 objective = f1_score(expected, predicted, average="macro") - penalty
                 key = (round(objective, 4), -missed, -float(review_nc_at))
                 if best is None or key > best[0]:
@@ -302,11 +311,20 @@ def main():
     # The winner is the best macro-F1 that never let a prohibited row through
     # as "clean", with calibration breaking ties: a model whose confidence can
     # be trusted is what makes the moderator queue the exception it should be.
-    def rank(item):
-        name, (row, _) = item
-        return (round(row["macro_f1"], 3), -round(row["false_clean"], 1), -row["brier"])
-
-    winner_name = max(results.items(), key=rank)[0]
+    # A macro-F1 difference inside the seed-to-seed spread (+-0.010 here) is
+    # noise, and the tie would otherwise be decided by the third decimal. Among
+    # the candidates that are effectively tied on macro-F1, take the one whose
+    # confidence can be trusted — Brier, then false-cleans — because that is what
+    # decides whether a clean listing clears AI-12's floor or lands in the queue.
+    best_f1 = max(row["macro_f1"] for row, _ in results.values())
+    tied = {
+        name: value
+        for name, value in results.items()
+        if value[0]["macro_f1"] >= best_f1 - 0.010
+    }
+    winner_name = min(
+        tied, key=lambda name: (tied[name][0]["brier"], tied[name][0]["false_clean"])
+    )
     winner_row, _ = results[winner_name]
     print(f"\nwinner by (macro-F1, fewest false-cleans, calibration): {winner_name}")
 

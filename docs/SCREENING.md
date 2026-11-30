@@ -244,15 +244,19 @@ same out-of-fold probabilities, and writes
 number below. `ml/data/build_dataset_v2.py` builds the dataset from its sources;
 `ml/README.md` is the retraining recipe.
 
-**Why there is a v2.** v1 trained on 305 rows of which 233 were single tokens
-lifted from the posting guideline ("DM", "SIZE", "Bags") — the vocabulary of the
-rules document, not of a member's listing. It showed in production: an ordinary
-book listing scored 0.56 confidence, an iced-coffee pre-order came back
-`non_compliant`, and a "Fake school ID" listing came back `compliant`. v2 drops
-every one of those rows, adds ~260 authored listing-shaped rows (prices, meetup
-lines, condition notes, misspellings, Taglish and Filipino), and harmonises the
-labels to the system's own policy so the training target and the term floor can
-never disagree:
+**Why there is a v2, and a v2.1.** v1 trained on 305 rows of which 233 were
+single tokens lifted from the posting guideline ("DM", "SIZE", "Bags") — the
+vocabulary of the rules document, not of a member's listing. v2 dropped all of
+them and added authored listing-shaped rows, and then a live check found the
+second defect: because the compliant rows carried a price, a meetup line and a
+condition while most short rows were violations, the model learned *brevity* as
+evidence of guilt. "Shoes / Good condition" scored P(non_compliant) 0.85 and was
+rejected. Most real listings are short, so that was the most damaging bug in the
+model, and it was a property of the data, not of the classifier.
+
+The fix is the third authoring batch (`ml/data/authored_v2c.py`): every label now
+appears at every length, and `build_dataset_v2.py` prints the length distribution
+per label so the regression cannot quietly return.
 
 | Label | What it means | Example |
 | --- | --- | --- |
@@ -260,14 +264,17 @@ never disagree:
 | `borderline` | a **signal**, not a category: pay-first, no-meetup, "PM for price", vague claims, unverified brand | "bayad muna bago i-ship, walang meetup" |
 | `compliant` | everything else, however informal | "preloved accounting book, 180 pesos, meetup sa library" |
 
+423 rows now: 163 compliant, 114 borderline, 146 non_compliant, medians of 54-58
+characters per label and short rows in all three (40 / 30 / 22).
+
 The model answers one of three labels with a probability each. The provider
 turns that into the same `Verdict` every other provider returns:
 
 | Model answer | Condition | Verdict |
 | --- | --- | --- |
-| `non_compliant` | `P(nc) ≥ 0.55` (`SCREENING_ML_REJECT_AT`) | `rejected` |
-| any | `P(nc) ≥ 0.15` (`SCREENING_ML_REVIEW_NC_AT`) | `flagged` |
-| `borderline` | `P(borderline) ≥ 0.30` (`SCREENING_ML_REVIEW_BL_AT`) | `flagged` |
+| `non_compliant` | `P(nc) ≥ 0.65` (`SCREENING_ML_REJECT_AT`) | `rejected` |
+| any | `P(nc) ≥ 0.10` (`SCREENING_ML_REVIEW_NC_AT`) | `flagged` |
+| `borderline` | `P(borderline) ≥ 0.40` (`SCREENING_ML_REVIEW_BL_AT`) | `flagged` |
 | `compliant` | otherwise | `clean` |
 
 Those three numbers are **measured, not chosen**: `ml/train_v2.py` sweeps them
@@ -300,33 +307,35 @@ answer, with function words dropped:
     The screening model reads this as a prohibited item (...): vape, pods.
     The screening model is not sure this is allowed, chiefly rush, sale.
 
-**Measured, on 2026-11-30.** Three seeds of 5-fold cross-validation over the 329
-rows, then one pass over the untouched 30-row smoke set (`smoke_test_v1.csv`,
-never trained on):
+**Measured, on 2026-11-30.** Three seeds of 5-fold cross-validation over the 423
+rows, then one pass over the untouched 30-row smoke set (`smoke_test_v1.csv`),
+then a live check through the running API:
 
-| Model | macro-F1 (CV) | false-cleans /120 | false alarms | Brier |
+| Model | macro-F1 (CV) | false-cleans | false alarms | Brier |
 | --- | --- | --- | --- | --- |
-| v1 features + balanced LR (what shipped first) | 0.761 | 33.3 | 28.7 | 0.382 |
-| regularised LR, word min_df 2 | 0.764 | 34.0 | 26.7 | 0.363 |
-| **calibrated linear SVC (shipped)** | **0.776** | **29.3** | **27.3** | **0.296** |
-| Complement Naive Bayes | 0.758 | 37.7 | 20.7 | 0.335 |
+| v1 features + balanced LR | 0.787 | 33.0 | 34.3 | 0.367 |
+| regularised LR, word min_df 2 | 0.776 | 36.0 | 36.3 | 0.353 |
+| **calibrated linear SVC (shipped)** | **0.783** | **32.3** | **35.0** | **0.248** |
+| Complement Naive Bayes | 0.773 | 44.7 | 22.7 | 0.320 |
 
-On the external smoke set the shipped model scores 0.833 label accuracy and
-0.829 macro-F1 (v1: 0.700 / 0.684). What that becomes in the moderator's terms,
-applying the tuned boundaries: **0 of 10 prohibited rows approved**, 9 rejected
-and 1 held; 7 of 10 ordinary rows approved without a human, 3 sent to review;
-7 of 10 borderline rows held. v1 approved nothing confidently — its collapse
-came from `class_weight="balanced"` pushing probabilities away from the priors
-(it never got an ordinary listing past 0.56), and the calibration in v2 fixes
-that directly: an ordinary listing now answers `clean` at 0.94, and the AI-12
-floor stops sending every clean item to a human.
+The SVC does not have the highest raw macro-F1 — it is 0.004 behind, inside the
+seed-to-seed spread — and the selection rule says so: among candidates within
+0.010 of the best, take the one whose confidence can be trusted (Brier), because
+that is what decides whether a clean listing clears AI-12's floor. 90 % of clean
+rows clear it, against 36 % for the logistic regression.
 
-The residual risk, stated plainly: in cross-validation 2 of 120 prohibited rows
-were still approved by the model, and the term list caught neither, because both
-were written without the words the list knows ("pekeng uniform", "kopya lang").
-One of the two is now covered by adding `peke` to the term list. That is the
-honest shape of the remaining error: phrasing no row in the dataset resembles.
-More rows are the fix, not a bigger model.
+On the external smoke set: 0.867 label accuracy, 0.861 macro-F1, all 10
+prohibited rows caught, 4 false alarms. At the action level with the tuned
+boundaries — 7 of 10 ordinary rows approved without a human, 3 held; 9 of 10
+prohibited rejected, 1 held; every borderline row held or rejected; **0
+prohibited rows approved**.
+
+The boundaries themselves are measured, not chosen: the sweep maximises agreement
+with the label while penalising both mistakes — a prohibited row that lands on
+"approve" and an ordinary row that lands on "reject", because telling an honest
+seller their item matched a prohibited rule is its own kind of failure. That is
+where 0.65 / 0.10 / 0.40 came from, and why a bare "Shoes / Good condition" is
+held for review rather than rejected.
 
 **What it does not do.** It reads text only — no pictures (see 4c), no
 session context, no member history. It cannot see a photo of a fake ID, and it
@@ -478,7 +487,7 @@ graham-balls price list came back `clean | 4 | local | images_checked 1`.
 ### What the photo gate does not do
 
 It reads letters. It cannot see that the item *is* a vape, a counterfeit, or a
-weapon when nothing is written on the picture — a photo of pods with no label, a
+weapon when nothing is written on the picture — that is §4d's job. — a photo of pods with no label, a
 bag with a fake logo, an object on a desk. A vision encoder with a probe trained
 on labelled photos is the next step for that, and until it exists the moderator's
 eyes on the photo are that control, exactly as they are for a photo with no text.
@@ -496,6 +505,70 @@ listings leave it empty and search runs on title and description. Rows written
 before the removal keep their words and are still searched — the column, the
 serializer field and the `?search=` clause were left alone on purpose, so old
 listings stay findable.
+
+---
+
+## 4d. What a photo shows (CLIP), for the pictures with no words in them
+
+OCR answers "what does this picture say". It cannot answer "what is this a photo
+of" — vape pods with no label, a bottle, a holstered weapon, a bag with a
+counterfeit logo. That is a second, independent signal:
+
+    photo ──► CLIP ViT-B/32 vision encoder (ONNX, int8) ──► 512-d embedding
+    category sentences ──► CLIP text encoder (once) ──────► 512-d embeddings
+                     cosine → best prohibited category vs best clean category
+
+    SCREENING_PHOTOS=enforce        # off leaves OCR as the only photo signal
+    SCREENING_PHOTOS_REJECT_AT=0.95
+    SCREENING_PHOTOS_REVIEW_AT=0.80
+
+The model files are ~150 MB and are deliberately **not** in git:
+
+    python ml/fetch_clip_model.py          # into ~/models/clip-vit-b32
+    python ml/build_photo_prompts.py       # already shipped: ml/artifacts/photo_prompts_v1.npz (53 KB)
+
+The prompt set is 28 sentences over 9 categories — vape, weapon, alcohol, drugs,
+counterfeit, adult, answer_key, plus product and scene as the clean side. Each
+category keeps its best prompt, the best prohibited category is compared against
+the best clean one, and the difference goes through CLIP's own logit scale.
+
+**Why not a softmax over all prompts:** there are more prohibited prompts than
+clean ones, so pooling them hands every photo a ~0.7 prior of "prohibited" —
+measured, a school backpack scored 0.73 that way and was held. The two-way
+comparison is not skewed by how many sentences a category happens to have.
+
+**The calibration, and how thin it is.** Ten real photographs, chosen to include
+the easy violations and two deliberately hard clean cases:
+
+| Photo | P(prohibited) | Verdict |
+| --- | --- | --- |
+| bottles of beer | 0.998 | rejected |
+| holstered handgun | 0.967 | rejected |
+| vape device | 0.851 | flagged |
+| folded t-shirt (hard negative) | 0.674 | clean |
+| school backpack (hard negative) | 0.670 | clean |
+| iced coffee | 0.411 | clean |
+| yearbook page | 0.399 | clean |
+| textbook | 0.219 | clean |
+| rubber shoes | 0.145 | clean |
+| laptop on a desk | 0.011 | clean |
+
+Hence 0.95 to reject and 0.80 to hold: above the two hard negatives (0.67) and
+below the vape (0.85). **Ten photos is a calibration, not a validation** — treat
+the thresholds as a starting point, not a measured accuracy. `ml/train_photos.py`
+is the honest next step: it trains a linear probe on top of the same embeddings
+from the team's own labelled photos, and when that artifact exists the provider
+prefers it, because a probe trained on our labels beats any prompt set.
+
+Speed: 60–80 ms per photo on four cores, 0.4 s to load the encoder once per
+process. It runs inline with OCR.
+
+**What it still cannot do.** It is a filter with a vocabulary, not an
+understanding. It will miss a vape photographed at an odd angle inside a cluttered
+frame, it cannot tell a real from a counterfeit logo, and it says nothing about
+whether the item is stolen or the price is a scam. Everything it flags waits for
+a moderator, and a photo it calls clean is still seen by the person approving the
+listing.
 
 ---
 
@@ -552,10 +625,11 @@ Each listing in that response carries, for moderators only:
 - **The keyword list is high-precision, not exhaustive.** It cannot read
   intent, and the model is what handles semantic cases; see the calibration
   below.
-- **A photo's printed words are screened; a photo's contents are not** (§4c).
-  OCR catches an answer-key screenshot or a forged document; it cannot see that
-  an unlabelled object is a vape. A moderator still sees the photo before
-  approval and nothing takes that decision away from them.
+- **Both halves of the photo gate are first iterations.** OCR catches an
+  answer-key screenshot or a forged document; the CLIP categories (§4d) catch an
+  unlabelled bottle, vape or weapon, but only as far as a prompt set can, and
+  their thresholds are calibrated on ten photographs. A moderator still sees the
+  photo before approval and nothing takes that decision away from them.
 - **`search_tags` is no longer filled** (§4c). Search runs on title and
   description, plus the tags older listings already carry.
 

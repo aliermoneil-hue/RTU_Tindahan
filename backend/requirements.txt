@@ -13,3 +13,7 @@ scikit-learn==1.9.1
 joblib==1.6.0
 numpy==2.5.5
 scipy==1.18.1
+# The photo-content gate (LLM_PROVIDER=local + SCREENING_PHOTOS=enforce) runs a
+# CLIP ViT-B/32 ONNX export through onnxruntime, CPU only. The model files are
+# not in git: `python ml/fetch_clip_model.py`.
+onnxruntime==1.32.0

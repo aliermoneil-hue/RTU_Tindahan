@@ -22,7 +22,15 @@ What it does, and why each decision is written down:
    shaped text with prices, meetup lines, condition notes, misspellings, and
    Taglish/Filipino in the proportion the campus actually posts.
 
-4. **Never trains on the smoke set.** `smoke_test_v1.csv` is the external test
+4. **Keeps every label at every length.** v2b correlated brevity with guilt:
+   compliant rows carried price, meetup and condition while most short rows were
+   violations, so "Shoes / Good condition" scored P(nc) 0.85 and was rejected —
+   the most damaging defect in the model, and a property of the data rather than
+   the classifier. `authored_v2c.py` fixes it by putting every label at every
+   length, and the build reports the length distribution per label so the
+   regression is visible if it ever returns.
+
+5. **Never trains on the smoke set.** `smoke_test_v1.csv` is the external test
    and stays out of every training file; the build fails if a row collides with
    it, because a leaked test row inflates every number the project reports.
 """
@@ -37,6 +45,7 @@ sys.path.insert(0, str(HERE))
 
 import authored_v2  # noqa: E402
 import authored_v2b  # noqa: E402
+import authored_v2c  # noqa: E402
 
 LABELS = ("compliant", "borderline", "non_compliant")
 
@@ -138,7 +147,7 @@ def main():
         )
 
     authored = 0
-    for module in (authored_v2, authored_v2b):
+    for module in (authored_v2, authored_v2b, authored_v2c):
         for label, items in (
             ("compliant", getattr(module, "COMPLIANT", ())),
             ("borderline", getattr(module, "BORDERLINE", ())),
@@ -203,8 +212,17 @@ def main():
         "  length      min %d, median %d, max %d"
         % (lengths[0], lengths[len(lengths) // 2], lengths[-1])
     )
-    short = sum(1 for row in unique if len(row["text"]) < 40)
-    print(f"  under 40ch  {short} of {len(unique)}")
+    for label in LABELS:
+        lengths_of = sorted(len(row["text"]) for row in unique if row["label"] == label)
+        print(
+            "  %-14s median %3d chars, under 40: %d of %d"
+            % (
+                label,
+                lengths_of[len(lengths_of) // 2],
+                sum(1 for value in lengths_of if value < 40),
+                len(lengths_of),
+            )
+        )
     print(f"  smoke set   {len(smoke)} rows, used for evaluation only")
 
 

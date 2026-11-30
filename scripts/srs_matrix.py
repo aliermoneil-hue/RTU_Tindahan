@@ -120,7 +120,7 @@ DECIDED = {
     "CF-06": ("verified", "posts and comments are held on a flag; `forum/tests_api.py`"),
     "CF-07": ("verified", "author edit/delete, moderator hide/restore, tombstone"),
     # --- screening ----------------------------------------------------------
-    "AI-01": ("verified", "the project's own model (scikit-learn, trained by `ml/train.py`, `LLM_PROVIDER=local`) on create and edit for listings, posts and comments, with the guideline term list as a floor; no vendor call and no key. A photo\u2019s printed words are read with local OCR and screened the same way; a photo\u2019s contents are not judged (`docs/SCREENING.md` \u00a74c)"),
+    "AI-01": ("verified", "the project's own model (scikit-learn, trained by `ml/train.py`, `LLM_PROVIDER=local`) on create and edit for listings, posts and comments, with the guideline term list as a floor; no vendor call and no key. A photo\u2019s printed words are read with local OCR and screened the same way, and a local CLIP gate judges what the photo shows (`docs/SCREENING.md` \u00a74c-4d); both are first iterations with measured limits"),
     "AI-02": ("verified", "three outcomes: clean passes to approval, flagged is held, rejected is blocked and queued"),
     "AI-03": ("policy", "a clean verdict still waits for a human: `docs/SCREENING.md` §6"),
     "AI-04": ("verified", "needs_review queue for listings, posts and comments"),
