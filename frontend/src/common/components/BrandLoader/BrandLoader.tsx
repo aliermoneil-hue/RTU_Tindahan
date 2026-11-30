@@ -209,12 +209,15 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
   //    (e.g. auth/restore or listings fetch is hung), force the exit so the
   //    user is never trapped behind a blank navy overlay.
   useEffect(() => {
-    if (!shouldRender || !isLoading) return;
+    if (!shouldRender) return;
+    // Deliberately NOT gated on `isLoading`: the case this exists for is the one
+    // where loading finished and the exit never ran, which left the app behind a
+    // navy overlay until reload. Ten seconds is longer than any cold start here.
     const safetyTimer = window.setTimeout(() => {
       runExit(0.2);
     }, 10000);
     return () => window.clearTimeout(safetyTimer);
-  }, [shouldRender, isLoading]);
+  }, [shouldRender]);
 
   // 4. Trigger exit animation helper
   const runExit = (adaptiveExitDuration?: number) => {
@@ -247,15 +250,25 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
       exitDuration = adaptiveExitSecRef.current || 0.32;
     }
 
-    const tl = gsap.timeline({
-      onComplete: () => {
-        setShouldRender(false);
-        setIsExiting(false);
-        exitStartedRef.current = false;
-        buildCompletedRef.current = false;
-        onExited?.();
-      },
-    });
+    // Idempotent completion, shared by the timeline and the failsafe timer.
+    let finished = false;
+    let failsafe = 0;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(failsafe);
+      setShouldRender(false);
+      setIsExiting(false);
+      exitStartedRef.current = false;
+      buildCompletedRef.current = false;
+      onExited?.();
+    };
+
+    const tl = gsap.timeline({ onComplete: finish });
+    // GSAP drives the fade; CSS cannot rescue it, so a timeline that never
+    // completes would strand the overlay at opacity 1 for the whole session
+    // (seen twice on this machine, on main, without any Lian changes).
+    failsafe = window.setTimeout(finish, Math.ceil(exitDuration * 1000) + 500);
 
     if (prefersReduced) {
       tl.to(overlayRef.current, { opacity: 0, duration: exitDuration, ease: "power1.out" });

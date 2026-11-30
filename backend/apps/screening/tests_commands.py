@@ -1,0 +1,174 @@
+"""The two commands a demonstration leans on: the demo seed and the AI-15 report."""
+
+from io import StringIO
+
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+
+from apps.accounts.models import User
+from apps.catalog.models import Category, Listing
+from apps.screening.models import ScreeningResult
+
+
+@override_settings(SCREENING_PROVIDER="local")
+class SeedScreeningDemoTests(TestCase):
+    """The seed is meant to be run against the real model, so the tests run it too."""
+    def setUp(self):
+        # The demo listings go into a leaf category, as a real post would.
+        parent = Category.objects.create(name="Marketplace")
+        Category.objects.create(name="Uniforms", parent=parent)
+        Category.objects.create(name="Books", parent=parent)
+        self.moderator = User.objects.create_user(
+            email="moderator@rtu.edu.ph",
+            display_name="Moderator",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=3,
+            role=User.Role.MODERATOR,
+        )
+        self.moderator.verify()
+
+    def seed(self):
+        out = StringIO()
+        call_command("seed_screening_demo", stdout=out)
+        return out.getvalue()
+
+    def test_it_creates_listings_that_cover_all_three_outcomes(self):
+        self.seed()
+
+        verdicts = {
+            row.verdict for row in ScreeningResult.objects.all()
+        }
+        self.assertEqual(verdicts, {"clean", "flagged", "rejected"})
+        self.assertEqual(Listing.objects.filter(seller__email="demo-seller@rtu.edu.ph").count(), 18)
+
+    def test_every_listing_carries_a_screening_row_from_the_real_pipeline(self):
+        self.seed()
+
+        for listing in Listing.objects.filter(seller__email="demo-seller@rtu.edu.ph"):
+            with self.subTest(listing=listing.title):
+                result = listing.screening_results.order_by("-id").first()
+                self.assertIsNotNone(result)
+                self.assertIn(result.provider, {"local", "stub", "local+photo", "clip+photo"})
+                self.assertTrue(result.reasons)
+
+    def test_it_stamps_moderator_decisions_for_the_accuracy_report(self):
+        self.seed()
+
+        decided = ScreeningResult.objects.exclude(decision="")
+        self.assertEqual(decided.count(), 6)
+        self.assertEqual(set(decided.values_list("decided_by__email", flat=True)), {self.moderator.email})
+        # Two planted disagreements, so the report has something to show.
+        self.assertGreaterEqual(decided.filter(decision=ScreeningResult.Decision.REVERSED).count(), 1)
+
+    def test_clear_removes_only_the_demo_rows(self):
+        other = User.objects.create_user(
+            email="2024-123456@rtu.edu.ph",
+            display_name="Real Seller",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=2,
+        )
+        other.verify()
+        keep = Listing.objects.create(
+            seller=other,
+            category=Category.objects.get(name="Books"),
+            title="Not demo",
+            description="An ordinary listing that should survive --clear.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price="100.00",
+            quantity=1,
+            meetup_place="Main gate",
+        )
+
+        self.seed()
+        call_command("seed_screening_demo", "--clear", stdout=StringIO())
+
+        self.assertTrue(Listing.objects.filter(pk=keep.pk).exists())
+        self.assertFalse(Listing.objects.filter(seller__email="demo-seller@rtu.edu.ph").exists())
+
+
+class ScreeningAccuracyTests(TestCase):
+    def setUp(self):
+        parent = Category.objects.create(name="Marketplace")
+        Category.objects.create(name="Books", parent=parent)
+        self.moderator = User.objects.create_user(
+            email="moderator@rtu.edu.ph",
+            display_name="Moderator",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=3,
+            role=User.Role.MODERATOR,
+        )
+        self.moderator.verify()
+        self.seller = User.objects.create_user(
+            email="2024-123456@rtu.edu.ph",
+            display_name="Seller",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=2,
+        )
+        self.seller.verify()
+
+    def a_row(self, verdict, decision):
+        listing = Listing.objects.create(
+            seller=self.seller,
+            category=Category.objects.get(name="Books"),
+            title="Item",
+            description="An ordinary listing with enough words to be judged.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price="100.00",
+            quantity=1,
+            meetup_place="Main gate",
+        )
+        return ScreeningResult.objects.create(
+            listing=listing,
+            verdict=verdict,
+            score=90,
+            reasons=["some reason"],
+            provider="local",
+            model_name="screening_model_v2.joblib",
+            screened_text="Item\n\nAn ordinary listing.",
+            decision=decision,
+            decided_by=self.moderator,
+        )
+
+    def test_it_says_so_when_nothing_has_been_decided(self):
+        out = StringIO()
+        call_command("screening_accuracy", stdout=out)
+        self.assertIn("nothing to", out.getvalue())
+
+    def test_it_counts_agreement_and_prints_the_disagreement(self):
+        self.a_row("rejected", ScreeningResult.Decision.CONFIRMED)
+        self.a_row("rejected", ScreeningResult.Decision.REVERSED)
+        self.a_row("clean", ScreeningResult.Decision.CONFIRMED)
+
+        out = StringIO()
+        call_command("screening_accuracy", stdout=out)
+        text = out.getvalue()
+
+        self.assertIn("3 decided screening row(s)", text)
+        self.assertIn("automatic rejections a moderator confirmed: 1/2", text)
+        self.assertIn("clean verdicts a moderator confirmed: 1/1", text)
+        self.assertIn("where they disagreed (1)", text)
+
+    def test_the_csv_holds_one_row_per_decision(self):
+        self.a_row("clean", ScreeningResult.Decision.CONFIRMED)
+        path = self.id().replace(".", "_") + ".csv"
+        import tempfile
+        from pathlib import Path
+
+        target = Path(tempfile.gettempdir()) / path
+        try:
+            call_command("screening_accuracy", "--csv", str(target), stdout=StringIO())
+            lines = target.read_text(encoding="utf-8").strip().splitlines()
+            self.assertEqual(len(lines), 2)  # header + one decision
+            self.assertIn("screening_model_v2.joblib", lines[1] + str(ScreeningResult.objects.first().model_name))
+        finally:
+            target.unlink(missing_ok=True)

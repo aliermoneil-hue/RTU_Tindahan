@@ -134,7 +134,7 @@ DECIDED = {
     "AI-12": ("verified", "every outcome carries a confidence, and anything below the floor is treated as needs review"),
     "AI-13": ("verified", "ScreeningNotice at sign-up, create-listing, forum composer and comment box"),
     "AI-14": ("verified", "Taglish and Filipino phrases in both rule lists, with tests for a flag and for ordinary talk staying clean"),
-    "AI-15": ("verified", "screening audit row plus the item's moderation status"),
+    "AI-15": ("verified", "screening audit row plus the item's moderation status; `manage.py screening_accuracy` prints the machine-vs-moderator agreement, and `seed_screening_demo` gives it rows to read"),
     "AI-16": ("verified", "the same component states the check is not a quality or safety guarantee"),
     # --- moderation and audit ----------------------------------------------
     "RM-01": ("verified", "listings, members, posts, comments, reviews and conversations are all reportable, with the SRS reason list and a snapshot"),

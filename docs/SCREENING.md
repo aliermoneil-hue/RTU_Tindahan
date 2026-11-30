@@ -637,6 +637,29 @@ Each listing in that response carries, for moderators only:
 
 ## 7. Checking it by hand
 
+Two commands answer "is the gate doing something" faster than any curl:
+
+```bash
+# 18 realistic listings through the real pipeline (10 clean, 4 held, 4 rejected),
+# six of them stamped with a moderator's decision. Fully reversible.
+python manage.py seed_screening_demo
+python manage.py seed_screening_demo --clear
+
+# AI-15: the machine's answer against the moderator's, on the same rows.
+python manage.py screening_accuracy
+python manage.py screening_accuracy --csv /tmp/accuracy.csv --since 2026-12-01
+```
+
+The seed exists because a demo with an empty queue shows nothing: every listing
+goes through `run_screening`, so the audit rows are real (`provider=local`,
+probabilities, reasons) and the moderator queue has something in it. The decision
+stamps are the point of `screening_accuracy` — it prints agreement per provider,
+how often a moderator confirmed an automatic rejection, how many clean verdicts a
+moderator blocked, and then the disagreements themselves with the words that
+caused them. That last list is what a panel should read: a percentage invites a
+second question, a disagreement invites a fix.
+
+
 ```bash
 # a listing that should be flagged
 curl -X POST http://localhost:8000/api/v1/listings/ \

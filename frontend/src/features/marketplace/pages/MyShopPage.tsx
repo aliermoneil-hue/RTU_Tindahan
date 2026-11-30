@@ -10,6 +10,7 @@ import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc } from '../imageStore'
 import { API_ID_PREFIX, type ApiListing } from '../api/listings'
 import type { ApiOrder } from '../api/orders'
+import type { SellerListingSummary } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { RatingText, StarsDisplay } from '../components/StarRating'
 import { SalesSummaryCard } from './admin/SalesSummaryCard'
@@ -224,7 +225,39 @@ useEffect(() => {
 
   if (!currentAccount) return null
 
-  const sellerList = currentAccount.sellerList || []
+  // The Listings table reads the server, not the prototype snapshot.
+  // `currentAccount.sellerList` is a localStorage-era field that the API never
+  // fills, so a seller who posted through the site saw "You have no listings
+  // yet" while `/listings/?seller=me` returned their rows. Snapshot rows are
+  // still used for accounts that only ever existed in the prototype.
+  const sellerList = useMemo((): SellerListingSummary[] => {
+    if (myListings.length) {
+      const wanted = new Set(
+        apiOrders.flatMap((order) => (order.lines || []).map((line) => line.listing)),
+      )
+      return myListings.map((listing) => {
+        const moderation = listing.moderation_status
+        const status: SellerListingSummary['status'] =
+          moderation === 'rejected'
+            ? 'Rejected'
+            : moderation === 'needs_review' || moderation === 'pending_screening'
+              ? 'Pending approval'
+              : listing.availability_status === 'paused'
+                ? 'Paused'
+                : 'Active'
+        return {
+          lid: String(listing.id),
+          name: listing.title,
+          status,
+          views: listing.view_count ?? 0,
+          req: wanted.has(listing.id) ? 1 : 0,
+          price: Number(listing.price) || 0,
+        }
+      })
+    }
+    return currentAccount.sellerList || []
+  }, [myListings, apiOrders, currentAccount.sellerList])
+
   const sellerReq = currentAccount.sellerReq || []
   // Requests that reached the server. These are what the seller actually
   // receives; the prototype's sellerReq only ever holds same-browser rows.
