@@ -326,6 +326,34 @@ if "test" in sys.argv:
 # publishes: a moderator still approves everything. See docs/SCREENING.md.
 SCREENING_FALLBACK = env_bool("LLM_FALLBACK", True)
 
+# ---------------------------------------------------------------------------
+# Photo text (OCR) — the picture half of the gate
+#
+# The attack this platform sees is text inside a picture: a screenshot offering
+# an answer key, a photo of a forged COR, a chat naming a student. `apps/screening/
+# ocr.py` reads those letters with tesseract (measured here at 0.14-0.19 s per
+# 900 px photo, ~40 MB RSS) and the words go through the same provider as a
+# listing's own text. No network, no model, nothing leaves the machine.
+#
+# "enforce" reads up to SCREENING_OCR_MAX photos per submission and fails closed
+# (a photo that cannot be read is held); "off" turns it back into text-only
+# screening, which the suite uses unless a test opts in.
+# ---------------------------------------------------------------------------
+SCREENING_OCR = (os.getenv("SCREENING_OCR", "enforce") or "off").strip().lower()
+SCREENING_OCR_MAX = int(os.getenv("SCREENING_OCR_MAX", "2") or 0)
+# A screenshot is read in a fifth of a second; this bound only exists so a
+# pathological image cannot hold the seller's request open.
+SCREENING_OCR_TIMEOUT = float(os.getenv("SCREENING_OCR_TIMEOUT", "5"))
+SCREENING_OCR_LANG = (os.getenv("SCREENING_OCR_LANG", "eng") or "eng").strip()
+# Blank means "find it": PATH first, then the side-loaded tree under ~/opt.
+SCREENING_OCR_CMD = os.getenv("SCREENING_OCR_CMD", "").strip()
+SCREENING_OCR_LIB = os.getenv("SCREENING_OCR_LIB", "").strip()
+SCREENING_OCR_DATA = os.getenv("SCREENING_OCR_DATA", "").strip()
+if "test" in sys.argv:
+    # The suite is offline and must not depend on a binary being installed; the
+    # OCR tests switch this on themselves and stub the reader.
+    SCREENING_OCR = "off"
+
 # AI-12: below this confidence the item goes to a moderator whatever the
 # provider answered. A clean guess is still a guess; 0.7 keeps an honest model's
 # uncertainty in front of a person without turning every listing into a queue.
@@ -358,6 +386,15 @@ SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.55"))
 SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.15"))
 # A borderline answer holds the item at this confidence.
 SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.30"))
+# Photo text gets its own review bar, measured rather than borrowed. Words read
+# off a receipt are fragmentary, so the listing-text bar (0.15) put clean menus
+# in the queue: on a 20-sample pass, clean photo text reached P(nc) 0.296 while
+# every prohibited screenshot that the term list did not already catch scored
+# 0.805 or higher. 0.45 sits between them with margin on both sides; a scam
+# pattern still holds the photo through the rule floor.
+SCREENING_ML_PHOTO_REVIEW_NC_AT = float(
+    os.getenv("SCREENING_ML_PHOTO_REVIEW_NC_AT", "0.45")
+)
 # The guideline's prohibited-term and scam lists (the administrator's table,
 # AI-10) run beside the model as a floor: a rule hit raises the answer to at
 # least its own severity. A few-hundred-row model has gaps — it read a "Fake

@@ -33,6 +33,11 @@ the student number and name for that reason.
 
 - No advertising, no profiling, no analytics vendor, no sale or sharing with a
   third party. There is no tracker on the site.
+- The screening step also reads the **printed words inside a listing's or post's
+  photos** (OCR, on this machine) so a screenshot of an answer key or a forged
+  document is caught. The reading is cleaned with the same identifier strip as
+  text (numbers, emails, handles, the author's own name) and only that cleaned
+  copy is kept on the audit row.
 - The screening step reads the **text of a listing, post, comment or edited
   review** with a model the project trained and runs on its own server. Nothing
   leaves the machine: no vendor account, no API call, no third party. The copy it

@@ -238,6 +238,23 @@ class TextSubject:
         )
 
     @classmethod
+    def for_photo(cls, text, author_name=""):
+        """The words read off a member's photo, cleaned the same way (AI-09).
+
+        `kind="photo"` keeps the listing-only signals (price, description
+        length, all-caps title) out of it while leaving the offer signals — a
+        link, a phone number, "bayad muna" — in place, because a screenshot of a
+        pay-first deal is exactly what this is for.
+        """
+        return cls._cleaned(
+            title="",
+            description=text,
+            price=None,
+            kind="photo",
+            names=[author_name],
+        )
+
+    @classmethod
     def _cleaned(cls, *, title, description, price, kind, names):
         """Build a subject whose fields are already stripped of identifying details."""
         from .redact import redact, summarize
@@ -304,6 +321,10 @@ class StubProvider:
     def screen(self, item) -> Verdict:
         subject = as_subject(item)
         is_listing = subject.kind == "listing"
+        # A photo's words are an offer's words: a screenshot may carry a link, a
+        # phone number or "bayad muna". It has no price field and no description
+        # length to judge, so the listing-only rules stay off it.
+        is_offer = subject.kind in ("listing", "photo")
         text = f"{subject.title} {subject.description}".lower()
         reasons: list[str] = []
         score = 0
@@ -344,6 +365,7 @@ class StubProvider:
                 reasons.append("The title is all capitals, a common spam pattern.")
                 score = max(score, 40)
 
+        if is_offer:
             if "http://" in text or "https://" in text or "www." in text:
                 reasons.append("The text contains a link, which listings must not have.")
                 score = max(score, 60)
@@ -460,12 +482,16 @@ class LocalModelProvider:
         reject_at=None,
         review_nc_at=None,
         review_bl_at=None,
+        photo_review_at=None,
         rules_floor=None,
     ):
         self.path = Path(artifact or getattr(settings, "SCREENING_ML_ARTIFACT", ""))
         self.reject_at = _setting(reject_at, "SCREENING_ML_REJECT_AT", 0.50)
         self.review_nc_at = _setting(review_nc_at, "SCREENING_ML_REVIEW_NC_AT", 0.30)
         self.review_bl_at = _setting(review_bl_at, "SCREENING_ML_REVIEW_BL_AT", 0.50)
+        self.photo_review_at = _setting(
+            photo_review_at, "SCREENING_ML_PHOTO_REVIEW_NC_AT", 0.45
+        )
         self.rules_floor = (
             bool(getattr(settings, "SCREENING_ML_RULES_FLOOR", True))
             if rules_floor is None
@@ -504,7 +530,22 @@ class LocalModelProvider:
 
         p_non_compliant = scores["non_compliant"]
         p_borderline = scores["borderline"]
-        if p_non_compliant >= self.reject_at:
+        if subject.kind == "photo":
+            # The `borderline` class means "this listing is vague: no price, PM
+            # lang, no details". Words read off a photo are fragmentary by
+            # nature — a price list loses a word to segmentation and looks
+            # vague — so that class fires on clean menus and receipts. A photo
+            # is therefore held on prohibited evidence only; a scam pattern
+            # ("bayad muna", a phone number) still reaches the rule floor below
+            # and holds the item, which is the signal a screenshot actually
+            # carries.
+            if p_non_compliant >= self.reject_at:
+                verdict = "rejected"
+            elif p_non_compliant >= self.photo_review_at:
+                verdict = "flagged"
+            else:
+                verdict = "clean"
+        elif p_non_compliant >= self.reject_at:
             verdict = "rejected"
         elif p_borderline >= self.review_bl_at or p_non_compliant >= self.review_nc_at:
             verdict = "flagged"

@@ -42,7 +42,7 @@ from apps.notifications.models import Notification
 from apps.notifications.services import notify, notify_staff
 
 from .models import ScreeningResult
-from .providers import StubProvider, TextSubject, get_provider
+from .providers import StubProvider, TextSubject, Verdict, get_provider
 
 PROVIDER_FAILED_REASON = (
     "Automatic screening could not run. A moderator must look at this item."
@@ -63,8 +63,33 @@ def _store(
     confidence=None,
     raw=None,
     subject=None,
+    photo_texts=(),
+    photos_checked=0,
+    photo_verdicts=(),
 ):
     """Write the audit row (AI-08), including the cleaned text the provider read."""
+    if photo_texts:
+        raw = {**(raw or {}), "photo_text": [text[:300] for text in photo_texts]}
+    if photo_verdicts:
+        merged = _worst(
+            Verdict(
+                verdict=verdict,
+                score=score,
+                reasons=list(reasons or []),
+                confidence=confidence,
+                provider=provider,
+                model=model,
+                raw=raw or {},
+            ),
+            list(photo_verdicts),
+        )
+        verdict = merged.verdict
+        score = merged.score
+        reasons = merged.reasons
+        confidence = merged.confidence
+        provider = merged.provider
+        model = merged.model
+        raw = merged.raw
     screened_text = ""
     redactions = ""
     if subject is not None:
@@ -82,16 +107,126 @@ def _store(
         raw=raw or {},
         screened_text=screened_text,
         redactions=redactions,
+        images_checked=photos_checked,
     )
 
 
-def _run(target, subject) -> ScreeningResult:
+# Severity order used when a listing's words and its photo's words disagree.
+RANK = {"clean": 0, "flagged": 1, "rejected": 2}
+
+
+def _photographs(pictures, author_name):
+    """Read the words off each photo and screen them with the same provider.
+
+    Returns (verdicts, checked, texts). The count is what actually reached OCR,
+    so the audit row never claims more coverage than there was. A photo that
+    could not be read becomes `flagged` — a picture nobody looked at is not a
+    picture that was fine, which is the same fail-closed rule the vision path
+    had.
+    """
+    import logging
+
+    from . import ocr
+
+    log = logging.getLogger(__name__)
+    limit = int(getattr(settings, "SCREENING_OCR_MAX", 2) or 0)
+    verdicts: list[Verdict] = []
+    texts: list[str] = []
+    checked = 0
+
+    for picture in list(pictures)[:limit]:
+        checked += 1
+        try:
+            picture.seek(0)
+            raw = picture.read()
+            picture.seek(0)
+        except Exception as exc:  # noqa: BLE001 - a missing file is a hold
+            verdicts.append(
+                Verdict(
+                    verdict="flagged",
+                    score=None,
+                    reasons=[f"A photo could not be opened ({type(exc).__name__})."],
+                    confidence=0.0,
+                    provider="photo-error",
+                )
+            )
+            continue
+
+        try:
+            text = ocr.read_text(raw)
+        except Exception as exc:  # noqa: BLE001 - unknown means hold, not pass
+            log.warning("photo OCR failed: %s: %s", type(exc).__name__, exc)
+            verdicts.append(
+                Verdict(
+                    verdict="flagged",
+                    score=None,
+                    reasons=[
+                        "A photo could not be read for text "
+                        f"({type(exc).__name__}). A moderator should look at it."
+                    ],
+                    confidence=0.0,
+                    provider="photo-error",
+                )
+            )
+            continue
+
+        if not text:
+            continue  # a picture of a shoe is a picture of a shoe
+        texts.append(text)
+        subject = TextSubject.for_photo(text, author_name=author_name)
+        photo_verdict = get_provider().screen(subject)
+        # The reason line has to say the words came off a picture, or a
+        # moderator reading "mentions a prohibited item" will look at the
+        # description and find nothing.
+        photo_verdict.reasons = [
+            f"Photo text: {reason}" for reason in (photo_verdict.reasons or [])
+        ] or ["Photo text matched the screening rules."]
+        verdicts.append(photo_verdict)
+
+    return verdicts, checked, texts
+
+
+def _worst(text_verdict, photo_verdicts):
+    """The worse of the words and the photos, keeping the reasons that earned it."""
+    if not photo_verdicts:
+        return text_verdict
+
+    worst = max(photo_verdicts, key=lambda verdict: RANK.get(verdict.verdict, 1))
+    if RANK.get(worst.verdict, 1) <= RANK.get(text_verdict.verdict, 1):
+        return text_verdict
+
+    scores = [v.score for v in (worst, text_verdict) if v.score is not None]
+    confidences = [v.confidence for v in photo_verdicts if v.confidence is not None]
+    return Verdict(
+        verdict=worst.verdict,
+        score=max(scores) if scores else None,
+        reasons=list(worst.reasons or [])[:4],
+        # A photo verdict is only as certain as the reading that produced it:
+        # take the weakest, so AI-12's floor sees the photo path's doubt.
+        confidence=min(confidences) if confidences else None,
+        provider=f"{text_verdict.provider}+photo",
+        model=getattr(text_verdict, "model", ""),
+        raw={**(getattr(text_verdict, "raw", {}) or {}), "photo_decided": True},
+    )
+
+
+def _run(target, subject, pictures=(), author_name="") -> ScreeningResult:
     """Screen one subject, store the verdict, and return the audit row.
 
     `target` is `{"listing": row}`, `{"post": row}` or `{"comment": row}`; a row
-    in the audit table names exactly one of the three.
+    in the audit table names exactly one of the three. `pictures` are the images
+    that will be published with it: their printed words are read and screened,
+    because a clean description carrying a photo of an answer key is the attack
+    this platform actually sees.
     """
     configured = (getattr(settings, "SCREENING_PROVIDER", "local") or "local").lower()
+
+    # The photos first: a photo that settles the question makes the text
+    # verdict irrelevant, and the audit row must carry both.
+    if (getattr(settings, "SCREENING_OCR", "enforce") or "off").strip().lower() == "enforce":
+        photo_verdicts, photos_checked, photo_texts = _photographs(pictures, author_name)
+    else:
+        photo_verdicts, photos_checked, photo_texts = [], 0, []
 
     try:
         verdict = get_provider().screen(subject)
@@ -110,6 +245,9 @@ def _run(target, subject) -> ScreeningResult:
                 model=fallback.model,
                 confidence=fallback.confidence,
                 raw={"provider_error": error, **fallback.raw},
+                photo_texts=photo_texts,
+                photos_checked=photos_checked,
+                photo_verdicts=photo_verdicts,
             )
         else:
             result = _store(
@@ -123,6 +261,9 @@ def _run(target, subject) -> ScreeningResult:
                 ],
                 provider="error",
                 raw={"provider_error": error},
+                photo_texts=photo_texts,
+                photos_checked=photos_checked,
+                photo_verdicts=photo_verdicts,
             )
     else:
         result = _store(
@@ -135,6 +276,9 @@ def _run(target, subject) -> ScreeningResult:
             model=verdict.model,
             confidence=verdict.confidence,
             raw=verdict.raw,
+            photo_texts=photo_texts,
+            photos_checked=photos_checked,
+            photo_verdicts=photo_verdicts,
         )
 
     return result
@@ -157,7 +301,14 @@ def needs_a_human(result) -> bool:
 
 def run_screening(listing) -> ScreeningResult:
     """Screen one listing, store the result, and move the status if needed."""
-    result = _run({"listing": listing}, TextSubject.for_listing(listing))
+    result = _run(
+        {"listing": listing},
+        TextSubject.for_listing(listing),
+        pictures=[
+            photo.image for photo in listing.photos.all().order_by("sort_order", "id")
+        ],
+        author_name=getattr(getattr(listing, "seller", None), "display_name", ""),
+    )
 
     if result.verdict == ScreeningResult.Verdict.REJECTED:
         # AI-11: rejected, and queued. The reason travels to the seller so the
@@ -237,7 +388,23 @@ def run_post_screening(post) -> ScreeningResult:
     is told once, and the moderator queue hears about it, because a post that
     silently disappears is the worst of the three outcomes.
     """
-    result = _run({"post": post}, TextSubject.for_post(post))
+    # A post's pictures are stored files, not uploads, so they are opened from
+    # storage and read the same way.
+    from django.core.files.storage import default_storage
+
+    pictures = []
+    for name in post.images or []:
+        try:
+            pictures.append(default_storage.open(name, "rb"))
+        except Exception:  # noqa: BLE001 - a missing file is not a reason to publish
+            continue
+
+    result = _run(
+        {"post": post},
+        TextSubject.for_post(post),
+        pictures=pictures,
+        author_name=getattr(getattr(post, "author", None), "display_name", ""),
+    )
 
     # A post has no rejected state: everything that is not a confident clean
     # pass is held (AI-03), which is also where a low confidence belongs (AI-12).

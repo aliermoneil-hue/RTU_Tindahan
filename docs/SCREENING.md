@@ -421,43 +421,81 @@ and visitors never receive them.
 
 ---
 
-## 4c. Pictures are not screened, and the queue is why that is survivable
+## 4c. Photos are read for their text (OCR), and judged like words
 
-Text screening cannot see a photo, and the platform does not pretend otherwise.
-Photo screening used to be a vendor vision call; it was removed with the rest of
-the vendor code when the AI became the team's own, because a model trained on a
-few hundred text rows says nothing useful about a picture and shipping a second
-vendor dependency would defeat the point.
+Text screening cannot see inside a picture, and the attack this campus actually
+produces is *text inside a picture*: a screenshot offering an answer key, a photo
+of a forged COR, a chat that names a student, a price list promising a rush deal.
+The moderator was the only control left on that, so the photo's printed words are
+now read and screened — on this machine, with no model and no network.
 
-What that means in practice, stated plainly:
+    sudo apt install tesseract-ocr tesseract-ocr-eng     # ~14 MB, once
+    # ...or drop a self-contained copy at ~/opt/tesseract and it is found there;
+    # SCREENING_OCR_CMD / TESSDATA_PREFIX / LD_LIBRARY_PATH are derived from it.
 
-- A listing whose words are clean and whose photo is not reaches a moderator's
-  approval queue with the photograph visible. **The moderator is the control
-  for pictures**, which is the same control AI-03 already relies on: nothing is
-  published automatically, so the photo is seen by a person before the campus
-  sees it.
-- Uploaded files are still cleaned on the way in
-  (`apps/catalog/photos.py:clean_photo`): every photo is decoded and re-encoded
-  as JPEG, which drops EXIF (including GPS coordinates) and defuses a file that
-  is also HTML. That is file hygiene, not content judgement, and it never went
-  through the model.
-- `ScreeningResult.images_checked` still exists and stays `0`. The field is
-  left in place so the audit history of rows written while picture screening
-  existed remains readable.
+    SCREENING_OCR=enforce      # off returns to text-only screening
+    SCREENING_OCR_MAX=2        # photos read per submission, in upload order
 
-If a photo model is ever trained, it belongs here as a provider of its own
-(`screen_image` → a `Verdict`), merged with the text verdict by severity the way
-`_combine` used to. The tests for that path were deleted with it; they come back
-with the code.
+How it works: the photo is converted to grayscale, scaled to 800–1600 px wide
+(screenshots arrive small, phone photos arrive huge) and autocontrasted; OCR
+runs with `--psm 6` for one uniform block of text; the result goes through the
+same `TextSubject` → provider → term-floor path as the member's own words, with
+kind `photo`. A reason line says where the words came from:
+
+    verdict: rejected | score 94 | provider: local+photo | images_checked 1
+    reasons: ["Photo text: the screening model reads this as a prohibited item …"]
+    raw.photo_text: ["ANSWER KEY FOR SALE Guaranteed pasado sa finals …"]
+
+Two decisions are worth defending, because they were measured:
+
+- **A photo with no text is not evidence either way.** OCR returns punctuation
+  soup for texture, so a reading is kept only when it is mostly letters and at
+  least 12 characters; a picture of a shoe stays a picture of a shoe
+  (`raw.photo_text` is simply absent).
+- **Photo text gets its own review bar** (`SCREENING_ML_PHOTO_REVIEW_NC_AT`,
+  0.45, instead of the listing bar 0.15). Words read off a receipt are
+  fragmentary, and at 0.15 a clean "GRAHAM BALLS 25 pesos each" receipt was held
+  for review. On a 20-sample pass, clean photo text reached P(nc) 0.296 while
+  every prohibited screenshot the term list did not already catch scored 0.805
+  or higher, so 0.45 sits between them with margin. The `borderline` class is
+  ignored for photos entirely: it means "vague listing: no price, PM lang",
+  which a photograph cannot be.
+
+**It fails closed.** A missing binary, a timeout, an undecodable file — each is
+`flagged` with the reason written down, never `clean`. A photo nobody could read
+is not a photo that was fine. In the suite the switch is off by default and the
+reader is stubbed; two tests run the real binary (and the CI runner installs
+tesseract so they do not skip silently).
+
+**Measured on this box, 2026-11-30.** 0.14–0.19 s per 900 px screenshot on four
+CPU cores, ~40 MB resident; a 2-photo listing adds roughly 0.3 s to the create
+request, which is why it runs inline rather than in a worker. Proven end to end
+through the running API: a listing whose description was clean and whose only
+photo read "ANSWER KEY FOR SALE — guaranteed pasado" came back
+`rejected | 94 | local+photo | images_checked 1`, and the same listing with a
+graham-balls price list came back `clean | 4 | local | images_checked 1`.
+
+### What the photo gate does not do
+
+It reads letters. It cannot see that the item *is* a vape, a counterfeit, or a
+weapon when nothing is written on the picture — a photo of pods with no label, a
+bag with a fake logo, an object on a desk. A vision encoder with a probe trained
+on labelled photos is the next step for that, and until it exists the moderator's
+eyes on the photo are that control, exactly as they are for a photo with no text.
+
+Uploaded files are still cleaned on the way in (`apps/catalog/photos.py:clean_photo`):
+every photo is decoded and re-encoded as JPEG, which drops EXIF (including GPS
+coordinates) and defuses a file that is also HTML. That is file hygiene, not
+content judgement.
 
 ### Search keywords
 
-`Listing.search_tags` was filled from the first photo by the same vision call.
-Nothing fills it now, so new listings leave it empty and search runs on title and
-description. Rows written before the removal keep their words and are still
-searched — the column, the serializer field and the `?search=` clause were left
-alone on purpose, so old listings stay findable and a future local image reader
-has somewhere to write.
+`Listing.search_tags` was filled from the first photo by a vendor vision call
+that was removed with the rest of the vendor code. Nothing fills it now, so new
+listings leave it empty and search runs on title and description. Rows written
+before the removal keep their words and are still searched — the column, the
+serializer field and the `?search=` clause were left alone on purpose, so old
+listings stay findable.
 
 ---
 
@@ -514,8 +552,10 @@ Each listing in that response carries, for moderators only:
 - **The keyword list is high-precision, not exhaustive.** It cannot read
   intent, and the model is what handles semantic cases; see the calibration
   below.
-- **Pictures are not screened by a model** (§4c). A moderator sees the photo
-  before approval; nothing takes that decision away from them.
+- **A photo's printed words are screened; a photo's contents are not** (§4c).
+  OCR catches an answer-key screenshot or a forged document; it cannot see that
+  an unlabelled object is a vape. A moderator still sees the photo before
+  approval and nothing takes that decision away from them.
 - **`search_tags` is no longer filled** (§4c). Search runs on title and
   description, plus the tags older listings already carry.
 

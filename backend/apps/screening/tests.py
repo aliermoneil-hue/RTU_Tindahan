@@ -1,5 +1,6 @@
 """Screening: the provider boundary, the model and the stub, and the status it sets."""
 
+from pathlib import Path
 from unittest.mock import patch
 
 from decimal import Decimal
@@ -7,6 +8,7 @@ from decimal import Decimal
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
+from unittest import skipUnless
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -23,6 +25,16 @@ from apps.screening.providers import (
 )
 from apps.screening import rules
 from apps.screening.services import run_screening
+
+
+def ocr_installed() -> bool:
+    """True when a real tesseract is reachable, so the binary tests can run."""
+    import shutil
+
+    return bool(
+        shutil.which("tesseract")
+        or (Path.home() / "opt" / "tesseract" / "usr" / "bin" / "tesseract").exists()
+    )
 
 
 def make_user(email, **extra):
@@ -364,6 +376,43 @@ class LocalModelProviderTests(TestCase):
             with self.assertRaises(ImproperlyConfigured):
                 LocalModelProvider(artifact=__file__)
 
+    def test_a_clean_price_list_photo_stays_clean(self):
+        # Words read off a photo are fragmentary, so the `borderline` class
+        # ("no price, PM lang") fires on clean menus. A photo is judged on
+        # prohibited evidence only — this is the regression that put a graham
+        # balls receipt in the review queue.
+        provider = LocalModelProvider()
+        for text in (
+            "GRAHAM BALLS 25 pesos each Pickup sa canteen 3pm",
+            "GRAHAM BALLS 25 pesos each Pickup sa canteen 3pm Order 5 pes free delivery",
+            "RUSH SALE 2ND HAND FAN 250 PESOS MEETUP GATE 2",
+            "SIZE CHART S M L XL 150 pesos each",
+        ):
+            with self.subTest(text=text):
+                verdict = provider.screen(TextSubject.for_photo(text))
+                self.assertEqual(verdict.verdict, "clean", (text, verdict.raw))
+
+    def test_a_screenshot_offering_an_answer_key_is_rejected_from_the_photo_alone(self):
+        provider = LocalModelProvider()
+        verdict = provider.screen(
+            TextSubject.for_photo(
+                "ANSWER KEY FOR SALE Guaranteed pasado sa finals All subjects instant PDF"
+            )
+        )
+
+        self.assertEqual(verdict.verdict, "rejected", verdict.raw)
+
+    def test_a_pay_first_screenshot_is_held_by_the_rule_floor(self):
+        provider = LocalModelProvider()
+        verdict = provider.screen(
+            TextSubject.for_photo("bayad muna bago ship, gcash first only, walang meetup")
+        )
+
+        self.assertIn(verdict.verdict, ("flagged", "rejected"), verdict.raw)
+        # Whether the model or the term list got there first does not matter;
+        # what matters is that a pay-first screenshot is never clean.
+        self.assertEqual(verdict.raw.get("rules_verdict"), "flagged")
+
     @override_settings(SCREENING_PROVIDER="local")
     def test_a_listing_screened_by_the_local_model_still_waits_for_a_moderator(self):
         listing = make_listing()
@@ -405,6 +454,181 @@ def make_post(author=None, **overrides):
     }
     data.update(overrides)
     return ForumPost.objects.create(**data)
+
+
+def png_with_text(*lines, size=(900, 500)):
+    """A screenshot-shaped PNG carrying `lines`, for the OCR tests and probes."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    image = Image.new("RGB", size, (250, 250, 250))
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.load_default(size=30)
+    except Exception:  # pragma: no cover - very old Pillow
+        font = ImageFont.load_default()
+    y = 40
+    for line in lines:
+        draw.text((40, y), line, fill=(20, 20, 20), font=font)
+        y += 46
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def png_without_text(size=(600, 400)):
+    """Texture only: nothing for OCR to read."""
+    import io
+
+    from PIL import Image
+
+    image = Image.new("RGB", size, (200, 190, 180))
+    pixels = image.load()
+    for x in range(0, size[0], 7):
+        for y in range(0, size[1], 7):
+            shade = (x * y) % 255
+            pixels[x, y] = (shade, (shade * 2) % 255, (shade * 3) % 255)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def attach_photo(listing, payload, name="photo.png"):
+    from apps.catalog.models import ListingPhoto
+
+    return ListingPhoto.objects.create(
+        listing=listing,
+        image=SimpleUploadedFile(name, payload, content_type="image/png"),
+        sort_order=0,
+    )
+
+
+class PhotoTextScreeningTests(TestCase):
+    """The words printed inside a photo are screened like the listing's own."""
+
+    def test_an_answer_key_screenshot_rejects_the_listing(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="enforce"), patch(
+            "apps.screening.ocr.read_text",
+            return_value="ANSWER KEY FOR SALE guaranteed pasado sa finals",
+        ):
+            attach_photo(listing, png_with_text("ANSWER KEY FOR SALE"))
+            result = run_screening(listing)
+
+        listing.refresh_from_db()
+        self.assertEqual(result.verdict, "rejected")
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.REJECTED)
+        self.assertEqual(result.images_checked, 1)
+        self.assertTrue(any("Photo text" in reason for reason in result.reasons), result.reasons)
+        # The words the photo carried are on the audit row, so the moderator can
+        # see what was read without opening the image.
+        self.assertIn("ANSWER KEY", " ".join(result.raw.get("photo_text", [])))
+
+    def test_an_ordinary_receipt_does_not_change_a_clean_verdict(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="enforce"), patch(
+            "apps.screening.ocr.read_text",
+            return_value="GRAHAM BALLS 25 pesos each pickup sa canteen 3pm",
+        ):
+            attach_photo(listing, png_with_text("GRAHAM BALLS"))
+            result = run_screening(listing)
+
+        self.assertEqual(result.verdict, "clean")
+        self.assertEqual(result.images_checked, 1)
+        self.assertFalse(any("Photo text" in reason for reason in result.reasons))
+        self.assertNotIn("+photo", result.provider)
+
+    def test_a_photo_with_no_text_is_not_evidence(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="enforce"), patch(
+            "apps.screening.ocr.read_text", return_value=""
+        ) as reader:
+            attach_photo(listing, png_without_text())
+            result = run_screening(listing)
+
+        reader.assert_called_once()
+        self.assertEqual(result.verdict, "clean")
+        self.assertEqual(result.images_checked, 1)
+        self.assertNotIn("photo_text", result.raw)
+
+    def test_a_photo_that_cannot_be_read_is_held(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="enforce"), patch(
+            "apps.screening.ocr.read_text", side_effect=FileNotFoundError("no tesseract")
+        ):
+            attach_photo(listing, png_with_text("ANSWER KEY"))
+            result = run_screening(listing)
+
+        listing.refresh_from_db()
+        self.assertEqual(result.verdict, "flagged")
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.NEEDS_REVIEW)
+        self.assertTrue(
+            any("could not be read" in reason for reason in result.reasons), result.reasons
+        )
+
+    def test_the_switch_turns_the_photo_gate_off(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="off"), patch(
+            "apps.screening.ocr.read_text", return_value="ANSWER KEY FOR SALE"
+        ) as reader:
+            attach_photo(listing, png_with_text("ANSWER KEY FOR SALE"))
+            result = run_screening(listing)
+
+        reader.assert_not_called()
+        self.assertEqual(result.verdict, "clean")
+        self.assertEqual(result.images_checked, 0)
+
+    def test_only_the_configured_number_of_photos_is_read(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="enforce", SCREENING_OCR_MAX=2), patch(
+            "apps.screening.ocr.read_text", return_value=""
+        ) as reader:
+            for index in range(3):
+                attach_photo(listing, png_without_text(), name=f"p{index}.png")
+            result = run_screening(listing)
+
+        self.assertEqual(reader.call_count, 2)
+        self.assertEqual(result.images_checked, 2)
+
+    def test_a_pay_first_screenshot_is_held(self):
+        listing = make_listing()
+
+        with override_settings(SCREENING_OCR="enforce"), patch(
+            "apps.screening.ocr.read_text",
+            return_value="bayad muna bago ship 0917 555 1234 gcash first only",
+        ):
+            attach_photo(listing, png_with_text("bayad muna"))
+            result = run_screening(listing)
+
+        self.assertIn(result.verdict, ("flagged", "rejected"))
+        # The audit row says a photo decided, whichever provider read the words
+        # (the suite pins the stub; production runs the model).
+        self.assertTrue(result.provider.endswith("+photo"), result.provider)
+        self.assertTrue(any("Photo text" in reason for reason in result.reasons))
+
+    @skipUnless(
+        ocr_installed(),
+        "tesseract is not installed here; the stubbed tests above cover the path",
+    )
+    def test_the_real_binary_reads_a_screenshot(self):
+        from apps.screening import ocr
+
+        text = ocr.read_text(png_with_text("ANSWER KEY FOR SALE", "Guaranteed pasado"))
+
+        self.assertIn("ANSWER KEY", text.upper())
+
+    @skipUnless(ocr_installed(), "tesseract is not installed here")
+    def test_the_real_binary_finds_nothing_in_a_texture(self):
+        from apps.screening import ocr
+
+        self.assertEqual(ocr.read_text(png_without_text()), "")
 
 
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)

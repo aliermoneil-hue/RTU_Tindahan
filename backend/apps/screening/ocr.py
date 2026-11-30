@@ -1,0 +1,175 @@
+"""Read the text out of a photograph, on this machine, with no model and no network.
+
+Why this module exists: the attack this marketplace actually sees is *text inside
+a picture* — a screenshot offering an answer key, a photo of a forged COR, a chat
+naming a student, a price list promising a rush deal. Text screening cannot see
+any of it, and the moderator is the only control left. Reading the letters off the
+photo and handing them to the same provider answers that attack with 14 MB of
+software instead of a vision model: measured on this box at 0.14-0.19 s for a
+900 px photo, no GPU, ~40 MB resident.
+
+Two rules carried over from the vision path this replaces:
+
+  **It fails closed.** A missing binary, a timeout, a decoder error — each is
+  raised to the caller, which turns "we could not read this photo" into a hold,
+  never into a pass. A photo nobody looked at is not a photo that was fine.
+
+  **A photo with no text is not evidence either way.** OCR returns whatever
+  shapes it finds; noise photographs produce punctuation soup. `looks_like_text`
+  throws that away, so a picture of a shoe is a picture of a shoe.
+
+What it will not do, said plainly: it cannot see that the item *is* a vape, a
+counterfeit, or a weapon when nothing is written on it. That is the CLIP/probe
+step, and until then the moderator's eyes on the photo are that control.
+
+Binary discovery, because the deployment has no root: `SCREENING_OCR_CMD` wins,
+then `tesseract` on `PATH`, then the side-loaded copy under `~/opt/tesseract`
+(this box has no passwordless sudo, so it was unpacked from .debs). When the
+binary lives in a self-contained tree, its sibling `lib/` and `share/tesseract-ocr`
+are used for `LD_LIBRARY_PATH` and `TESSDATA_PREFIX`, so nothing has to be
+exported into the service environment.
+"""
+
+import io
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+from django.conf import settings
+
+# A screenshot does not need 4000 px, and every extra pixel is latency on a
+# four-core CPU. 1600 px wide keeps an 11 px font legible.
+MAX_WIDTH = 1600
+# Below this the picture is too small for OCR to read anything; it is scaled up
+# first because phone screenshots of bank/GCash receipts arrive at 300-500 px.
+MIN_WIDTH = 800
+
+# Lines of pure punctuation are what OCR returns for texture. Keep a line only
+# when it has at least this many letters.
+MIN_LETTERS_PER_LINE = 3
+# And keep the whole reading only when it carries this much usable text.
+MIN_TEXT = 12
+
+
+def binary() -> str:
+    """The tesseract executable, or raise FileNotFoundError."""
+    configured = (getattr(settings, "SCREENING_OCR_CMD", "") or "").strip()
+    if configured:
+        return configured
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    side_loaded = Path.home() / "opt" / "tesseract" / "usr" / "bin" / "tesseract"
+    if side_loaded.exists():
+        return str(side_loaded)
+    raise FileNotFoundError(
+        "tesseract is not installed. `sudo apt install tesseract-ocr tesseract-ocr-eng`, "
+        "or set SCREENING_OCR_CMD."
+    )
+
+
+def _environment(command: str) -> dict:
+    """The child environment: the side-loaded tree's libs and language data.
+
+    LD_LIBRARY_PATH cannot be changed for the running gunicorn, but it can be
+    set per child, which is what this does — so the same code works with a
+    system tesseract and with a self-contained one unpacked into $HOME.
+    """
+    env = dict(os.environ)
+    root = Path(command).resolve().parent.parent
+    libs = root / "lib" / "x86_64-linux-gnu"
+    data = root / "share" / "tesseract-ocr" / "5" / "tessdata"
+    configured_lib = (getattr(settings, "SCREENING_OCR_LIB", "") or "").strip()
+    configured_data = (getattr(settings, "SCREENING_OCR_DATA", "") or "").strip()
+
+    if configured_lib:
+        env["LD_LIBRARY_PATH"] = configured_lib + (
+            ":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""
+        )
+    elif libs.is_dir():
+        env["LD_LIBRARY_PATH"] = str(libs) + (
+            ":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""
+        )
+
+    if configured_data:
+        env["TESSDATA_PREFIX"] = configured_data
+    elif data.is_dir():
+        env["TESSDATA_PREFIX"] = str(data)
+
+    return env
+
+
+def _prepared(raw: bytes) -> bytes:
+    """Grayscale, sane width, autocontrast — the three things that moved the needle."""
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(raw)) as probe:
+        probe.load()
+        frame = probe.convert("L")
+    if frame.width < MIN_WIDTH:
+        frame = frame.resize((MIN_WIDTH, int(frame.height * MIN_WIDTH / frame.width)))
+    if frame.width > MAX_WIDTH:
+        frame = frame.resize((MAX_WIDTH, int(frame.height * MAX_WIDTH / frame.width)))
+    frame = ImageOps.autocontrast(frame)
+    buffer = io.BytesIO()
+    frame.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _usable(line: str) -> bool:
+    letters = sum(ch.isalpha() for ch in line)
+    return letters >= MIN_LETTERS_PER_LINE
+
+
+def looks_like_text(text: str) -> bool:
+    """True when OCR found words rather than the shapes of a photograph."""
+    cleaned = " ".join(text.split())
+    if len(cleaned) < MIN_TEXT:
+        return False
+    letters = sum(ch.isalpha() for ch in cleaned)
+    # Texture photographs come back as punctuation and slashes; real text is
+    # mostly letters. Half is a generous line and it still drops the noise.
+    return letters >= len(cleaned) * 0.5
+
+
+def read_text(raw: bytes) -> str:
+    """The words printed in `raw`, or "" when the picture holds none.
+
+    Raises on a broken binary or a timeout: the caller decides that a photo we
+    could not read is a hold, which is the same contract the vision path had.
+    """
+    command = binary()
+    timeout = float(getattr(settings, "SCREENING_OCR_TIMEOUT", 5))
+    language = (getattr(settings, "SCREENING_OCR_LANG", "eng") or "eng").strip()
+    payload = _prepared(raw)
+
+    finished = subprocess.run(
+        [
+            command,
+            "stdin",
+            "stdout",
+            "-l",
+            language,
+            # PSM 6: one uniform block of text, which is what a screenshot is.
+            "--psm",
+            "6",
+        ],
+        input=payload,
+        capture_output=True,
+        timeout=timeout,
+        env=_environment(command),
+    )
+    if finished.returncode != 0:
+        raise RuntimeError(
+            finished.stderr.decode("utf-8", "replace").strip()[:200]
+            or f"tesseract exited {finished.returncode}"
+        )
+
+    text = finished.stdout.decode("utf-8", "replace")
+    lines = [line.strip() for line in text.splitlines() if _usable(line)]
+    joined = " ".join(lines)
+    # Collapse the runs of spaces OCR leaves between words.
+    joined = re.sub(r"\s{2,}", " ", joined).strip()
+    return joined[:1200] if looks_like_text(joined) else ""
