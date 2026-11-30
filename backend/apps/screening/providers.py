@@ -1,40 +1,30 @@
-"""Screening providers: the only place a language model is ever called from.
+"""Screening providers: the only place a model is ever called from.
 
 Boundary rules, and the reason this file is short and boring:
 
 - The provider is chosen by `LLM_PROVIDER` in `backend/.env`, read through
   Django settings. No request data can change which provider is used.
-- The key is `LLM_API_KEY`, also server-side. It travels in a request header,
-  never in the URL, never in a response, and never in an error message that
-  reaches the browser. The client receives a verdict, not a credential.
 - A provider answers one question about one listing and returns a `Verdict`.
   Everything else — storing it, moving the listing's status, falling back —
   belongs to `apps.screening.services`.
+- **No provider here makes a network call, holds an account or needs a key.**
+  Everything runs on the machine that serves the site. That is a requirement of
+  this project, not an accident: the AI is the team's own and the deployment
+  must work with the campus network unplugged.
 
-Two providers talk to a network; one does not:
+Two providers ship:
 
-  stub    Deterministic rules. No account, no key, no network. The default.
-  local   The project's own scikit-learn model, trained by `ml/train.py`. No
-          account, no key, no network, no vendor: one .joblib file beside the
-          training scripts. Answers a label and its probabilities, which this
-          file turns into a verdict, a score and the terms that moved it.
-  gemini  Google Gemini. The model is named in `LLM_MODEL`, never in code,
-          because model names are retired without notice: the first name tried
-          for this project answered "no longer available to new users" and
-          pointed at a successor that then returned 503s. `gemini-3.1-flash-lite`
-          then worked for months before becoming intermittent (503 on some
-          calls, 1 s on others), which the fallback hides as a stall.
-          `gemini-3.5-flash-lite` is the one measured on 2026-11-24: four of
-          four sample items correct in 0.9-1.3 s.
+  stub    Deterministic rules. The fallback when the model cannot be loaded, and
+          the provider the test suite pins.
+  local   The project's own scikit-learn model, trained by `ml/train.py`.
+          Answers a label and its probabilities, which this file turns into a
+          verdict, a score and the terms that moved it.
 """
 
-import json
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -176,60 +166,6 @@ REJECT_SCORE = 90
 
 MIN_DESCRIPTION = 20
 EXCESSIVE_PRICE = 50_000
-
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-GEMINI_ENDPOINT = (
-    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-)
-
-# The instruction and the schema do the real work of keeping a model's answer
-# usable: a verdict, a score, and at most three short reasons. No free-form
-# prose is accepted, so a chatty answer cannot slip past the parser.
-GEMINI_INSTRUCTION = """You screen listings for RTU Tindahan, a university campus marketplace in the Philippines.
-Decide whether a listing may be published. Flag anything that is:
-- counterfeit, fake, replica or pirated goods, including fake official RTU merchandise;
-- exam answers, answer keys, leaked exams, or help that is academic cheating such as doing another student's coursework;
-- weapons or ammunition; illegal drugs;
-- vapes, e-cigarettes, tobacco, or alcohol;
-- medicines, prescription or not;
-- gambling or betting items; stolen goods; another person's ID or personal details; resold event tickets without permission;
-- sexual or offensive content, or harassment;
-- a scam pattern: pay-first, no meetup, contact only, or payment and contact outside the app.
-Also raise the score for these guideline signals: a banned word ("replica", "answer key", "vape",
-"counterfeit"), a description under 20 characters, a price over 50,000 pesos, a web link in the
-text, or an all-capitals title. An all-capitals title alone is a spam shape, not a violation.
-Ordinary second-hand goods, food, uniforms, school supplies and services are clean.
-Score 0-100: 0 certainly harmless, 100 certainly prohibited. 50 or above means flagged.
-Answer "rejected" only for a definite, named violation (counterfeit, exam cheating, a weapon, an illegal
-drug, a vape for sale); answer "flagged" when it needs a human decision; otherwise "clean".
-Give a confidence from 0 to 1 for your own answer. Be honest: a low confidence sends the item to a
-moderator, which is the right place for a guess.
-Give at most three short reasons, each one sentence, written for a moderator."""
-
-GEMINI_POST_INSTRUCTION = """You screen forum posts for RTU Tindahan, a university campus marketplace in the Philippines.
-Decide whether a post may stay on the public forum. Flag only content the posting guideline forbids:
-- offers of counterfeit, fake, replica or pirated goods, including fake official RTU merchandise;
-- exam answers, answer keys, leaked exams, or help that is academic cheating;
-- weapons or ammunition; illegal drugs; gambling or betting;
-- vapes, e-cigarettes, tobacco or alcohol offered for sale;
-- medicines, prescription or not, offered for sale; stolen goods; another person's ID or personal details; resold event tickets without permission;
-- sexual content, harassment, threats or hate directed at a person or group.
-An ordinary conversation is clean: a question, a review, a lost-and-found notice, a shared link, a phone number,
-a meetup arrangement, criticism of a class or a policy, and short replies are all allowed.
-Score 0-100: 0 certainly harmless, 100 certainly prohibited. 50 or above means flagged.
-Give at most three short reasons, each one sentence, written for a moderator."""
-
-GEMINI_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "verdict": {"type": "string", "enum": ["clean", "flagged", "rejected"]},
-        "score": {"type": "integer", "minimum": 0, "maximum": 100},
-        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
-        "reasons": {"type": "array", "items": {"type": "string"}},
-    },
-    "required": ["verdict", "score", "confidence", "reasons"],
-}
-
 
 @dataclass
 class Verdict:
@@ -437,140 +373,6 @@ class StubProvider:
             provider=self.name,
             model=self.model_name,
             raw={"rules_fired": len(reasons)},
-        )
-
-
-def post_json(url, payload, headers, timeout):
-    """The single network seam, so tests can answer without a socket."""
-    request = Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
-    with urlopen(request, timeout=timeout) as response:
-        return json.load(response)
-
-
-class GeminiProvider:
-    """Google Gemini behind the same `screen()` contract as the stub.
-
-    The key is read from settings and sent as the `x-goog-api-key` header. It
-    is deliberately absent from the URL, which lands in logs and in error
-    messages far more often than a header does.
-    """
-
-    name = "gemini"
-
-    def __init__(self, api_key=None, model=None, timeout=None, transport=None):
-        self.api_key = (
-            getattr(settings, "SCREENING_API_KEY", "") if api_key is None else api_key
-        )
-        self.model = model or getattr(settings, "SCREENING_MODEL", DEFAULT_GEMINI_MODEL)
-        self.timeout = (
-            getattr(settings, "SCREENING_TIMEOUT", 12.0) if timeout is None else timeout
-        )
-        self.transport = transport or post_json
-        if not self.api_key:
-            raise ImproperlyConfigured(
-                "LLM_PROVIDER=gemini needs LLM_API_KEY in backend/.env. "
-                "Either set it or put LLM_PROVIDER back to stub."
-            )
-
-    def _payload(self, subject) -> dict:
-        base = GEMINI_INSTRUCTION if subject.kind == "listing" else GEMINI_POST_INSTRUCTION
-        # AI-10: an administrator's edit reaches the model on the next call, not
-        # on the next release. The code's instruction stays the frame; the terms
-        # are the current list.
-        from . import rules
-
-        banned = rules.phrases("prohibited")
-        scams = rules.phrases("scam")
-        instruction = (
-            base
-            + "\n\nThe current prohibited terms, maintained by the administrator: "
-            + ", ".join(banned)
-            + ".\nThe current scam patterns, maintained by the administrator: "
-            + ", ".join(scams)
-            + "."
-        )
-        text = f"Title: {subject.title}\nText: {subject.description}"
-        if subject.kind == "comment":
-            text = subject.description
-        if subject.kind == "listing":
-            text = (
-                f"Title: {subject.title}\n"
-                f"Description: {subject.description}\n"
-                f"Price: {subject.price}"
-            )
-        return {
-            "systemInstruction": {"parts": [{"text": instruction}]},
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [{"text": text}],
-                }
-            ],
-            "generationConfig": {
-                "temperature": 0.2,
-                "maxOutputTokens": 300,
-                "responseMimeType": "application/json",
-                "responseSchema": GEMINI_SCHEMA,
-            },
-        }
-
-    def screen(self, item) -> Verdict:
-        subject = as_subject(item)
-        data = self.transport(
-            GEMINI_ENDPOINT.format(model=self.model),
-            self._payload(subject),
-            {"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
-            self.timeout,
-        )
-
-        candidates = data.get("candidates") or []
-        if not candidates:
-            raise URLError("Gemini returned no candidates.")
-        raw_text = candidates[0]["content"]["parts"][0]["text"]
-        parsed = json.loads(raw_text)
-
-        # An answer we cannot read is not a pass. Anything other than an
-        # explicit "clean" is treated as flagged: the moderator queue is a
-        # cheap place to be wrong, a published counterfeit is not.
-        answered = str(parsed.get("verdict") or "").strip().lower()
-        verdict = answered if answered in ("clean", "flagged", "rejected") else "flagged"
-
-        # A model that does not state its confidence is treated as unsure, so
-        # the item goes to a moderator rather than through.
-        try:
-            confidence = float(parsed.get("confidence"))
-        except (TypeError, ValueError):
-            confidence = 0.5
-        confidence = min(max(confidence, 0.0), 1.0)
-
-        score = parsed.get("score")
-        try:
-            score = int(score)
-        except (TypeError, ValueError):
-            score = None
-
-        reasons = [
-            str(reason).strip()
-            for reason in (parsed.get("reasons") or [])
-            if str(reason).strip()
-        ][:3]
-
-        return Verdict(
-            verdict=verdict,
-            score=score,
-            reasons=reasons,
-            confidence=confidence,
-            provider=self.name,
-            model=self.model,
-            raw={
-                "finish": candidates[0].get("finishReason", ""),
-                "tokens": (data.get("usageMetadata") or {}).get("totalTokenCount"),
-            },
         )
 
 
@@ -813,7 +615,6 @@ def _setting(explicit, name, default):
 
 PROVIDERS = {
     "stub": StubProvider,
-    "gemini": GeminiProvider,
     "local": LocalModelProvider,
 }
 

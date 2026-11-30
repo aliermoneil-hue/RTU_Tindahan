@@ -120,7 +120,7 @@ DECIDED = {
     "CF-06": ("verified", "posts and comments are held on a flag; `forum/tests_api.py`"),
     "CF-07": ("verified", "author edit/delete, moderator hide/restore, tombstone"),
     # --- screening ----------------------------------------------------------
-    "AI-01": ("verified", "Gemini provider on create and edit for listings, posts and comments; text per the SRS, and pictures screened too as an extension (`docs/SCREENING.md` \u00a74c), failing closed when the model cannot answer"),
+    "AI-01": ("verified", "the project's own model (scikit-learn, trained by `ml/train.py`, `LLM_PROVIDER=local`) on create and edit for listings, posts and comments, with the guideline term list as a floor; no vendor call and no key. Pictures are not screened by a model — `docs/SCREENING.md` \u00a74c says why and what carries that role"),
     "AI-02": ("verified", "three outcomes: clean passes to approval, flagged is held, rejected is blocked and queued"),
     "AI-03": ("policy", "a clean verdict still waits for a human: `docs/SCREENING.md` §6"),
     "AI-04": ("verified", "needs_review queue for listings, posts and comments"),

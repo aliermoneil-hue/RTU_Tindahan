@@ -152,9 +152,9 @@ class ListingReadSerializer(serializers.ModelSerializer):
             "quantity",
             "meetup_place",
             "is_official",
-            # BD-01 extension: keywords read from the listing's photos. Public
-            # on purpose — the client searches the same text the server does,
-            # and a buyer gains nothing from them being hidden.
+            # BD-01: keywords once read from the listing's photos by a vendor
+            # vision call. Still public because the client searches the same
+            # text the server does; empty until a local image reader exists.
             "search_tags",
             "moderation_status",
             "availability_status",

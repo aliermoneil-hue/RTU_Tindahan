@@ -298,68 +298,33 @@ RTU_STUDENT_EMAIL_REGEX = os.getenv(
 # Content screening (AI-01 to AI-16)
 #
 # Which implementation answers is decided here, from backend/.env, and nowhere
-# else: no request data can choose a provider. The key stays on the server and
-# is never serialised to a client.
+# else: no request data can choose a provider.
 #
-# `stub` is a deterministic rules provider, so the screening flow is testable
-# before a real model is chosen. Naming a provider that does not exist raises
-# at screening time, which sends the listing to a moderator rather than
-# publishing it unchecked.
+# Nothing in the screening path calls a network or holds a vendor account. That
+# is a project requirement, not an accident: the AI is the team's own model
+# (`ml/`), served from a local artifact, and the site must screen correctly with
+# the campus network unplugged.
 #
 # Walkthrough: docs/SCREENING.md
 # ---------------------------------------------------------------------------
 
-SCREENING_PROVIDER = os.getenv("LLM_PROVIDER", "stub").strip().lower()
-# `load_dotenv()` above puts the machine's provider into the suite, so a
-# laptop with LLM_PROVIDER=gemini would make every listing test wait on the
-# network — and answer differently from CI. Tests that want a real provider
-# pin it themselves with @override_settings.
+SCREENING_PROVIDER = os.getenv("LLM_PROVIDER", "local").strip().lower()
+# `load_dotenv()` above puts the machine's provider into the suite, so a laptop
+# with LLM_PROVIDER=local would make every listing test depend on the artifact.
+# Tests that want a real provider pin it themselves with @override_settings.
 if "test" in sys.argv:
     SCREENING_PROVIDER = "stub"
-    # Picture screening needs a real model to say anything useful, and a stub
-    # answer would make every photo-bearing test depend on a fake. The suite runs
-    # text-only by default; the picture tests switch this on and patch the model.
-    SCREENING_IMAGES = "off"
     # 365 tests create accounts, and PBKDF2 at default work factor is most of
     # the suite's wall time (a 60-test app took two minutes alone). MD5 is the
     # documented Django speed-up for the test runner only: it changes nothing
     # about what is measured, and no test asserts a hash format.
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
-SCREENING_API_KEY = os.getenv("LLM_API_KEY", "")
 
-# Which model, and how long to wait for it. Kept in .env because providers
-# retire model names without notice; a code change should not be needed.
-SCREENING_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip()
-# Screening runs inline, so this is the member's worst-case wait when the
-# provider is down. 6 s is long enough for a slow-but-working call.
-SCREENING_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "6"))
-
-# When the provider fails, fall back to the deterministic rules instead of
-# leaving the listing unscreened. Safe only because screening never publishes:
-# a moderator still approves everything. See docs/SCREENING.md.
+# When the provider cannot answer (missing artifact, wrong scikit-learn, a model
+# with labels this build does not know), fall back to the deterministic rules
+# instead of leaving the listing unscreened. Safe only because screening never
+# publishes: a moderator still approves everything. See docs/SCREENING.md.
 SCREENING_FALLBACK = env_bool("LLM_FALLBACK", True)
-
-# AI-01 extension: pictures are screened too, because text screening cannot see
-# what is in a photo. "enforce" checks up to SCREENING_IMAGE_MAX pictures per
-# submission and fails closed (a picture that cannot be checked is held); "off"
-# restores the old text-only behaviour. Tests pin it off unless they opt in.
-SCREENING_IMAGES = (os.getenv("SCREENING_IMAGES", "enforce") or "off").strip().lower()
-SCREENING_IMAGE_MAX = int(os.getenv("SCREENING_IMAGE_MAX", "4") or 0)
-# A vision call carries the picture itself, so it is slower than a text call; the
-# text timeout would cut it off mid-answer and turn a real verdict into a hold.
-SCREENING_IMAGE_TIMEOUT = float(os.getenv("SCREENING_IMAGE_TIMEOUT", "25"))
-
-# BD-01 extension: the first picture of a new listing is also read for the words
-# a buyer would search for (colour, material, brand), and those words are stored
-# on the listing. It is the same vision call screening already makes, a second
-# question about the same picture. `KEYWORDS_ENABLED=0` turns the indexing off
-# and leaves search on text alone. The provider follows SCREENING_PROVIDER: with
-# the stub there is no model to ask, and the suite therefore stays offline.
-KEYWORDS_ENABLED = env_bool("SEARCH_KEYWORDS", True)
-# A keyword call is smaller than a screening call (200 tokens, no reasoning),
-# but it still carries the picture, so it gets its own bound rather than the
-# 6 s text one. The post waits for it, so this is the member's worst case.
-KEYWORDS_TIMEOUT = float(os.getenv("KEYWORDS_TIMEOUT", "12"))
 
 # AI-12: below this confidence the item goes to a moderator whatever the
 # provider answered. A clean guess is still a guess; 0.7 keeps an honest model's

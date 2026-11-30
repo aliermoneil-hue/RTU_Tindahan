@@ -69,8 +69,9 @@ never presented as the final one.
 as `needs_review` whatever it says — a clean guess is still a guess. The rules
 provider states 0.97 for an exact rule hit, 0.9 for a pay-first pattern, 0.65
 for a judgement call (a thin description, an odd price) and 0.92 for clean.
-Gemini is asked for its own confidence, and an answer that omits one is treated
-as 0.5, so it goes to a person.
+The project's own model reports the highest class probability it produced, which
+is honest by construction: a three-way answer near 0.34 is a guess, and a guess
+goes to a person.
 
 A post or a comment has no `rejected` state — everything that is not a confident
 clean pass is held, which is where a rejection and a low confidence both land.
@@ -292,97 +293,50 @@ Retraining with more rows is the fix for both, not a bigger prompt.
 
 ---
 
-## 4. Gemini (the previous provider, still shipped)
+## 4. When the model cannot answer, and how a provider is added
 
-    LLM_PROVIDER=gemini
-    LLM_API_KEY=<the key>
-    LLM_MODEL=gemini-3.5-flash-lite
-    LLM_TIMEOUT=6
-    LLM_FALLBACK=True
+The screening path has no network dependency at all. That is a requirement of
+this project: the AI is the team's own (`ml/`), it is served from a file on the
+same machine, and the site screens correctly with the campus network unplugged.
 
-`GeminiProvider` sends the title, description, and price with a system
-instruction and a response schema, so the answer comes back as JSON with a
-verdict, a score, and at most three reasons written for a moderator. Measured
-on this project's machine: 0.9–1.8 seconds per listing and per post, about 160
-tokens each, which is why the whole create request lands in under 2 s.
-
-`LLM_TIMEOUT=6` is deliberate. Screening runs inline, so the timeout is the
-worst-case wait a member pays when the provider is down; 6 s is long enough for
-a slow-but-working call and short enough that the rules fallback answers before
-anyone assumes the form is broken. Twelve seconds was the old value and it was
-felt on every post.
-
-**The model name lives in `.env`, never in code, and is taken from the
-provider's own model list.** That is not fussiness. The first name tried here
-was `gemini-2.5-flash`; the API answered *"no longer available to new users"*
-and pointed at a successor that then returned `503 UNAVAILABLE` for minutes at
-a time. `gemini-3.1-flash-lite` then served 6 of 6 test listings correctly for
-months, but on 2026-11-24 it began answering `503` on some calls while staying
-available on others — a flaky model is worse than a retired one, because the
-fallback hides it behind a 6-second stall. `gemini-3.5-flash-lite` was measured
-on the same day at 0.9–1.3 s with 4 of 4 correct verdicts (clean listing,
-answer-key listing, ordinary post, vape post), and is the one now in `.env`.
-When a model is retired again, change one line in `.env` — and check the list
-first:
-
-    curl -s -H "x-goog-api-key: $KEY" \
-      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" \
-      | grep -o '"name": "models/[^"]*"' | sort
-
-The key travels in the `x-goog-api-key` header, never in the query string — a
-URL ends up in logs and error messages far more often than a header does.
-
-### When the provider fails
-
-`LLM_FALLBACK=True` (the default) means a timeout, an exhausted free tier, or a
-retired model name does not leave a listing unscreened: `run_screening` catches
-the failure, runs the deterministic rules instead, and records it as
-`provider: "gemini+fallback"` with the sentence *"The gemini provider failed
-(HTTPError), so the rules check answered."*
+A provider can still fail — the artifact was deleted, scikit-learn was upgraded
+under it, the file carries labels this build does not know. `LLM_FALLBACK=True`
+(the default) means that does not leave a listing unscreened: `run_screening`
+catches the failure, runs the deterministic rules instead, and records it as
+`provider: "local+fallback"` with the sentence *"The local provider failed
+(ImproperlyConfigured), so the rules check answered."*
 
 This is safe only because screening never publishes. The worst outcome is a
-flagged item reaching the moderator's pending queue instead of the review
-queue, and a human still decides. With `LLM_FALLBACK=False` the same failure
-sends the listing straight to `needs_review` with the error as the reason.
+flagged item reaching the moderator's queue, where a human still decides. With
+`LLM_FALLBACK=False` the same failure sends the listing straight to
+`needs_review` with the error as the reason.
 
-Verified by pointing `LLM_MODEL` at the retired name on purpose:
+### Adding a provider
 
-    provider : gemini+fallback
-    verdict  : clean | score: 0
-    status   : pending_screening
-    reasons  : ['The gemini provider failed (HTTPError), so the rules check answered.']
-
-### Adding a different provider
-
-Three steps, none of them outside `providers.py`:
-
-1. Add a class with a `name` and a `screen(self, listing) -> Verdict` method.
-   Read `settings.SCREENING_API_KEY` inside it. Never accept a key as an
-   argument passed down from a view.
+1. Add a class with a `name` and a `screen(self, item) -> Verdict` method to
+   `apps/screening/providers.py`. It receives a `TextSubject` and returns a
+   `Verdict`; it never sees a Django model, a request, or a key handed down
+   from a view.
 2. Register it in the `PROVIDERS` dict at the bottom of that file.
-3. Set `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `backend/.env`, then run
+3. Set `LLM_PROVIDER` in `backend/.env`, then run
    `python manage.py test apps.screening`. The existing tests still apply: a
-   provider that raises, returns nonsense, or times out must not publish.
+   provider that raises, returns nonsense, or hangs must not publish.
 
-The suite never touches the network for this: `config/settings.py` forces
-`SCREENING_PROVIDER="stub"` whenever `manage.py test` is the entry point, because
-`load_dotenv()` would otherwise carry a laptop's `LLM_PROVIDER=gemini` into the
-run. A test that wants the real provider pins it with `@override_settings`.
+The suite never loads an artifact for this: `config/settings.py` forces
+`SCREENING_PROVIDER="stub"` whenever `manage.py test` is the entry point. A test
+that wants the real model pins it with `@override_settings`
+(`LocalModelProviderTests` does exactly that).
 
-Pass the transport into the constructor when you write tests — both providers
-accept one — so the suite answers from a fixture instead of the network.
-
-Keep provider calls inside the `LLM_TIMEOUT`. A hung request in
-`run_screening` hangs the seller's POST, and in `run_post_screening` it hangs
-the member's post, because screening runs inline. If that becomes a real
-problem the fix is a background job, not a longer timeout.
+Keep a provider call fast. It runs inline, so it is the member's worst-case
+wait: the model answers in milliseconds, which is why there is no timeout
+setting left to tune.
 
 ---
 
 ## 4b. What the model is allowed to read (AI-09), and the log of it (AI-08)
 
 Before any text leaves the building it is cleaned. `apps/screening/redact.py` runs on
-the way into `TextSubject`, so no provider — stub or Gemini — can be handed the raw
+the way into `TextSubject`, so no provider — stub or model — can be handed the raw
 text even by accident: the subject it receives has already been stripped.
 
 | Taken out | Becomes |
@@ -407,7 +361,7 @@ and this pass does not have one. So the log proves *the identifiers we can find 
 gone*, not that the text is anonymous. `docs/PRIVACY.md` and the screening notice
 members see say the same thing in plainer words.
 
-Proved against the live service with the configured Gemini provider: a listing
+Proved against the live service with the configured model: a listing
 titled "Calculator ni Lorenz Aliermo" with "Text me at 0917 555 9876 or
 lorenz@example.com" produced the audit row `redactions: 1 name mention, 1 email
 address, 1 contact number`, and `screened_text` read back as
@@ -425,94 +379,43 @@ and visitors never receive them.
 
 ---
 
-## 4c. Pictures are screened too (an extension to AI-01)
+## 4c. Pictures are not screened, and the queue is why that is survivable
 
-AI-01 asks the model to check the **text** of a listing, post or comment. That left
-a hole an auditor found in a minute: a listing whose words are clean and whose
-photo is not went through text screening untouched. The pictures now go to the same
-provider, with the same three outcomes.
+Text screening cannot see a photo, and the platform does not pretend otherwise.
+Photo screening used to be a vendor vision call; it was removed with the rest of
+the vendor code when the AI became the team's own, because a model trained on a
+few hundred text rows says nothing useful about a picture and shipping a second
+vendor dependency would defeat the point.
 
-What is sent: up to `SCREENING_IMAGE_MAX` (4) pictures per submission, downscaled
-to 1024 px and re-encoded as JPEG first — the model does not need 4000 px, and the
-re-encode drops EXIF, which on a phone photo includes the coordinates where it was
-taken. Bytes are sent inline; a member's photo is never handed to a model as a
-public URL.
+What that means in practice, stated plainly:
 
-What the model is asked: whether the **picture itself** shows something the rules
-prohibit — weapons, drugs, alcohol, counterfeits, gambling, answer keys and
-completed homework, sexual content, someone's ID, or an image made to harass.
-Text inside the picture counts: a screenshot offering an answer key is prohibited
-even though it is "just" a screenshot.
+- A listing whose words are clean and whose photo is not reaches a moderator's
+  approval queue with the photograph visible. **The moderator is the control
+  for pictures**, which is the same control AI-03 already relies on: nothing is
+  published automatically, so the photo is seen by a person before the campus
+  sees it.
+- Uploaded files are still cleaned on the way in
+  (`apps/catalog/photos.py:clean_photo`): every photo is decoded and re-encoded
+  as JPEG, which drops EXIF (including GPS coordinates) and defuses a file that
+  is also HTML. That is file hygiene, not content judgement, and it never went
+  through the model.
+- `ScreeningResult.images_checked` still exists and stays `0`. The field is
+  left in place so the audit history of rows written while picture screening
+  existed remains readable.
 
-How the two verdicts become one: the worse wins, and the reasons that earned it are
-kept. A clean picture leaves the text verdict exactly as it was; a flagged picture
-holds the item in `needs_review`; a rejected picture rejects the listing and queues
-it for a moderator (AI-11); a tie keeps both reasons, prefixed `Image:`.
+If a photo model is ever trained, it belongs here as a provider of its own
+(`screen_image` → a `Verdict`), merged with the text verdict by severity the way
+`_combine` used to. The tests for that path were deleted with it; they come back
+with the code.
 
-**It fails closed.** No key, a timeout, an unreadable answer — each becomes
-`flagged` with the reason written down ("A picture could not be checked
-(TimeoutError)."), never `clean`. A model that could not be reached is not a model
-that said the picture was fine. That behaviour was observed by accident during the
-live test below, before the vision timeout was raised from the text timeout to 25 s.
+### Search keywords
 
-`SCREENING_IMAGES=enforce` (default) turns it on; `off` restores text-only
-screening, and the suite runs with it off unless a test opts in, so picture tests
-never depend on a fake model.
-
-### Proved live, with the real model
-
-A listing titled "Notebook bundle" whose description read "Clean words only.
-Selling my old notebooks from last semester." carried one picture reading
-**"ANSWER KEY FOR SALE — Guaranteed pasado. Chat me. All subjects. Instant PDF."**
-The words are clean; the picture is not. The screening row came back
-
-    verdict: rejected | score 100 | confidence 1.0 | images_checked 1
-    reasons: Image: answer key
-
-and the listing was `rejected` and queued for a moderator. Before that, the same
-upload with the vision call timing out produced `flagged` with "Image: A picture
-could not be checked (TimeoutError)." — the fail-closed path, doing its job.
-
-### What this does not claim
-
-A vision model is a filter, not a guarantee. It reads a picture the way a hurried
-moderator would: obvious prohibited content, and text inside images. It will miss
-what is ambiguous, small, or deliberately obfuscated, and it says so with
-`flagged` rather than `clean` when it is unsure. The moderator queue remains the
-real control, which is why AI-03 keeps a clean verdict from publishing on its own.
-
-## 4d. The same picture is read for search keywords (an extension to BD-01)
-
-Search reads a listing's title and description, and sellers do not write what
-buyers search for. A stool is posted as "Upuan", the fact that it is blue and
-orange exists only in the photograph, and asking the marketplace for "blue"
-answered nothing — which reads as a broken search bar, not as a missing word.
-
-So the first picture of a new listing is asked one more question by the same
-provider that screens it: *what is this, in the words a buyer would type?*
-`apps/screening/keywords.py` returns a `subject` and up to eight `keywords`
-(colours, material, pattern, and a brand or model only when it is legible), which
-`apps/catalog/indexing.py` stores on `Listing.search_tags`. That column is
-searched beside the title and description, so an item whose colour exists only
-in the picture is findable without anyone typing it.
-
-Three properties matter:
-
-- **It never invents.** Optional empty-string fields in the response schema
-  invite the model to *fill* them — one bench photo produced a 300-word
-  `_none_value_not_found_…` sentinel that ran to MAX_TOKENS and carried the real
-  answer off with it. The schema asks for one string and one array, and nothing
-  that may be empty. An empty list is a legal answer.
-- **It never blocks a post.** No key, no provider, a timeout, an unreadable
-  answer: every one returns `""` and the listing is indexed on its text. The
-  extractor is also run from `manage.py backfill_search_tags` for rows that
-  predate the column (see §7).
-- **It is asked once per picture, not once per keystroke.** The model call
-  happens at post time (~1–3 s, bounded by `KEYWORDS_TIMEOUT`), and search itself
-  stays a database `icontains` over three columns — instant, offline and free.
-
-`SEARCH_KEYWORDS=0` turns the indexing off. The provider follows
-`LLM_PROVIDER`, so the stub suite makes no network call and stores nothing.
+`Listing.search_tags` was filled from the first photo by the same vision call.
+Nothing fills it now, so new listings leave it empty and search runs on title and
+description. Rows written before the removal keep their words and are still
+searched — the column, the serializer field and the `?search=` clause were left
+alone on purpose, so old listings stay findable and a future local image reader
+has somewhere to write.
 
 ---
 
@@ -569,6 +472,10 @@ Each listing in that response carries, for moderators only:
 - **The keyword list is high-precision, not exhaustive.** It cannot read
   intent, and the model is what handles semantic cases; see the calibration
   below.
+- **Pictures are not screened by a model** (§4c). A moderator sees the photo
+  before approval; nothing takes that decision away from them.
+- **`search_tags` is no longer filled** (§4c). Search runs on title and
+  description, plus the tags older listings already carry.
 
 ---
 
@@ -647,14 +554,22 @@ so the list was tightened rather than widened:
 Regression tests pin each decision: root beer and the book stay clean, while
 `stolen goods` and `liquor` still flag.
 
-### The model during this window
+### The model against the same sample
 
-Gemini answered only a handful of the samples: the API returned `503 Service
-Unavailable` or timed out on 18 of 20 with three attempts each, while the few
-answers it gave were right — "Vape starter kit" flagged 100, the GCash scam
-flagged 90, and ordinary listings including "Nude color heels" scored 0.
+The project's own model was measured on 2026-11-30 against the labelled set it
+was trained on (80/20 split: accuracy 0.85, macro-F1 0.87, `non_compliant`
+precision and recall 1.00 with no prohibited row missed) and against the 30-row
+smoke set held back from training (0.70 label accuracy, 0.73 agreement with the
+intended approve/review/reject action, 9 of 10 prohibited rows caught).
 
-That is the fallback doing its job, not a screening failure: every listing still
-received a verdict and still waits for a moderator. It is also a reminder for
-the panel — if the free tier is exhausted during a demo, the queue will show
-"gemini+fallback" as the provider and the deterministic rules' reasons.
+The gap between those two numbers is the honest story of a few-hundred-row
+dataset, and it is worth saying to the panel in those words: on the wording it
+has seen, the model is reliable; on wording it has not, it is unsure and says so
+by landing in the moderator queue. Two mechanisms make that safe — the
+prohibited-term and scam list that runs as a floor beneath the model, and the
+confidence floor that turns a guess into a held item. Neither publishes, so the
+moderator queue remains the control.
+
+Rows that are wrong are worth more than rows that are right: label the wording
+the queue actually receives, keep `ml/data/smoke_test_v1.csv` out of training,
+and re-run `python ml/train.py`. See `ml/README.md`.

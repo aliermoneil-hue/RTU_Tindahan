@@ -44,15 +44,20 @@ Migration `0006_seed_taglish_rules.py` copies them into the table for a database
 seeded before this change; `get_or_create` keeps an administrator's own note if
 the phrase was already there.
 
-## The language model is told the same list
+## The model runs on the same list, as a floor
 
-`GeminiProvider._payload` appends the current phrases to its instruction:
+`LocalModelProvider` screens with the trained model first, then runs exactly the
+same term rules as the stub over the same text and takes the worse of the two:
 
-    The current prohibited terms, maintained by the administrator: …
-    The current scam patterns, maintained by the administrator: …
+- a prohibited-term or scam hit raises the answer to at least its own severity,
+  so a banned word can never be waved through by a statistical model that has not
+  seen it before;
+- the audit row records which one answered — `…joblib` for the model alone,
+  `…joblib+rules` when the list decided — and keeps both probabilities and the
+  rule verdict in `raw`.
 
-So an administrator's edit changes what the model is asked to look for, without
-touching the prose that frames the task.
+So an administrator's edit changes the outcome on the next listing, without a
+retrain, a redeploy or a prompt to maintain.
 
 ## Who may change it
 

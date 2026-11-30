@@ -32,7 +32,7 @@ def make_user(email, role=User.Role.USER, **extra):
     return user
 
 
-@override_settings(SCREENING_PROVIDER="stub", SCREENING_IMAGES="off")
+@override_settings(SCREENING_PROVIDER="stub")
 class PublicFeedsTests(APITestCase):
     def setUp(self):
         self.category = Category.objects.create(name="School Supplies")

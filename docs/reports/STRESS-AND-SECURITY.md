@@ -45,20 +45,21 @@ member → the address. Three tests pin it.
 
 ### Listing creation blows the 3-second budget — open, with a recommendation
 
-`POST /api/v1/listings/` runs the AI screening synchronously, so the request waits
-for a network call to Gemini:
+`POST /api/v1/listings/` runs the AI screening synchronously. When this was
+measured the screening was a network call to a vendor model, and the request
+waited for it:
 
 | load | p50 | p95 | p99 |
 |---|---|---|---|
 | 50 users | 412 ms | 1.99 s | 5.63 s |
 | 200 users | 1.30 s | 4.10 s | 5.62 s |
 
-PF-02 asks for 3 s. Reads are fine (p50 20–50 ms); it is the model call that
-dominates, and its latency is not ours to control. The remedy is architectural —
-write the listing as `pending_screening`, return immediately, and let a worker
-screen it — which is a change worth making only if the panel pushes on it. Until
-then the honest statement is: "creation is bounded by the AI provider, at roughly
-0.4 s typical and 6 s worst case."
+PF-02 asks for 3 s. **Superseded on 2026-11-30:** screening is now the project's
+own scikit-learn model loaded from a local file (`ml/`), which answers in
+milliseconds, so the vendor round trip that dominated this table is gone. The
+figures above are kept as the record of what the vendor call cost, and the load
+run should be repeated before the number is quoted again — the remaining cost of
+creation is ordinary database and photo work, not the model.
 
 ---
 

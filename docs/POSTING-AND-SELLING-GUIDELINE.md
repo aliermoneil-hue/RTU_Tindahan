@@ -38,9 +38,10 @@ Never allowed:
 | Sexual or offensive content, or harassment | Nude photos, abusive text |
 | Help that is academic cheating | "Do my homework", thesis for hire |
 
-Enforced in `PROHIBITED_TERMS` and the Gemini instruction in
-`backend/apps/screening/providers.py`. A hit scores 90, which is above the flag
-threshold.
+Enforced in `PROHIBITED_TERMS` in `backend/apps/screening/providers.py` and in
+the `ScreeningRule` table the administrator owns. A hit scores 90, which is
+above the flag threshold — and the term list runs as a floor beneath the trained
+model, so a hit can never be talked out of by the classifier.
 
 ---
 
@@ -104,15 +105,18 @@ statement for the moderator:
 a moderator. Screening never publishes anything: a clean score still waits for
 approval. Details in `SCREENING.md`.
 
-The deterministic rules provider and the Gemini instruction implement the same
-list, so a provider failure changes the wording of the reasons, not the policy.
-A live check on this project's database:
+The deterministic rules and the trained model implement the same list: the model
+answers first and the term list raises the answer if it fires, so a failure of
+either changes the wording of the reasons, not the policy. A live check on this
+project's database:
 
-    vape starter kit            -> flagged, 100, gemini
-    "Pay first via GCash ..."   -> flagged,  95, gemini
-    "Shoes."                    -> flagged,  50, gemini
-    ₱52,000 laptop              -> flagged,  55, gemini+fallback
-    calculator, food listing    -> clean,     0, gemini
+    "vape starter kit"          -> rejected, 90, screening_model_v1.joblib+rules
+    "Pay first via GCash, no meetup, ship lang"
+                                -> flagged,  59, screening_model_v1.joblib
+    "ANSWER KEY FOR SALE ..."   -> rejected, 90, screening_model_v1.joblib+rules
+    "Shoes."                    -> flagged,  46, screening_model_v1.joblib
+    ordinary used calculator    -> clean,    40, screening_model_v1.joblib
+    "Fake school ID printing"   -> rejected, 90, screening_model_v1.joblib+rules
     99 × 99 photo               -> HTTP 400 "at least 100 x 100 pixels"
 
 ---

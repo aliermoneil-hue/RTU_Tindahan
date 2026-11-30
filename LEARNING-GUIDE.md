@@ -10,8 +10,10 @@ open while you browse the code.
 
 RTU Tindahan is a campus marketplace for the Rizal Technological University,
 Pasig Campus: verified students buy and sell food, merchandise, books and
-manuals. Every listing, forum post, comment and review passes through an LLM
-(Gemini) screen before publication; anything flagged goes to a human moderator.
+manuals. Every listing, forum post, comment and review passes through a text screen
+before publication — a model the project trains itself (`ml/`, see §3) with the
+guideline's term list as a floor under it; anything flagged goes to a human
+moderator.
 
 - **Course:** ICS-501A — System Integration and Architecture Laboratory 1
 - **Client:** React 19 + TypeScript + Vite (this folder: `frontend/`)
@@ -75,7 +77,7 @@ Every app has the same skeleton: `models.py` (tables), `serializers.py`
 | `forum` | Forum posts, comments, reactions, reports | `report_status.py` (report lifecycle states) |
 | `reviews` | Seller reviews left after orders | — |
 | `favorites` | Saved listings per user | — |
-| `screening` | The LLM gate before publication | `providers.py` (Gemini call), `rules.py` (screening rules configurable in the DB), `images.py`, `redact.py` (strips personal data before the prompt leaves the machine), `signals.py` (hooks screening into publish events) |
+| `screening` | The AI gate before publication | `providers.py` (the local model and the rules stub), `../ml/train.py` (the model itself), `rules.py` (screening rules configurable in the DB), `redact.py` (strips personal data before the text reaches the model), `signals.py` (hooks screening into publish events) |
 | `store` | The official RTU store: stock, tickets, counters | `mail.py`, `services.py` |
 | `appeals` | Users appealing a moderation decision | `services.py` |
 | `notifications` | In-app notifications (new order, new message…) | `services.py` |
@@ -110,16 +112,20 @@ roles too — that is what `scripts/security_sweep.py` automates.
 ## 6. The screening flow — the most interview-worthy part
 
 1. A listing, post, comment or review is submitted.
-2. `screening/services.py` builds a prompt from the text (personal data is
-   stripped first by `redact.py`).
-3. `screening/providers.py` calls Gemini. Rules come from the `ScreeningRule`
-   table, so moderators can tighten screening without a code change.
-4. Result is stored in `ScreeningResult`. Clean → published. Flagged → held
-   for a moderator, and the user may file an `appeals` case.
+2. `screening/services.py` builds a `TextSubject` (personal data is stripped
+   first by `redact.py`).
+3. `screening/providers.py` asks the project's own model — a scikit-learn
+   pipeline trained by `ml/train.py` and loaded from
+   `ml/artifacts/screening_model_v1.joblib`. It answers three probabilities
+   (compliant / borderline / non_compliant); the guideline's `ScreeningRule`
+   term list then runs beneath it as a floor, so a banned word cannot be
+   statistically waved through.
+4. Result is stored in `ScreeningResult`. Clean → still waits for a moderator.
+   Flagged → held for a moderator, and the user may file an `appeals` case.
 
-Known open item (be honest about it if asked): screening runs *synchronously*
-during creation — measured p50 0.42 s, p99 6.2 s against a 3-second budget.
-The planned fix is to move screening into a background worker.
+No network call, no vendor, no key: the model is a file, the training set is in
+`ml/data/`, and the whole pipeline runs in milliseconds — which is why the old
+"move screening to a worker" item is no longer needed.
 
 ---
 

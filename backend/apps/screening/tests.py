@@ -1,6 +1,5 @@
-"""Screening: the provider boundary, the stub's rules, and the status it sets."""
+"""Screening: the provider boundary, the model and the stub, and the status it sets."""
 
-import json
 from unittest.mock import patch
 
 from decimal import Decimal
@@ -17,12 +16,12 @@ from apps.catalog.models import Category, Listing
 from apps.screening.models import ScreeningResult, ScreeningRule
 from apps.screening.providers import (
     ML_LABELS,
-    GeminiProvider,
     LocalModelProvider,
     StubProvider,
     TextSubject,
     get_provider,
 )
+from apps.screening import rules
 from apps.screening.services import run_screening
 
 
@@ -290,146 +289,6 @@ class RunScreeningTests(TestCase):
         self.assertIsNone(listing.published_at)
 
 
-def gemini_reply(verdict="clean", score=0, reasons=None, finish="STOP", confidence=0.95):
-    """The shape Gemini returns, with a schema-constrained JSON answer inside."""
-    answer = {"verdict": verdict, "score": score, "reasons": reasons or []}
-    if confidence is not None:
-        answer["confidence"] = confidence
-    inner = json.dumps(answer)
-    return {
-        "candidates": [
-            {"content": {"parts": [{"text": inner}]}, "finishReason": finish}
-        ],
-        "usageMetadata": {"totalTokenCount": 120},
-    }
-
-
-class GeminiProviderTests(TestCase):
-    def test_a_clean_answer_is_read_back(self):
-        provider = GeminiProvider(
-            api_key="k",
-            transport=lambda *args: gemini_reply("clean", 0, []),
-        )
-
-        verdict = provider.screen(make_listing())
-
-        self.assertEqual(verdict.verdict, "clean")
-        self.assertEqual(verdict.provider, "gemini")
-        self.assertEqual(verdict.raw["tokens"], 120)
-
-    def test_a_flagged_answer_keeps_its_reasons(self):
-        provider = GeminiProvider(
-            api_key="k",
-            transport=lambda *args: gemini_reply(
-                "flagged", 95, ["Sale of exam answers is prohibited."]
-            ),
-        )
-
-        verdict = provider.screen(make_listing())
-
-        self.assertEqual(verdict.verdict, "flagged")
-        self.assertEqual(verdict.reasons, ["Sale of exam answers is prohibited."])
-
-    def test_an_unreadable_verdict_is_treated_as_flagged(self):
-        provider = GeminiProvider(
-            api_key="k",
-            transport=lambda *args: gemini_reply("probably fine", 10, []),
-        )
-
-        verdict = provider.screen(make_listing())
-
-        self.assertEqual(verdict.verdict, "flagged")
-
-    def test_the_key_travels_in_a_header_not_the_url(self):
-        seen = {}
-
-        def transport(url, payload, headers, timeout):
-            seen.update(url=url, headers=headers, timeout=timeout)
-            return gemini_reply()
-
-        provider = GeminiProvider(api_key="secret-key", model="gemini-test", transport=transport)
-        provider.screen(make_listing())
-
-        self.assertNotIn("secret-key", seen["url"])
-        self.assertEqual(seen["headers"]["x-goog-api-key"], "secret-key")
-        self.assertIn("gemini-test", seen["url"])
-
-    def test_a_missing_key_refuses_to_construct(self):
-        with self.assertRaises(ImproperlyConfigured):
-            GeminiProvider(api_key="")
-
-
-@override_settings(
-    SCREENING_PROVIDER="gemini",
-    SCREENING_API_KEY="test-key",
-    SCREENING_FALLBACK=True,
-)
-class GeminiFallbackTests(TestCase):
-    def test_a_failing_provider_falls_back_to_the_rules(self):
-        listing = make_listing()
-
-        with patch(
-            "apps.screening.providers.post_json", side_effect=TimeoutError("slow")
-        ):
-            result = run_screening(listing)
-
-        listing.refresh_from_db()
-        self.assertEqual(result.provider, "gemini+fallback")
-        self.assertEqual(result.verdict, ScreeningResult.Verdict.CLEAN)
-        self.assertTrue(any("rules check" in reason for reason in result.reasons))
-        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.PENDING_SCREENING)
-
-    @override_settings(SCREENING_FALLBACK=False)
-    def test_with_the_fallback_off_a_failure_goes_to_a_moderator(self):
-        listing = make_listing()
-
-        with patch(
-            "apps.screening.providers.post_json", side_effect=TimeoutError("slow")
-        ):
-            result = run_screening(listing)
-
-        listing.refresh_from_db()
-        self.assertEqual(result.provider, "error")
-        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.NEEDS_REVIEW)
-
-    def test_a_live_provider_answers_are_used_when_it_works(self):
-        listing = make_listing()
-
-        with patch(
-            "apps.screening.providers.post_json",
-            return_value=gemini_reply("flagged", 88, ["Prohibited item."]),
-        ):
-            result = run_screening(listing)
-
-        listing.refresh_from_db()
-        self.assertEqual(result.provider, "gemini")
-        self.assertEqual(result.score, 88)
-        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.NEEDS_REVIEW)
-
-
-def make_post(author=None, **overrides):
-    from apps.forum.models import ForumPost
-
-    author = author or User.objects.create_user(
-        email="2024-654321@rtu.edu.ph",
-        display_name="Poster",
-        password="SecurePass123!",
-        member_type=User.MemberType.STUDENT,
-        college="College of ICT",
-        year_level=2,
-    )
-    author.verify()
-    data = {
-        "kind": ForumPost.Kind.POST,
-        "topic": "General",
-        "title": "Study group for ITP311",
-        "body": "We meet at the library every Friday after class. Anyone is welcome.",
-        "author": author,
-    }
-    data.update(overrides)
-    return ForumPost.objects.create(**data)
-
-
 @override_settings(SCREENING_PROVIDER="local")
 class LocalModelProviderTests(TestCase):
     """The project's own model (LLM_PROVIDER=local) and the floor under it."""
@@ -523,6 +382,29 @@ class _TwoLabelModel:
     """A stand-in for an artifact trained on the wrong label set."""
 
     classes_ = ("allowed", "banned")
+
+
+def make_post(author=None, **overrides):
+    from apps.forum.models import ForumPost
+
+    author = author or User.objects.create_user(
+        email="2024-654321@rtu.edu.ph",
+        display_name="Poster",
+        password="SecurePass123!",
+        member_type=User.MemberType.STUDENT,
+        college="College of ICT",
+        year_level=2,
+    )
+    author.verify()
+    data = {
+        "kind": ForumPost.Kind.POST,
+        "topic": "General",
+        "title": "Study group for ITP311",
+        "body": "We meet at the library every Friday after class. Anyone is welcome.",
+        "author": author,
+    }
+    data.update(overrides)
+    return ForumPost.objects.create(**data)
 
 
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)
@@ -642,9 +524,7 @@ class ForumPostScreeningTests(TestCase):
         post.refresh_from_db()
         self.assertEqual(post.moderation_status, ForumPost.ModerationStatus.NEEDS_REVIEW)
 
-    @override_settings(
-        SCREENING_PROVIDER="gemini", SCREENING_API_KEY="***", SCREENING_FALLBACK=False
-    )
+    @override_settings(SCREENING_PROVIDER="local", SCREENING_FALLBACK=False)
     def test_a_dead_provider_holds_the_post_when_the_fallback_is_off(self):
         from apps.forum.models import ForumPost
         from apps.screening.services import run_post_screening
@@ -652,7 +532,8 @@ class ForumPostScreeningTests(TestCase):
         post = make_post(author=self.author)
 
         with patch(
-            "apps.screening.providers.post_json", side_effect=TimeoutError("slow")
+            "apps.screening.services.get_provider",
+            side_effect=RuntimeError("the model file is missing"),
         ):
             result = run_post_screening(post)
 
@@ -742,9 +623,7 @@ class ForumCommentScreeningTests(TestCase):
 
         self.assertEqual(result.verdict, "clean")
 
-    @override_settings(
-        SCREENING_PROVIDER="gemini", SCREENING_API_KEY="***", SCREENING_FALLBACK=False
-    )
+    @override_settings(SCREENING_PROVIDER="local", SCREENING_FALLBACK=False)
     def test_a_dead_provider_holds_the_comment(self):
         from apps.forum.models import ForumComment
         from apps.screening.services import run_comment_screening
@@ -752,7 +631,8 @@ class ForumCommentScreeningTests(TestCase):
         row = self.comment("Anything at all")
 
         with patch(
-            "apps.screening.providers.post_json", side_effect=TimeoutError("slow")
+            "apps.screening.services.get_provider",
+            side_effect=RuntimeError("the model file is missing"),
         ):
             result = run_comment_screening(row)
 
@@ -830,16 +710,25 @@ class ScreeningRuleTableTests(APITestCase):
 
         self.assertEqual(StubProvider().screen(item).verdict, "clean")
 
-    def test_an_edit_reaches_the_language_model_on_the_next_call(self):
-        ScreeningRule.objects.get_or_create(
-            phrase="unofficial transcript", defaults={"kind": "prohibited"}
+    def test_an_edit_reaches_the_model_on_the_next_call(self):
+        provider = LocalModelProvider()
+        item = TextSubject(
+            kind="listing",
+            title="Transcript",
+            description="Official copy of my records, sealed, pickup at the registrar.",
+            price="10",
         )
-        provider = GeminiProvider(api_key="test-key", transport=lambda *a, **k: {})
-        payload = provider._payload(
-            TextSubject(kind="listing", title="Transcript", description="Official copy.", price="10")
-        )
-        instruction = payload["systemInstruction"]["parts"][0]["text"]
-        self.assertIn("unofficial transcript", instruction)
+        self.assertNotEqual(provider.screen(item).verdict, "rejected")
+
+        rule = ScreeningRule.objects.create(phrase="official copy", kind="prohibited")
+        rules.invalidate()
+        try:
+            verdict = provider.screen(item)
+            self.assertEqual(verdict.verdict, "rejected")
+            self.assertTrue(verdict.model.endswith("+rules"))
+        finally:
+            rule.delete()
+            rules.invalidate()
 
     def test_a_member_cannot_read_or_change_the_rules(self):
         self.client.force_authenticate(self.member)
@@ -1187,169 +1076,13 @@ class ScreeningEvidenceApiTests(APITestCase):
         # evidence does not travel to someone who is not staff.
         self.assertTrue("screening" not in row or row["screening"] is None)
 
-
-class ImageScreeningTests(APITestCase):
-    """AI-01's blind spot: a picture whose text is clean, and whose content is not."""
-
-    def setUp(self):
-        from io import BytesIO
-        from PIL import Image
-
-        self.category = Category.objects.create(name="School Supplies")
-        self.seller = User.objects.create_user(
-            email="2024-770303@rtu.edu.ph",
-            display_name="Seller",
-            password="SecurePass123!",
-            member_type=User.MemberType.STUDENT,
-            college="College of ICT",
-            year_level=2,
-        )
-        self.seller.verify()
-
-        buffer = BytesIO()
-        Image.new("RGB", (400, 300), (200, 120, 90)).save(buffer, format="JPEG")
-        self.photo = SimpleUploadedFile(
-            "photo.jpg", buffer.getvalue(), content_type="image/jpeg"
-        )
-
-    def make_listing(self, with_photo=True):
-        listing = Listing.objects.create(
-            seller=self.seller,
-            category=self.category,
-            title="Textbook",
-            description="Clean words only.",
-            price=100,
-        )
-        if with_photo:
-            from apps.catalog.models import ListingPhoto
-
-            ListingPhoto.objects.create(
-                listing=listing, image=self.photo, sort_order=0
-            )
-        return listing
-
-    def run_with(self, verdict, reasons=None, *, score=80, confidence=0.9):
-        from apps.screening.providers import Verdict
-
-        answer = Verdict(
-            verdict=verdict,
-            score=score,
-            reasons=reasons or [],
-            confidence=confidence,
-            provider="gemini-vision",
-            model="test",
-        )
-        with override_settings(SCREENING_IMAGES="enforce"), patch(
-            "apps.screening.images.screen_image", return_value=answer
-        ):
-            return run_screening(self.make_listing())
-
-    def test_a_clean_picture_leaves_the_text_verdict_alone(self):
-        # The baseline first: the same listing screened with the picture gate off,
-        # so the comparison is "the picture changed nothing", not "the text is clean".
-        with override_settings(SCREENING_IMAGES="off"):
-            baseline = run_screening(self.make_listing()).verdict
-
-        result = self.run_with("clean")
-
-        self.assertEqual(result.verdict, baseline)
-        self.assertEqual(result.images_checked, 1)
-
-    def test_a_flagged_picture_holds_the_listing_and_says_why(self):
-        result = self.run_with(
-            "flagged", ["A screenshot offering an answer key"], score=70, confidence=0.8
-        )
-        listing = result.listing
-        listing.refresh_from_db()
-
-        self.assertEqual(result.verdict, ScreeningResult.Verdict.FLAGGED)
-        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.NEEDS_REVIEW)
-        self.assertEqual(result.images_checked, 1)
-        self.assertTrue(any("Image:" in reason for reason in result.reasons))
-
-    def test_a_rejected_picture_rejects_the_listing(self):
-        result = self.run_with(
-            "rejected", ["A handgun on a desk"], score=95, confidence=0.97
-        )
-        listing = result.listing
-        listing.refresh_from_db()
-
-        self.assertEqual(result.verdict, ScreeningResult.Verdict.REJECTED)
-        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.REJECTED)
-        self.assertIn("handgun", " ".join(result.reasons).lower())
-
-    def test_a_picture_that_cannot_be_checked_is_never_published_clean(self):
-        """No key, a timeout, a broken model answer: all of it means "a person looks"."""
-        from django.core.exceptions import ImproperlyConfigured
-
-        with override_settings(SCREENING_IMAGES="enforce"), patch(
-            "apps.screening.images.screen_image",
-            side_effect=ImproperlyConfigured("no key"),
-        ):
-            result = run_screening(self.make_listing())
-
-        self.assertEqual(result.verdict, ScreeningResult.Verdict.FLAGGED)
-        self.assertEqual(result.images_checked, 1)
-        self.assertTrue(any("could not be checked" in r for r in result.reasons))
-
-    def test_a_listing_with_no_picture_checks_none(self):
-        with override_settings(SCREENING_IMAGES="enforce"), patch(
-            "apps.screening.images.screen_image"
-        ) as checker:
-            result = run_screening(self.make_listing(with_photo=False))
-
-        self.assertEqual(result.images_checked, 0)
-        checker.assert_not_called()
-
-    def test_at_most_the_configured_number_of_pictures_are_checked(self):
-        from apps.catalog.models import ListingPhoto
-        from apps.screening.providers import Verdict
-
-        listing = Listing.objects.create(
-            seller=self.seller,
-            category=self.category,
-            title="Album",
-            description="Several photos.",
-            price=100,
-        )
-        for index in range(5):
-            ListingPhoto.objects.create(
-                listing=listing, image=self.photo, sort_order=index
-            )
-
-        answer = Verdict(
-            verdict="clean",
-            score=0,
-            reasons=[],
-            confidence=1.0,
-            provider="gemini-vision",
-            model="test",
-        )
-        with override_settings(SCREENING_IMAGES="enforce", SCREENING_IMAGE_MAX=2), patch(
-            "apps.screening.images.screen_image", return_value=answer
-        ) as checker:
-            result = run_screening(listing)
-
-        self.assertEqual(checker.call_count, 2)
-        self.assertEqual(result.images_checked, 2)
-
-    def test_the_gate_can_be_switched_off_and_says_so(self):
-        with override_settings(SCREENING_IMAGES="off"), patch(
-            "apps.screening.images.screen_image"
-        ) as checker:
-            result = run_screening(self.make_listing())
-
-        self.assertEqual(result.images_checked, 0)
-        checker.assert_not_called()
-
-
 class PictureHygieneTests(TestCase):
     """SE-04/SE-06 by another route: a photo is a photo, and it keeps no diary."""
 
     def test_a_jpeg_with_exif_is_re_encoded_without_it(self):
         from io import BytesIO
         from PIL import Image
-        from apps.screening.images import strip_metadata
+        from apps.catalog.photos import clean_photo
 
         buffer = BytesIO()
         image = Image.new("RGB", (60, 60), (10, 20, 30))
@@ -1358,17 +1091,17 @@ class PictureHygieneTests(TestCase):
         image.save(buffer, format="JPEG", exif=exif)
         uploaded = SimpleUploadedFile("gps.jpg", buffer.getvalue(), content_type="image/jpeg")
 
-        cleaned = strip_metadata(uploaded)
+        cleaned = clean_photo(uploaded)
 
         with Image.open(BytesIO(cleaned.read())) as probe:
             self.assertFalse(dict(probe.getexif()))
 
     def test_a_html_file_named_jpg_cannot_be_turned_into_an_image(self):
-        from apps.screening.images import strip_metadata
+        from apps.catalog.photos import clean_photo
 
         fake = SimpleUploadedFile(
             "evil.jpg", b"<html><script>alert(1)</script></html>", content_type="image/jpeg"
         )
 
         with self.assertRaises(Exception):
-            strip_metadata(fake)
+            clean_photo(fake)
