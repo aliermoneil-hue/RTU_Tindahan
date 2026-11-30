@@ -26,8 +26,9 @@ flags still waits for a moderator, and everything it calls clean on a photo with
 no readable text is still looked at by the person approving the listing.
 """
 
+from __future__ import annotations
+
 import io
-import json
 from pathlib import Path
 
 import numpy as np
