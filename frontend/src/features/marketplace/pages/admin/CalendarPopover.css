@@ -1,0 +1,546 @@
+/* ==========================================================================
+   CALENDAR POPOVER — shared date-range picker (Sales + Sales history cards)
+   Rendered via createPortal to document.body with position: fixed so no
+   parent card, container, or footer can clip it. Positioned dynamically by
+   the component based on available viewport space.
+   ========================================================================== */
+
+/* ---------- Custom date-range trigger button ---------- */
+.sales-cal-wrap {
+  position: relative;
+}
+.sales-cal-trigger {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  min-width: 0;
+}
+.sales-cal-trigger:hover {
+  border-color: var(--navy);
+}
+.sales-cal-trigger .sales-cal-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.sales-cal-trigger .sales-cal-text {
+  font-weight: 600;
+}
+.sales-cal-trigger .sales-cal-text.placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Mobile variant of the trigger (full width, centered) */
+.sales-cal-trigger.sales-cal-trigger-mobile {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ---------- Calendar popover (positioned via inline style = fixed) ---------- */
+/* Rendered via createPortal to document.body — target this class directly,
+   never scoped inside .card / .sales-card / .sales-history-card. */
+.sales-cal-popover {
+  position: fixed;
+  z-index: 1100;
+  width: 312px;
+  max-width: calc(100vw - 24px);
+  height: auto;
+  padding: 14px;
+  box-sizing: border-box;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  outline: none;
+  user-select: none;
+  /* Neutralize any conflicting absolute-position rules from other sheets */
+  top: auto;
+  bottom: auto;
+  left: auto;
+  right: auto;
+}
+.sales-cal-popover:focus {
+  outline: none;
+}
+
+/* Backdrop for mobile bottom sheet */
+.date-range-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 1099;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+/* Compact range summary strip: START / END pills */
+.sales-cal-range-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sales-cal-range-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sales-cal-range-pill:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sales-cal-range-pill.is-active {
+  border: 1.5px solid var(--navy, #1a2f57);
+  background: var(--card);
+  box-shadow: 0 0 0 2px rgba(26, 47, 87, 0.12);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .sales-cal-range-pill.is-active {
+  border-color: var(--yellow, #ffbd59);
+}
+.sales-cal-range-pill.waiting-start {
+  border-color: var(--navy, #1a2f57);
+  color: var(--ink);
+}
+.sales-cal-range-pill.waiting-end {
+  border-color: var(--navy, #1a2f57);
+  color: var(--ink);
+}
+.sales-cal-range-pill .sales-cal-range-label {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.sales-cal-range-pill .sales-cal-range-date {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+:root[data-theme='dark'] .sales-cal-range-pill .sales-cal-range-date {
+  color: #ffffff;
+}
+
+/* Month header: < Month YYYY > */
+.sales-cal-month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+.sales-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.sales-cal-nav:hover {
+  background: var(--soft);
+  border-color: var(--navy);
+}
+.sales-cal-nav:active {
+  transform: translateY(1px);
+}
+.sales-cal-month-label {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Clickable Month + Year header label (opens wheel view) */
+.sales-cal-header-center {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 8px;
+  transition: background 0.15s ease;
+  min-width: 110px;
+}
+.sales-cal-header-center:hover {
+  background: var(--soft);
+}
+.sales-cal-header-center:active {
+  background: var(--soft);
+}
+.sales-cal-year-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sales-cal-wheel-chev {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+/* ---------- Calendar body (fixed height) ---------- */
+.cal-body {
+  width: 100%;
+  height: 244px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow: visible;
+}
+
+/* ---------- Month + Year scroll wheels ---------- */
+.sales-cal-wheels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  align-items: stretch;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cal-wheel-highlight {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 36px;
+  border-radius: 10px;
+  background: var(--soft);
+  pointer-events: none;
+  z-index: 0;
+}
+.cal-wheel-col {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  flex: 1;
+  max-width: 120px;
+}
+.cal-wheel-col::-webkit-scrollbar {
+  display: none;
+}
+.sales-cal-wheel-item {
+  flex: 0 0 36px;
+  height: 36px;
+  scroll-snap-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: color 0.15s, opacity 0.15s, font-weight 0.15s;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+.sales-cal-wheel-item:hover:not(.is-selected) {
+  color: var(--ink);
+  opacity: 0.7;
+}
+.sales-cal-wheel-item.is-selected {
+  color: var(--navy, #1a2f57);
+  opacity: 1;
+  font-weight: 700;
+  background: transparent;
+}
+:root[data-theme='dark'] .sales-cal-wheel-item.is-selected {
+  color: #ffffff;
+}
+
+/* Fade masks on top and bottom of wheels */
+.cal-wheel-col {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+}
+
+/* Weekday row: Su Mo Tu We Th Fr Sa */
+.sales-cal-weekdays {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* 7-column day grid */
+.sales-cal-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px;
+  box-sizing: border-box;
+}
+.sales-cal-day {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  height: 34px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+}
+.sales-cal-day.empty {
+  cursor: default;
+  pointer-events: none;
+}
+.sales-cal-day:hover:not(.empty):not(.is-start):not(.is-end):not(.is-in-range):not(.is-today) {
+  background: var(--soft);
+}
+.sales-cal-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--yellow, #ffbd59);
+  font-weight: 700;
+}
+.sales-cal-day.is-in-range {
+  background: rgba(26, 47, 87, 0.12);
+  color: var(--ink);
+  border-radius: 4px;
+}
+:root[data-theme='dark'] .sales-cal-day.is-in-range {
+  background: rgba(255, 189, 89, 0.2);
+  color: #ffffff;
+}
+.sales-cal-day.is-start,
+.sales-cal-day.is-end {
+  background: var(--navy, #1a2f57);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 8px;
+  position: relative;
+}
+.sales-cal-day.is-start.is-end {
+  border-radius: 8px;
+}
+.sales-cal-day.is-picking-start::after,
+.sales-cal-day.is-picking-end::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background: var(--yellow, #ffbd59);
+  border-radius: 50%;
+  z-index: 2;
+}
+
+/* Footer: Clear (left) / Done (right) */
+.sales-cal-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.sales-cal-btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1;
+}
+.sales-cal-btn-clear {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.sales-cal-btn-clear:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sales-cal-btn-now {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.sales-cal-btn-now:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.sales-cal-btn-done {
+  background: var(--navy);
+  color: #fff;
+}
+.sales-cal-btn-done:hover {
+  background: var(--navy2);
+}
+:root[data-theme='dark'] .sales-cal-btn-done {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+:root[data-theme='dark'] .sales-cal-btn-done:hover {
+  background: #f4c76e;
+}
+
+/* Mobile bottom sheet (<= 768px) */
+@media (max-width: 768px) {
+  .sales-cal-popover {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0;
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.2);
+    z-index: 1100;
+    animation: sheetSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    overscroll-behavior: contain;
+  }
+
+  .date-sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+    margin: 0 auto 12px;
+  }
+}
+
+/* ==========================================================================
+   320px DATE-RANGE PICKER TIGHTENING
+   Ensures START/END boxes and footer buttons never clip at 320px.
+   ========================================================================== */
+@media (max-width: 360px) {
+  /* 7-column calendar day grid scales smoothly */
+  .sales-cal-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+    padding: 2px !important;
+  }
+  .sales-cal-weekdays {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  .sales-cal-day {
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 6px 2px !important;
+    font-size: 11px !important;
+  }
+  /* START / END boxes and footer buttons */
+  .sales-cal-range-pill,
+  .sales-cal-btn,
+  .sales-cal-btn-clear,
+  .sales-cal-btn-now,
+  .sales-cal-btn-done {
+    min-width: 0 !important;
+    font-size: 13px !important;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .sales-cal-range-pill .sales-cal-range-date {
+    font-size: 12px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sales-cal-footer {
+    gap: 6px !important;
+  }
+  .sales-cal-btn {
+    padding: 6px 8px !important;
+  }
+  /* Range strip columns */
+  .sales-cal-range-strip {
+    gap: 4px !important;
+  }
+  .sales-cal-range-pill {
+    padding: 5px 4px !important;
+  }
+  .sales-cal-range-pill .sales-cal-range-label {
+    font-size: 7px !important;
+  }
+}
+
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .sales-cal-popover,
+  .sales-cal-trigger,
+  .sales-cal-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}

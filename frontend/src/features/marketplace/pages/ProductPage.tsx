@@ -813,51 +813,21 @@ export function ProductPage() {
                   {sfav ? 'Favorite seller' : 'Add seller to favorites'}
                 </button>
               )}
-              <button
-                type="button"
-                className="link"
-                onClick={() => openModal({ kind: 'seller-profile', sellerName: p.seller })}
-              >
-                View seller profile
-              </button>
               {!isOwnListing && (
-                <>
-                  {/* Lian's shortcut: start the thread from here, so a buyer
-                      does not have to find the seller in Messages first. */}
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    onClick={() => openSellerConversation(p.owner ?? null)}
-                  >
-                    <Icon name="msg" size="sm" />
-                    {svc ? 'Contact provider' : 'Message seller'}
-                  </button>
-                  {/* RM-01: the listing and the person behind it, both reportable. */}
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() =>
-                      navigate(
-                        `report?type=listing&slug=${encodeURIComponent(
-                          String(p.id).replace(/^api:/, ''),
-                        )}`,
-                      )
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    if (isOwnListing) {
+                      toast('That is your own listing.')
+                      return
                     }
-                  >
-                    Report listing
-                  </button>
-                  {p.owner && (
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() =>
-                        navigate(`report?type=user&user=${encodeURIComponent(p.owner as string)}`)
-                      }
-                    >
-                      Report seller
-                    </button>
-                  )}
-                </>
+                    openSellerConversation(p.owner ?? null)
+                  }}
+                >
+                  <Icon name="msg" size="sm" />
+                  {svc ? 'Contact provider' : 'Message seller'}
+                </button>
               )}
             </div>
           </div>

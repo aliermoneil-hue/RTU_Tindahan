@@ -647,7 +647,7 @@
     margin: 0;
     z-index: 1000;
     border-radius: 18px 18px 0 0;
-    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+    padding: 14px 12px calc(16px + env(safe-area-inset-bottom));
     box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.2);
     animation: salesSheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     background: var(--card);
@@ -657,5 +657,93 @@
     border-right: 0;
     max-height: 90vh;
     overflow-y: auto;
+  }
+}
+
+/* ==========================================================================
+   320px DATE-RANGE PICKER TIGHTENING (SalesSummaryCard)
+   ========================================================================== */
+@media (max-width: 360px) {
+  .sales-cal-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+    padding: 2px !important;
+  }
+  .sales-cal-weekdays {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  .sales-cal-day {
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 6px 2px !important;
+    font-size: 11px !important;
+  }
+  .sales-cal-range-pill,
+  .sales-cal-btn,
+  .sales-cal-btn-clear,
+  .sales-cal-btn-now,
+  .sales-cal-btn-done {
+    min-width: 0 !important;
+    font-size: 13px !important;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .sales-cal-range-pill .sales-cal-range-date {
+    font-size: 12px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sales-cal-footer {
+    gap: 6px !important;
+  }
+  .sales-cal-btn {
+    padding: 6px 8px !important;
+  }
+  .sales-cal-range-strip {
+    gap: 4px !important;
+  }
+  .sales-cal-range-pill {
+    padding: 5px 4px !important;
+  }
+  .sales-cal-range-pill .sales-cal-range-label {
+    font-size: 7px !important;
+  }
+  /* Sales history period + status dropdown triggers */
+  .sales-status-trigger,
+  .sales-history-period-trigger,
+  .sales-cal-trigger {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .sales-status-label,
+  .sales-cal-text {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  /* Sales history filters: stack into 1 column at <= 360px */
+  .sales-history-filters {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .sales-history-filters .sales-cal-wrap {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+  }
+  .sales-history-filters .sales-cal-trigger {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+  /* Big peso figures wrap at 320px */
+  .sales-kpi-value {
+    font-size: clamp(18px, 5vw, 20px) !important;
+    overflow-wrap: anywhere !important;
   }
 }

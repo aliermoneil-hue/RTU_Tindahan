@@ -117,7 +117,7 @@ export function StoreInventoryPage() {
         </span>
         <b>RTU staff only</b>
         <p className="small muted">
-          Store inventory can only be opened by BAO and RTU staff accounts.
+          Store inventory can only be opened by BAU and RTU staff accounts.
         </p>
         <button type="button" className="btn" onClick={() => navigate('marketplace')}>
           Back to marketplace
@@ -175,7 +175,7 @@ export function StoreInventoryPage() {
     <>
       <div className="row between wrap">
         <div style={{ maxWidth: '70ch' }}>
-          <span className="eyebrow">BAO · OFFICIAL RTU STORE</span>
+          <span className="eyebrow">BAU · OFFICIAL RTU STORE</span>
           <h1>Store inventory</h1>
           <p className="muted small">
             Stock for the Official RTU Store. Every change is a ledger line with who, when and
@@ -926,7 +926,7 @@ export function StoreInventoryPage() {
           <div className="card stack">
             <b>Store-wide limit per student</b>
             <p className="small muted">
-              0 means no limit. Counted per item. Cancelled tickets are not counted. The BAO has
+              0 means no limit. Counted per item. Cancelled tickets are not counted. The BAU has
               not set a limit, so it starts at 0.
             </p>
             <div className="field" style={{ maxWidth: 200 }}>

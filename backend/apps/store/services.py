@@ -227,7 +227,15 @@ def place_official_order(
             if not listing.is_official:
                 raise ValidationError("Only official items can be ordered here.")
             if variant is None:
-                raise ValidationError(f"Choose a size or type for {listing.title}.")
+                variant = (
+                    listing.variants.filter(is_active=True)
+                    .order_by("sort_order", "id")
+                    .first()
+                )
+                if variant is None:
+                    raise ValidationError(
+                        f"Choose a size or type for {listing.title}."
+                    )
             if quantity < 1:
                 raise ValidationError("Quantity must be at least 1.")
 

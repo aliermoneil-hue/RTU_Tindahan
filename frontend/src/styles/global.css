@@ -28,6 +28,73 @@ body {
 }
 #root {
   min-height: 100vh;
+  overflow-x: clip;
+}
+.app {
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   GLOBAL 320px SAFETY BASELINE
+   Ensures zero horizontal overflow at a minimum viewport width of 320px.
+   Pure CSS, Light Mode + Dark Mode.
+   ========================================================================== */
+
+/* Tighten outer page horizontal padding and card padding at <= 360px */
+@media (max-width: 360px) {
+  .page {
+    padding-inline: 10px !important;
+  }
+  .card {
+    padding: 12px !important;
+    border-radius: 12px !important;
+  }
+  /* Flex/grid children must shrink so long text never forces overflow */
+  .page > *,
+  .card > *,
+  .row > *,
+  .stack > *,
+  .grid2 > *,
+  .pgrid > *,
+  .bgrid > *,
+  .sales-kpis > *,
+  .shop-kpi-grid > *,
+  .dlg > *,
+  .menu > *,
+  .sales-cal-popover > * {
+    min-width: 0;
+  }
+  /* Long strings wrap or truncate cleanly */
+  h1, h2, h3, h4, p, span, b, td, th, .user-name, .user-sub, .pcard h4,
+  .pcard-seller, .price, .sales-kpi-value, .tk-id, .order-id, .seller-name,
+  .product-title, .email, .order-id, .notif-text, .ntxt {
+    overflow-wrap: anywhere;
+  }
+  .pcard h4,
+  .pcard-seller,
+  .user-name,
+  .user-sub,
+  .price,
+  .tk-id,
+  .order-id,
+  .ntxt,
+  .sales-kpi-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: block;
+    max-width: 100%;
+  }
+  /* Ensure grid track-based layouts never exceed viewport */
+  .pgrid,
+  .pgrid.official-store-grid,
+  .pgrid.student-sellers-grid,
+  .bgrid .pgrid,
+  .shop-kpi-grid,
+  .sales-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
 }
 button,
 input,

@@ -263,6 +263,98 @@
 }
 
 /* ==========================================================================
+   320px TOPBAR TIGHTENING — icon buttons fit on one row at 320px
+   ========================================================================== */
+@media (max-width: 360px) {
+  .top {
+    padding: 0 8px !important;
+    gap: 4px !important;
+  }
+  .top-start {
+    gap: 6px !important;
+  }
+  .menu-btn,
+  .mobile-search-btn,
+  .mobile-search-close {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .top .iconbtn {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .top .iconbtn svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  .right-actions {
+    gap: 4px !important;
+    max-width: 150px !important;
+  }
+  .avw {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .avimg {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .user-text-slot {
+    width: 105px !important;
+  }
+  .user-name {
+    font-size: 11px !important;
+  }
+  .user-sub {
+    font-size: 9.5px !important;
+  }
+  /* Ensure userbtn shrinks within the bar */
+  .userbtn {
+    gap: 6px !important;
+    padding: 2px 4px !important;
+  }
+}
+
+/* ==========================================================================
+   DROPDOWN & PORTALED MENU CLAMPING (<= 360px)
+   Keeps notifications, account, and all portalled menus within viewport.
+   ========================================================================== */
+@media (max-width: 360px) {
+  .menu.notif-menu,
+  .menu.notif-popover,
+  .menu {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    top: 60px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 110px) !important;
+    overflow: auto !important;
+    z-index: 110 !important;
+  }
+  .menu .mi {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 8px 10px;
+  }
+  .menu .mi .grow {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu .mi .ntxt {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-overflow: unset;
+  }
+}
+
+/* ==========================================================================
    SIGNED-IN MOBILE NAVBAR (<= 768px) — evenly spaced 7 controls
    Desktop (> 768px) and logged-out navbar completely untouched.
    ========================================================================== */

@@ -592,8 +592,8 @@ export function baoMessage(t: TransactionRecord, to: BaoStatus, note?: string): 
   const q = t.queue ? ` Queue number: ${t.queue}.` : ''
   const n = note ? ` Note: ${note}` : ''
   const m: Record<BaoStatus, string> = {
-    'Request Received': `The BAO received your request ${t.id}.`,
-    Confirmed: `The BAO confirmed your request ${t.id}.`,
+    'Request Received': `The BAU received your request ${t.id}.`,
+    Confirmed: `The BAU confirmed your request ${t.id}.`,
     'On Hold': `Your request ${t.id} is on hold.`,
     'Ready for Pickup':
       `Your request ${t.id} is ready for pickup.` +

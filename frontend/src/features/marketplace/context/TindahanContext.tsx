@@ -620,7 +620,7 @@ export type ActiveModal =
   | { kind: 'admin-remove-listing'; lid: string }
   | { kind: 'reset-all' }
   | { kind: 'section-tips'; section: 'books' | 'merch' }
-  | { kind: 'bao-ticket'; txnId: string }
+  | { kind: 'bao-ticket'; txnId: string; preselect?: BaoStatus }
   | { kind: 'bao-move'; pid: string; vid: string; type: 'Stock In' | 'Adjustment' | 'Sold' }
   | { kind: 'bao-item'; pid: string }
   | { kind: 'bao-email-prev'; emailId: string }
@@ -865,7 +865,7 @@ interface TindahanContextValue {
   baoTransitionTicket: (
     txnId: string,
     to: BaoStatus,
-    opt?: { note?: string; pickup?: string; byStudent?: boolean },
+    opt?: { note?: string; pickup?: string; byStudent?: boolean; proofPhoto?: string },
   ) => { ok: boolean; msg?: string }
   baoSaveOrderSettings: (nextSettings: Partial<BaoSettings>) => void
   baoApplyStockMove: (
@@ -3030,11 +3030,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     // mints the ticket reference the office works from. Post it first, then
     // build the local order around the server's reference. Anything still
     // prototype-local (or a signed-out visitor) keeps the old path.
-    const officialLines = currentAccount.cart
+    const officialLines = selectedCart
       .map((c) => ({ c, p: byId(c.id) }))
       .filter((x) => x.p && (x.p.off === true || x.p.cat === 'Official'))
     const postableOfficial = officialLines.filter(
-      (x) => x.p?.apiListingId && /^v\d+$/.test(x.c.vid || ''),
+      (x) => x.p?.apiListingId,
     )
 
     // Everything else that came from the backend belongs to a student seller,
@@ -3043,7 +3043,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       string,
       Array<{ c: CartLine; p: PrototypeProduct }>
     >()
-    currentAccount.cart.forEach((c) => {
+    selectedCart.forEach((c) => {
       const p = byId(c.id)
       if (!p || p.off === true || p.cat === 'Official' || !p.apiListingId) return
       const owner = p.owner || ''
@@ -3070,11 +3070,19 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
         if (canPostOfficial) {
           const ticket = await createTicket({
-            items: postableOfficial.map((x) => ({
-              listing: x.p!.apiListingId as number,
-              variant: Number((x.c.vid || '').slice(1)),
-              quantity: x.c.qty,
-            })),
+            items: postableOfficial.map((x) => {
+              const variantId =
+                x.c.vid && /^v\d+$/.test(x.c.vid)
+                  ? Number(x.c.vid.slice(1))
+                  : x.p?.vars?.rows?.[0]?.id
+                    ? Number(x.p.vars.rows[0].id.slice(1))
+                    : null
+              return {
+                listing: x.p!.apiListingId as number,
+                variant: variantId,
+                quantity: x.c.qty,
+              }
+            }),
             pickupDate: null,
             claimNotes: (cartMsg || '').trim(),
           })
@@ -3142,6 +3150,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         }
         void refreshStore()
         void refreshOrders()
+        void refreshMyTickets()
       } catch (err) {
         const msg =
           err instanceof ApiRequestError
@@ -3163,6 +3172,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     toast,
     refreshStore,
     refreshOrders,
+    refreshMyTickets,
   ])
 
   // Buyer Order Actions
@@ -3219,7 +3229,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       if (!currentAccount) return
       const curOrd = currentAccount.orders.find((x) => x.id === orderId)
       if (curOrd && baoIsOfficialOrder(curOrd, db.txn)) {
-        toast('Only the BAO can mark an Official RTU Store request as claimed.')
+        toast('Only the BAU can mark an Official RTU Store request as claimed.')
         return
       }
       if (curOrd && curOrd.status !== 'Meetup set') {
@@ -3479,7 +3489,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     (
       txnId: string,
       to: BaoStatus,
-      opt?: { note?: string; pickup?: string; byStudent?: boolean },
+      opt?: { note?: string; pickup?: string; byStudent?: boolean; proofPhoto?: string },
     ): { ok: boolean; msg?: string } => {
       if (!currentAccount) return { ok: false, msg: 'Sign in first.' }
       const existingTxn = db.txn.find((x) => x.id === txnId)
@@ -3495,7 +3505,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         if (to !== 'Cancelled' || !db.bao.settings.studentCancelFrom.includes(from)) {
           return {
             ok: false,
-            msg: 'The BAO has already started on this request. Please message the BAO office to change it.',
+            msg: 'The BAU has already started on this request. Please message the BAU office to change it.',
           }
         }
       } else if (!isStaffUser) {
@@ -3587,6 +3597,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
         t.bst = to
         t.note = note
+        t.proofPhoto = opt?.proofPhoto ?? null
         if (opt?.pickup !== undefined) t.pickup = opt.pickup
         t.updated = now
         if (!Array.isArray(t.bhist)) t.bhist = []
@@ -3614,6 +3625,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           if (BAO_STAGE[to]) ord.stage = BAO_STAGE[to]!
           ord.tab =
             to === 'Claimed' ? 'Completed' : to === 'Cancelled' ? 'Cancelled' : 'Active'
+          ord.proofPhoto = opt?.proofPhoto ?? null
+          ord.proofBy = currentAccount.name
+          ord.proofRole = 'seller'
+          ord.proofAt = now
         }
 
         next.audit.push({
@@ -3912,7 +3927,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
                   .filter((a) => a.role === 'moderator')
                   .forEach((m) => {
                     m.notifs.unshift({
-                      t: `BAO order #${t.id} cancelled by student (batch).`,
+                      t: `BAU order #${t.id} cancelled by student (batch).`,
                       read: false,
                       ts: now,
                       at: now,
@@ -4439,7 +4454,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       publishingRef.current = true
       const publish = async () => {
         try {
-          const created = await createListing({
+          await createListing({
             title: draft.title,
             description: draft.desc,
             categoryName: svc ? SERVICES_CAT : draft.cat,
@@ -4466,7 +4481,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           setDraftErrs({})
           setListStep(1)
           toast('Listing saved. It is checked by RTU staff before buyers can see it.')
-          openProduct(API_ID_PREFIX + created.slug)
+          navigate('shop')
         } catch (err) {
           toast(
             err instanceof ApiRequestError
@@ -8859,7 +8874,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         if (targetAcct) {
           targetAcct.orders.unshift(o)
           targetAcct.notifs.unshift({
-            t: `The BAO recorded a face to face claim for ${o.title}. Ticket ${newTxn.id}.`,
+            t: `The BAU recorded a face to face claim for ${o.title}. Ticket ${newTxn.id}.`,
             read: false,
             ts: nowT(),
             at: whenDate.toISOString(),

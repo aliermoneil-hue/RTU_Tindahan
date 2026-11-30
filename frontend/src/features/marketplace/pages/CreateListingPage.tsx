@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react'
-import { ScreeningNotice } from '@/common/components/ScreeningNotice'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
 import { navigate } from '@/common/router/router'
@@ -168,7 +167,6 @@ export function CreateListingPage() {
     saveListingDraftToAccount,
     validateCurrentListingForSubmit,
     submitListingStepOrPublish,
-    openModal,
     toast,
   } = useTindahan()
 
@@ -437,10 +435,11 @@ export function CreateListingPage() {
             type="button"
             role="radio"
             aria-checked={draft.type === t[0]}
-            className={`lt-card ${draft.type === t[0] ? 'on' : ''}`.trim()}
-            disabled={editing}
+            className={`lt-card ${draft.type === t[0] ? 'on' : ''}${listStep > 1 && draft.type !== t[0] ? ' is-locked' : ''}`.trim()}
+            disabled={editing || listStep > 1}
+            title={listStep > 1 && draft.type !== t[0] ? 'Go back to Step 1 (Item details) to change listing type' : undefined}
             onClick={() => {
-              if (editing) return
+              if (editing || listStep > 1) return
               setDraft((prev) => ({ ...prev, type: t[0] }))
               setDraftErrs({})
             }}
@@ -1265,15 +1264,6 @@ export function CreateListingPage() {
                   {draftErrs.agree}
                 </span>
               )}
-
-              <button
-                type="button"
-                className="link"
-                style={{ alignSelf: 'flex-start' }}
-                onClick={() => openModal({ kind: 'rules' })}
-              >
-                Read prohibited items guide
-              </button>
             </>
           )}
 
@@ -1289,8 +1279,6 @@ export function CreateListingPage() {
             ) : (
               <span />
             )}
-
-            <ScreeningNotice />
 
             <div className="row">
               {!editing && (

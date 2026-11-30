@@ -283,7 +283,7 @@ export async function recordDailyCount(
 
 /** A student's official-store request. Lines take backend listing/variant ids. */
 export async function createTicket(input: {
-  items: Array<{ listing: number; variant: number; quantity: number }>
+  items: Array<{ listing: number; variant: number | null; quantity: number }>
   pickupDate?: string | null
   claimNotes?: string
   /** Office staff only: record the request for another member. */
