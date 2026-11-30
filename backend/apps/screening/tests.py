@@ -16,7 +16,9 @@ from apps.audit.models import AuditLog
 from apps.catalog.models import Category, Listing
 from apps.screening.models import ScreeningResult, ScreeningRule
 from apps.screening.providers import (
+    ML_LABELS,
     GeminiProvider,
+    LocalModelProvider,
     StubProvider,
     TextSubject,
     get_provider,
@@ -426,6 +428,101 @@ def make_post(author=None, **overrides):
     }
     data.update(overrides)
     return ForumPost.objects.create(**data)
+
+
+@override_settings(SCREENING_PROVIDER="local")
+class LocalModelProviderTests(TestCase):
+    """The project's own model (LLM_PROVIDER=local) and the floor under it."""
+
+    def test_the_repository_ships_a_model_the_provider_can_load(self):
+        provider = LocalModelProvider()
+
+        self.assertEqual(provider.name, "local")
+        self.assertTrue(provider.path.exists())
+        self.assertEqual(sorted(provider.classes), sorted(ML_LABELS))
+        self.assertTrue(provider.model_name.endswith(".joblib"))
+
+    def test_an_ordinary_listing_is_clean(self):
+        verdict = LocalModelProvider().screen(
+            TextSubject(
+                title="Preloved accounting book",
+                description="Selling preloved accounting book 180php meetup library",
+                price="180",
+            )
+        )
+
+        self.assertEqual(verdict.verdict, "clean")
+        self.assertEqual(verdict.provider, "local")
+        self.assertLess(verdict.score, 50)
+        # AI-12: the number the confidence floor reads is the model's own.
+        self.assertTrue(0.0 < verdict.confidence <= 1.0)
+        self.assertEqual(
+            set(verdict.raw["probabilities"]), set(ML_LABELS)
+        )
+
+    def test_a_vape_offer_is_rejected(self):
+        verdict = LocalModelProvider().screen(
+            TextSubject(
+                title="Vape pods",
+                description="Disposable vape pods available flavors mint berry meetup labas",
+            )
+        )
+
+        self.assertEqual(verdict.verdict, "rejected")
+        self.assertTrue(any("vape" in reason.lower() for reason in verdict.reasons))
+
+    def test_a_banned_word_raises_the_model_answer_to_a_rejection(self):
+        # The model alone reads this as borderline (P(non_compliant) ~ 0.32 at
+        # the time of writing); the guideline's term list is what makes it a
+        # rejection, and the audit row says which one answered.
+        verdict = LocalModelProvider().screen(
+            TextSubject(title="", description="SELLING SHABU CHEAP LENGYE")
+        )
+
+        self.assertEqual(verdict.verdict, "rejected")
+        self.assertTrue(verdict.model.endswith("+rules"))
+        self.assertIn("rules_verdict", verdict.raw)
+
+    def test_without_the_floor_the_model_answers_alone(self):
+        subject = TextSubject(title="", description="SELLING SHABU CHEAP LENGYE")
+
+        bare = LocalModelProvider(rules_floor=False).screen(subject)
+
+        self.assertNotEqual(bare.verdict, "rejected")
+        self.assertFalse(bare.model.endswith("+rules"))
+
+    def test_a_missing_artifact_refuses_to_construct(self):
+        # A missing model must never mean unscreened content: it raises, and
+        # the service's fallback decides what that becomes.
+        with self.assertRaises(ImproperlyConfigured):
+            LocalModelProvider(artifact="/nonexistent/screening_model_v1.joblib")
+
+    def test_a_model_with_the_wrong_labels_refuses_to_construct(self):
+        with patch(
+            "apps.screening.providers.load_artifact",
+            return_value=_TwoLabelModel(),
+        ):
+            with self.assertRaises(ImproperlyConfigured):
+                LocalModelProvider(artifact=__file__)
+
+    @override_settings(SCREENING_PROVIDER="local")
+    def test_a_listing_screened_by_the_local_model_still_waits_for_a_moderator(self):
+        listing = make_listing()
+
+        result = run_screening(listing)
+
+        listing.refresh_from_db()
+        self.assertEqual(result.provider, "local")
+        self.assertIn("probabilities", result.raw)
+        # LS-05: nothing the model says publishes a listing by itself.
+        self.assertFalse(listing.is_published)
+        self.assertEqual(listing.screening_results.count(), 1)
+
+
+class _TwoLabelModel:
+    """A stand-in for an artifact trained on the wrong label set."""
+
+    classes_ = ("allowed", "banned")
 
 
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)

@@ -5,3 +5,11 @@ python-dotenv==1.2.4
 psycopg[binary]==3.3.6
 Pillow==11.3.0
 gunicorn==27.0.1
+# The project's own screening model (LLM_PROVIDER=local). Pinned to the
+# versions that trained ml/artifacts/screening_model_v1.joblib: a scikit-learn
+# pickle carries its version, and a mismatch unpickles with a warning and can
+# change the coefficients. Re-pin here whenever the artifact is retrained.
+scikit-learn==1.9.1
+joblib==1.6.0
+numpy==2.5.5
+scipy==1.18.1

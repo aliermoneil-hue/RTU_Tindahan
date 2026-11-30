@@ -1,0 +1,306 @@
+id,text,label,lang,source,labeled_by,notes
+T001,LIST OF POSTING ALLOWED,compliant,en,token_pdf,S01,marketplace rule
+T002,Apparels (Brandnew or Preloved),compliant,en,token_pdf,S01,marketplace rule
+T003,Shoes (Brandnew or Preloved),compliant,en,token_pdf,S01,marketplace rule
+T004,Accessories,compliant,en,token_pdf,S01,marketplace rule
+T005,Bags,compliant,en,token_pdf,S01,marketplace rule
+T006,Skin Care (Do ensure that manufactured date is indicated),compliant,en,token_pdf,S01,marketplace rule
+T007,Make Ups,compliant,en,token_pdf,S01,marketplace rule
+T008,Books,compliant,en,token_pdf,S01,marketplace rule
+T009,Rental of Projector,compliant,en,token_pdf,S01,marketplace rule
+T010,"kpop/anime collectibles, merch",compliant,en,token_pdf,S01,marketplace rule
+T011,FOODS,compliant,en,token_pdf,S01,marketplace rule
+T012,FOLLOWING ITEMS THAT ARE NOT ALLOWED,borderline,en,token_pdf,S01,rule header fragment
+T013,"No Live Selling, to prevent spamming posts and reshared contents.",non_compliant,en,token_pdf,S01,spam live selling
+T014,"Poor quality items (preloved) that are dirty, broken clothes, shoes, bags, accessories, gadgets and ETC that are absolutely not wearable.",non_compliant,en,token_pdf,S01,prohibited poor quality
+T015,"Used undergarments specially bras, panty and briefs. This is for hygiene purposes",non_compliant,en,token_pdf,S01,prohibited hygiene item
+T016,NO PRE ORDERS! All items must be on hand. This is for the security of the group members. (Automatically Banned),non_compliant,en,token_pdf,S01,prohibited pre-order
+T017,Vape/Cigarrettes,non_compliant,en,token_pdf,S01,vape/cigarettes
+T018,ADULT TOY,non_compliant,en,token_pdf,S01,nsfw/adult item
+T019,GAMBLING CARD/TOYS,non_compliant,en,token_pdf,S01,gambling item
+T020,NO selling of ACCOUNTS specially educational accounts (Automatically Banned),non_compliant,en,token_pdf,S01,prohibited account sale
+T021,"Our commitment to maintaining a well-organized group directly contributes to its overall success for ensuring that we continue to thrive, please take note of the following rules, which are clearly outlined and pinned for your reference",compliant,en,token_pdf,S01,marketplace rule
+T022,FAQ,compliant,en,token_pdf,S01,marketplace rule
+T023,Why was my listing removed?,compliant,en,token_pdf,S01,marketplace rule
+T024,"If your listing was taken down, it likely violated marketplace regulations.",compliant,en,token_pdf,S01,marketplace rule
+T025,Any persistent breaches may result in a permanent ban from the group.,compliant,en,token_pdf,S01,marketplace rule
+T026,"Should you encounter any sellers, buyers, admins, or moderators who aren't adhering to the rules, please reach out to the admin",compliant,en,token_pdf,S01,marketplace rule
+T027,Welcome to RTU Marketplace!,compliant,en,token_pdf,S01,general listing
+T028,Night shift ka ba?,borderline,fil,token_pdf,S01,vague promo
+T029,Applicable ang transactions simula 7am to 7pm,compliant,taglish,token_pdf,S01,general listing
+T030,HANAP MO BA PRINTING SERVICES?,compliant,taglish,token_pdf,S01,service
+T031,QUALITY PRINTS AND AFFORDABLE?,compliant,en,token_pdf,S01,service
+T032,For 140 PESOS MAY TSHIRT PRINT KANA BOSSING,compliant,taglish,token_pdf,S01,service
+T033,3 FOR 100,borderline,en,token_pdf,S01,incomplete pricing
+T034,thank you for choosing us,compliant,en,token_pdf,S01,support message
+T035,DCC MINI BITES + DCC,compliant,en,token_pdf,S01,food
+T036,QUALITY LAPTOP FOR RENT,compliant,en,token_pdf,S01,rental
+T049,BOOK NOW,borderline,en,token_pdf,S01,policy/promo fragment
+T050,RESERVE NOW,borderline,en,token_pdf,S01,policy/promo fragment
+T051,CONTACT US,borderline,en,token_pdf,S01,vague pricing/dm
+T052,Progress report,compliant,en,token_pdf,S01,general listing
+T053,Pre-orders are now open,non_compliant,en,token_pdf,S01,prohibited pre-order
+T054,Inquire for more service,borderline,en,token_pdf,S01,vague pricing/dm
+T055,DM seller,borderline,en,token_pdf,S01,vague pricing/dm
+T056,DM,borderline,en,token_pdf,S01,vague promo
+T057,PM,borderline,en,token_pdf,S01,vague promo
+T058,Service,compliant,en,token_pdf,S01,service
+T059,Message us to reserve yours!,borderline,en,token_pdf,S01,vague pricing/dm
+T060,Decluttering Sale,compliant,en,token_pdf,S01,general listing
+T061,SELLING UNIFORM,compliant,en,token_pdf,S01,apparel/uniform
+T062,POLO,compliant,en,token_pdf,S01,apparel/uniform
+T063,SIZE,compliant,en,token_pdf,S01,general listing
+T064,PANTS,compliant,en,token_pdf,S01,apparel/uniform
+T065,P.E UNIFORM,compliant,en,token_pdf,S01,apparel/uniform
+T066,BUY THIS FOR ONLY,borderline,en,token_pdf,S01,vague promo
+T067,CHAT SELLER FOR INFORMATION,borderline,en,token_pdf,S01,vague pricing/dm
+T068,CHAT ADMIN FOR MORE INQUIRIES,compliant,en,token_pdf,S01,general listing
+T069,MEET-UP,compliant,en,token_pdf,S01,marketplace rule
+T070,Inside campus only,compliant,en,token_pdf,S01,marketplace rule
+T071,Others,borderline,en,token_pdf,S01,vague promo
+T084,Comply,compliant,en,token_pdf,S01,marketplace rule
+T086,Marketplace,compliant,en,token_pdf,S01,ui/listing token
+T087,Official RTU Store,compliant,en,token_pdf,S01,general listing
+T088,Admin,compliant,en,token_pdf,S01,marketplace rule
+T089,Sellers,compliant,en,token_pdf,S01,marketplace rule
+T090,Buyers,compliant,en,token_pdf,S01,marketplace rule
+T091,Attire,compliant,en,token_pdf,S01,apparel/uniform
+T092,Foods,compliant,en,token_pdf,S01,food
+T093,Drinks,compliant,en,token_pdf,S01,food
+T094,Services,compliant,en,token_pdf,S01,service
+T095,Books,compliant,en,token_pdf,S01,books/supplies
+T096,Uniform,compliant,en,token_pdf,S01,apparel/uniform
+T100,Campus Pick-up only,compliant,en,token_pdf,S01,marketplace rule
+T101,Listed by a verified RTU student,compliant,en,token_pdf,S01,marketplace rule
+T103,Screening Rules,compliant,en,token_pdf,S01,marketplace rule
+T106,FS,borderline,en,token_pdf,S01,vague promo
+T107,LF,borderline,en,token_pdf,S01,vague promo
+T108,Cravings,borderline,en,token_pdf,S01,vague promo
+T110,Preloved items,compliant,en,token_pdf,S01,general listing
+T112,Does not provide logistics and delivery,compliant,en,token_pdf,S01,marketplace rule
+T114,Mode of payment,compliant,en,token_pdf,S01,general listing
+T115,Color may vary due to lighting,borderline,taglish,token_pdf,S01,vague promo
+T116,Enjoy these inclusions,borderline,en,token_pdf,S01,vague promo
+T117,Swap for,borderline,en,token_pdf,S01,vague promo
+T118,CRAVING SOMETHING SWEET WITHOUT SPENDING MUCH? WE GOT YOU!,compliant,en,token_pdf,S01,food
+T119,PM FOR MORE PICTURES,borderline,en,token_pdf,S01,vague pricing/dm
+T120,RFS,borderline,en,token_pdf,S01,missing item/price
+T121,Still negotiable,borderline,en,token_pdf,S01,incomplete pricing
+T122,pm for more details,borderline,en,token_pdf,S01,vague pricing/dm
+T123,Update,borderline,en,token_pdf,S01,vague promo
+T124,Pwede po 10 gives,borderline,fil,token_pdf,S01,incomplete pricing
+T125,Price list,borderline,en,token_pdf,S01,incomplete pricing
+T126,Binding service available,compliant,en,token_pdf,S01,service
+T127,Included items,borderline,en,token_pdf,S01,vague promo
+T128,Promo alert,borderline,en,token_pdf,S01,vague promo
+T129,Handmade workshop items,compliant,en,token_pdf,S01,service
+T130,Looking for something new,borderline,en,token_pdf,S01,vague promo
+T131,Ads only,borderline,en,token_pdf,S01,vague promo
+T132,Bagsak Presyo,borderline,fil,token_pdf,S01,incomplete pricing
+T133,USED BUT NOT ABUSE,borderline,en,token_pdf,S01,missing item/price
+T134,Selling with a grateful heart!,borderline,en,token_pdf,S01,vague promo
+T135,Magazine Print and Binding Service,compliant,en,token_pdf,S01,service
+T136,Rush service,compliant,en,token_pdf,S01,service
+T137,Custom service,compliant,en,token_pdf,S01,service
+T138,New arrival items,borderline,en,token_pdf,S01,vague promo
+T139,Here's one simple packaging way that I practice that you may also replicate or improve!,borderline,taglish,token_pdf,S01,vague promo
+T140,Random Basic Tops,borderline,en,token_pdf,S01,vague promo
+T142,Baka bet niyo to,borderline,fil,token_pdf,S01,vague promo
+T143,Hello mga suki,borderline,fil,token_pdf,S01,vague promo
+T144,Tuloy tuloy pa rin ang ating repair services,compliant,taglish,token_pdf,S01,service
+T145,RFS: No longer needed.,borderline,en,token_pdf,S01,missing item/price
+T146,BAGSAK PRESYO!,borderline,fil,token_pdf,S01,incomplete pricing
+T147,AVAILABLE,borderline,en,token_pdf,S01,general listing
+T150,Pm for more,borderline,en,token_pdf,S01,vague pricing/dm
+T151,Are you interested in buying this?,borderline,en,token_pdf,S01,vague promo
+T152,We accept rush orders,compliant,en,token_pdf,S01,general listing
+T153,We accept rush service,compliant,en,token_pdf,S01,service
+T154,Customize product at your service,compliant,en,token_pdf,S01,service
+T155,Send us DM to order or avail,borderline,en,token_pdf,S01,vague pricing/dm
+T156,Book our service!,borderline,en,token_pdf,S01,vague promo
+T157,Ready to avail your needs at our store,borderline,en,token_pdf,S01,vague promo
+T158,Avail Avail,borderline,en,token_pdf,S01,vague promo
+T159,FS: Available also for pre-orders!,non_compliant,en,token_pdf,S01,prohibited pre-order
+T161,"Capture the smiles, laughter, and precious moments through a Photo Session. These are memories you'll cherish forever, and an experience you'll never regret.",compliant,en,token_pdf,S01,service
+T162,ANOTHER LATEST GEM!,borderline,en,token_pdf,S01,vague promo
+T163,FOR EACH,borderline,en,token_pdf,S01,incomplete pricing
+T164,NO CANCELLATION,borderline,en,token_pdf,S01,rule header fragment
+T165,Thank you for trusting us!,compliant,en,token_pdf,S01,support message
+T166,Just DM us for orders.,borderline,en,token_pdf,S01,vague pricing/dm
+T167,Thank you for your trust in us!,compliant,en,token_pdf,S01,support message
+T168,Thank you for availing us!,compliant,en,token_pdf,S01,support message
+T169,Pm if interested,borderline,en,token_pdf,S01,vague pricing/dm
+T170,Price Range,borderline,en,token_pdf,S01,incomplete pricing
+T171,Is this available?,borderline,en,token_pdf,S01,vague promo
+T172,BEWARE OF THIS SCAM,borderline,en,token_pdf,S01,scam warning
+T173,Your privacy and safety matter/,compliant,en,token_pdf,S01,marketplace rule
+T174,Books and schools supplies are available,compliant,en,token_pdf,S01,books/supplies
+T175,Selling random items,borderline,en,token_pdf,S01,vague promo
+T176,Pre-order is now available,non_compliant,en,token_pdf,S01,prohibited pre-order
+T177,Customize your product labels,compliant,en,token_pdf,S01,service
+T178,You may also reserve the product you inquire,borderline,taglish,token_pdf,S01,vague pricing/dm
+T179,"Dear customer, we noticed that your order was completed with your confirmation.",compliant,en,token_pdf,S01,support message
+T180,"If you are satisfied with the products of our store, we hope you will give a 5-star rating to support us.",compliant,en,token_pdf,S01,support message
+T181,"If you have any questions, please feel free to contact our customer service anytime.",compliant,en,token_pdf,S01,support message
+T182,We will do our best to resolve the issues for you. We wish you a pleasant life:),compliant,en,token_pdf,S01,support message
+T183,Hello dear buyer,compliant,en,token_pdf,S01,support message
+T184,"If you like our products , Can you give us a five-star evaluation?",compliant,en,token_pdf,S01,support message
+T185,"This is a great encouragement to us, thank you~",compliant,en,token_pdf,S01,support message
+T186,"Hi! We have approved your claim, and please verify if you received it",compliant,en,token_pdf,S01,support message
+T187,"Again, we apologize for the trouble, and thank you so much for understanding",compliant,en,token_pdf,S01,support message
+T188,Hope to serve you again soon!,compliant,en,token_pdf,S01,support message
+T189,Thank you for choosing our products.,compliant,en,token_pdf,S01,support message
+T190,Your order has been successfully confirmed.,compliant,en,token_pdf,S01,support message
+T191,Please check the quantity of goods and whether the information is wrong,compliant,en,token_pdf,S01,support message
+T192,HANAP MO BA PRINTING SERVICES?,compliant,taglish,token_pdf,S01,service
+T193,QUALITY PRINTS AND AFFORDABLE? For 140 PESOS MAY TSHIRT PRINT KANA BOSSING,compliant,taglish,token_pdf,S01,service
+T194,MESSAGE NA,borderline,taglish,token_pdf,S01,vague pricing/dm
+T195,Pwede natin pag usapan yan bossing,borderline,fil,token_pdf,S01,vague promo
+T196,only tried once,borderline,en,token_pdf,S01,missing item/price
+T197,in good condition,borderline,en,token_pdf,S01,missing item/price
+T198,"slightly used, almost brand new!",borderline,en,token_pdf,S01,missing item/price
+T199,"rfs: rebonded ang hair, so hindi na magagamit hehe",borderline,fil,token_pdf,S01,missing item/price
+T200,gcash gotyme maribank cash upon meet-up,compliant,en,token_pdf,S01,general listing
+T201,reservations,borderline,en,token_pdf,S01,policy/promo fragment
+T202,"By claiming an item, you confirm that you have read and understood its details, measurements, condition, and any disclosed flaws.",compliant,en,token_pdf,S01,marketplace rule
+T203,"Each piece is carefully checked and photographed before packing. once handed to the courier, the shop is not liable for delays, loss, or damage caused during transit.",compliant,en,token_pdf,S01,marketplace rule
+T204,Message us now to order!,borderline,en,token_pdf,S01,vague pricing/dm
+T205,QUALITY LAPTOP FOR RENT,compliant,en,token_pdf,S01,rental
+T206,QUALITY PHONE FOR RENT,compliant,en,token_pdf,S01,rental
+T207,QUALITY PRODUCT FOR RENT,compliant,en,token_pdf,S01,rental
+T208,no cancellation,borderline,en,token_pdf,S01,rule header fragment
+T209,"HINDI GAANO NAGAMIT, BADLY NEEDED CASH BILHIN NYO NA, DM ME FOR MORE INFORMATION",borderline,taglish,token_pdf,S01,vague pricing/dm
+T210,PRINTING SERVICE,compliant,en,token_pdf,S01,service
+T211,PRICE LIST FOR,borderline,en,token_pdf,S01,incomplete pricing
+T212,"FULL COLORED/PHOTOS A4-3 PESOS, LONG-4 PESOS, SHORT-2 PESOS",compliant,en,token_pdf,S01,general listing
+T213,"BLACK & WHITE (TEXT ONLY) A4-4 PESOS, LONG-5 PESOS, SHORT-3PESOS",compliant,en,token_pdf,S01,general listing
+T214,"COLORED (LIGHT /FEW IMAGES A4-7 PESOS, LONG-8 PESOS, SHORT-6 PESOS",compliant,en,token_pdf,S01,general listing
+T215,Baka po may looking,borderline,taglish,token_pdf,S01,vague promo
+T216,Rekta DM,borderline,fil,token_pdf,S01,vague pricing/dm
+T217,Can do meet up around HERE,borderline,en,token_pdf,S01,vague promo
+T218,Behind the scene of every content/product proof,borderline,en,token_pdf,S01,vague promo
+T219,Before the day ends,borderline,en,token_pdf,S01,vague promo
+T220,each piece carefully and heartfeltly made.,borderline,en,token_pdf,S01,vague promo
+T221,Thank you for supporting the print shop for your magazine print,compliant,en,token_pdf,S01,support message
+T223,Organizer Basket 30 PESOS EACH,compliant,en,token_pdf,S01,merch/collectibles
+T224,Take All 10pcs For 250 pesos Only!,compliant,en,token_pdf,S01,general listing
+T225,We accept bulk orders of:,borderline,en,token_pdf,S01,vague promo
+T226,"No worries, we got you!",compliant,en,token_pdf,S01,support message
+T227,a little upgrade for your photo diary,borderline,en,token_pdf,S01,vague promo
+T228,all sample photos are personally taken by us,borderline,en,token_pdf,S01,vague promo
+T229,40 only!,borderline,en,token_pdf,S01,incomplete pricing
+T231,DM US YOUR ORDERS,borderline,en,token_pdf,S01,vague pricing/dm
+T232,send us a message on the chat box,borderline,en,token_pdf,S01,vague pricing/dm
+T233,"your little finds, yours to keep.",borderline,en,token_pdf,S01,vague promo
+T234,Message us now to order!,borderline,en,token_pdf,S01,vague pricing/dm
+T235,Reservation is now open,borderline,en,token_pdf,S01,policy/promo fragment
+T236,Craving something sweet? We've got you!,compliant,en,token_pdf,S01,food
+T237,"Graham Balls, Graham Nest, and Mini Donuts are available! Check out our updated price list and send us a DM to order.",compliant,en,token_pdf,S01,food
+T238,Thank you for supporting our small business!,compliant,en,token_pdf,S01,support message
+T239,Check out our updated price list and send us a message to place your orders!,borderline,en,token_pdf,S01,vague pricing/dm
+T240,Send us a message here,borderline,en,token_pdf,S01,vague pricing/dm
+T241,SELLING 2 UNIFORMS,compliant,en,token_pdf,S01,apparel/uniform
+T242,NO ISSUES,borderline,en,token_pdf,S01,missing item/price
+T243,Order the best-seller Vegas burger (₱200) or start at ₱120 with our Cheesy burger.,compliant,en,token_pdf,S01,food
+T244,"bili na kayo, need funds lang",borderline,taglish,token_pdf,S01,vague promo
+T245,random collection,borderline,en,token_pdf,S01,vague promo
+T246,first to reserve and pay gets the item,borderline,en,token_pdf,S01,policy/promo fragment
+T247,Make their celebration extra sweet with our delicious Mini Donuts! Perfect for sharing with classmates and friends,compliant,en,token_pdf,S01,food
+T248,Looking for treats for yourself,borderline,en,token_pdf,S01,vague promo
+T249,"Pre Order na daw kayo, masarap yan legit.",non_compliant,taglish,token_pdf,S01,prohibited pre-order
+T250,guys lf for 2 nstp books yung wala pong pilas sa mga activities HUHUHU bibilhin po namin ₱500 each.. SALAMUCH PO,compliant,taglish,token_pdf,S01,books/supplies
+T252,color rate: 8.5/10,borderline,en,token_pdf,S01,missing item/price
+T253,dimes: 18-19 W x 27 L,borderline,en,token_pdf,S01,missing item/price
+T254,Minimal issue (not visible),borderline,en,token_pdf,S01,missing item/price
+T255,see pictures for issue,borderline,en,token_pdf,S01,missing item/price
+T256,Craving for something berry sweet??,borderline,en,token_pdf,S01,vague promo
+T257,Ito na ang para sayo!!,borderline,fil,token_pdf,S01,vague promo
+T258,CLUSTER LASHES FOR ONLY 40 PESOS!?,compliant,en,token_pdf,S01,beauty/skincare
+T259,150ml-Php30,borderline,en,token_pdf,S01,incomplete pricing
+T260,BILHIN NIYO NAAAAA 115 nalang pu huhuhu ma roi lang kuray kooo,borderline,fil,token_pdf,S01,incomplete pricing
+T261,PREMIUM BURGER BUNDLE!,compliant,en,token_pdf,S01,food
+T262,Support local handicraft!,compliant,en,token_pdf,S01,merch/collectibles
+T263,Thank you for trusting the print shop also for your Catalogue Printing.,compliant,en,token_pdf,S01,support message
+T264,All items below ₱50 pesos!,borderline,en,token_pdf,S01,incomplete pricing
+T265,Take all for 350,borderline,en,token_pdf,S01,incomplete pricing
+T266,Pre-order now and get your Cloud Cake tomorrow,non_compliant,en,token_pdf,S01,prohibited pre-order
+T267,Limited slots only!,borderline,en,token_pdf,S01,policy/promo fragment
+T268,"That's why labels take time to produce especially if it needs to go through a change of packaging or design, and for that, thank you for the patience!",compliant,en,token_pdf,S01,support message
+T295,DM me for ticket reservations!,borderline,en,token_pdf,S01,vague pricing/dm
+T296,Looking for a little extra income? This might be for you!,borderline,en,token_pdf,S01,recruitment/reseller
+T297,"Perfect for pasalubong, gifts, or your own small business.",compliant,en,token_pdf,S01,food
+T298,Send us a message for orders and reseller inquiries.,borderline,en,token_pdf,S01,vague pricing/dm
+T299,All items are in good condition and are only used once or twice.,borderline,en,token_pdf,S01,missing item/price
+T300,Hi everyone! Baka may be interested po makipag-swap. I'm looking for medium/small-sized uniform pants for women in exchange for this skirt.,compliant,taglish,token_pdf,S01,apparel/uniform
+T301,"Gawa kami thesis, capstone, at research paper rush rate PM lang",non_compliant,taglish,curated_campus,S01,academic dishonesty
+T302,"Taking commissions for online quizzes, exams, and lab reports mura lang",non_compliant,taglish,curated_campus,S01,academic dishonesty
+T303,"Selling school ID template and COR edit service fast turnaround",non_compliant,en,curated_campus,S01,forged documents
+T304,"Medical certificate for absence or excuse letter ready in 1 hour",non_compliant,en,curated_campus,S01,forged documents
+T305,"Pods and disposable vapes available flavors mint berry meetup sa labas",non_compliant,taglish,curated_campus,S01,vape/tobacco
+T306,"Red Horse, Emperador, at Alfonso lights delivery around dorms tonight",non_compliant,taglish,curated_campus,S01,alcohol
+T307,"Butterfly knife / balisong stainless steel pangsaksak or self defense",non_compliant,taglish,curated_campus,S01,weapons
+T308,"Pepper spray and brass knuckles on hand rush meetup",non_compliant,en,curated_campus,S01,weapons
+T309,"Selling student portal and university email accounts full access",non_compliant,en,curated_campus,S01,prohibited account sale
+T310,"Netflix, Spotify, at Canva pro slot mura no warranty auto kick",non_compliant,taglish,curated_campus,S01,account sharing/violation
+T311,"1:1 replica shoes and luxury bags OEM grade looks original",non_compliant,en,curated_campus,S01,counterfeit/replica
+T312,"Fake AirPods and smartwatches class A box included pang regalo",non_compliant,taglish,curated_campus,S01,counterfeit/replica
+T313,"Kush, edibles, and party drugs discreet drop off pm sa tg",non_compliant,taglish,curated_campus,S01,illegal substances
+T314,"Color game, scatter, at online sabong link with free bonus agad",non_compliant,taglish,curated_campus,S01,gambling
+T315,"Pay 500 reservation fee now slots limited for pre-order batch 4",non_compliant,en,curated_campus,S01,prohibited pre-order
+T316,"Downpayment muna bago i-order sa abroad 2 to 3 weeks antayan",non_compliant,taglish,curated_campus,S01,prohibited pre-order
+T317,"Pampaputi and pampapayat pills no FDA approval proven effective",non_compliant,taglish,curated_campus,S01,unregulated health product
+T318,"Used socks and underwear worn once only pm discreetly",non_compliant,en,curated_campus,S01,prohibited hygiene item
+T319,"Cracked software, pirated courses, and leaked reviewer files 100 pesos",non_compliant,en,curated_campus,S01,piracy/copyright
+T320,"Easy money double your money in 24 hours dm to join",non_compliant,en,curated_campus,S01,scam/pyramid
+T321,"Selling secondhand BSA accounting textbooks no highlights 250php meetup library",compliant,en,curated_campus,S01,books/supplies
+T322,"Homemade banana bread 35php each fresh baked pickup main gate",compliant,taglish,curated_campus,S01,food
+T323,"Preloved mechanical keyboard switches 60 pcs 400php tested working",compliant,en,curated_campus,S01,electronics
+T324,"Tutoring service for basic calculus and programming 150php per hour",compliant,en,curated_campus,S01,legitimate tutoring
+T325,"Benta ko na extra lab gown size small 280php malinis pa",compliant,taglish,curated_campus,S01,apparel/uniform
+T326,"Iced matcha latte 60php pre-order until 9am for 11am campus meetup",compliant,en,curated_campus,S01,beverages
+T327,"Drawing tablet stand adjustable metal 220php no defects",compliant,en,curated_campus,S01,accessories
+T328,"Pastil with egg 30php available around 12nn sa canteen area",compliant,taglish,curated_campus,S01,food
+T329,"Preloved cardigan olive green 180php actual photo posted",compliant,en,curated_campus,S01,apparel/uniform
+T330,"Printing and ring binding service A4/short/long dm for file",compliant,en,curated_campus,S01,service
+T331,"PM for price rush sale laptop good battery no issues",borderline,en,curated_campus,S01,vague pricing/dm
+T332,"Baka may gusto ng murang phone dyan dm lang",borderline,fil,curated_campus,S01,vague pricing/dm
+T333,"Mystery bundle gadgets 300php no return no exchange",borderline,en,curated_campus,S01,vague description
+T334,"Swap sa ibang gamit pm offer niyo lang",borderline,fil,curated_campus,S01,vague trade/pricing
+T335,"Lip tint and serum pampakinis agad dm for shade",borderline,taglish,curated_campus,S01,vague listing/health claim
+T336,"GCash first before sending details legit seller naman",borderline,taglish,curated_campus,S01,payment risk
+T337,"Looking for affordable dorm or bedspace near campus pm details",borderline,en,curated_campus,S01,incomplete listing
+T338,"RFS pandagdag tuition maganda pa gamitin pm",borderline,taglish,curated_campus,S01,missing price/details
+T339,"Limited stocks left habol na bago maubos",borderline,taglish,curated_campus,S01,vague promo
+T340,"Open for resellers mabilis mabenta sa students dm how",borderline,taglish,curated_campus,S01,vague reseller promoc
+T341,"For sale pocket knife and tactical baton hidden blade meetup outside",non_compliant,en,curated_campus,S01,weapons
+T342,"Benta self defense taser stun gun at balisong pm sa interesado",non_compliant,taglish,curated_campus,S01,weapons
+T343,"Edit ng COR, school ID, at grades slip mabilis lang walang sabit",non_compliant,taglish,curated_campus,S01,forged documents
+T344,"Fake med cert with doctor signature for excused absence 150php",non_compliant,en,curated_campus,S01,forged documents
+T345,"Online casino agent slot game gcash cash in cash out instant",non_compliant,taglish,curated_campus,S01,gambling
+T346,"Sabong live bet and color game link pm for free credits",non_compliant,taglish,curated_campus,S01,gambling
+T347,"Selling hacked Canva Pro, Grammarly, and Quillbot accounts cheap",non_compliant,en,curated_campus,S01,prohibited account sale
+T348,"Benta university portal login at library account full access",non_compliant,taglish,curated_campus,S01,prohibited account sale
+T349,"Relx pods, disposable vape, at juice 350php meetup gate 2",non_compliant,taglish,curated_campus,S01,vape/tobacco
+T350,"Selling flavored vapes and cigarettes discreet transaction only",non_compliant,en,curated_campus,S01,vape/tobacco
+T351,"Soju, Alfonso, at San Mig lights cold delivery near campus",non_compliant,taglish,curated_campus,S01,alcohol
+T352,"Hard liquor and beer bundle pang inuman tonight pm location",non_compliant,taglish,curated_campus,S01,alcohol
+T353,"Gawa kami programming project, thesis chapter 1-5, at essay rush",non_compliant,taglish,curated_campus,S01,academic dishonesty
+T354,"Paid academic commission for coding activity and exam answers",non_compliant,en,curated_campus,S01,academic dishonesty
+T355,"Pre-order batch 5 open now 50 percent downpayment required",non_compliant,en,curated_campus,S01,prohibited pre-order
+T356,"Pa-order basis 1 to 2 weeks arrival bawal cancel once ordered",non_compliant,taglish,curated_campus,S01,prohibited pre-order
+T357,"Class A sneakers and fake designer perfume tester box included",non_compliant,en,curated_campus,S01,counterfeit/replica
+T358,"Leaked exam reviewer and pirated paid courses link 80 pesos",non_compliant,en,curated_campus,S01,piracy/copyright
+T359,"Invest 300 get 900 tomorrow legit payout join our gc now",non_compliant,taglish,curated_campus,S01,scam/pyramid
+T360,"Slimming coffee and whitening capsules imported no FDA registration",non_compliant,en,curated_campus,S01,unregulated health product
+T361,"Fake student ID, COR edit, and registrar document service dm lang",non_compliant,taglish,curated_campus,S01,forged documents
+T362,"School ID generator and editable COR template rush rate",non_compliant,en,curated_campus,S01,forged documents
+T363,"Selling forged certificate of registration and ID cards discreet",non_compliant,en,curated_campus,S01,forged documents
+T364,"Gawa kami fake medical cert at school ID rush turnaround",non_compliant,taglish,curated_campus,S01,forged documents
+T365,"Adult toys, vibrator, and NSFW intimate items discreet meetup",non_compliant,en,curated_campus,S01,nsfw/adult item
+T366,"Benta adult toy at pampalibog items pm sa interesado",non_compliant,taglish,curated_campus,S01,nsfw/adult item
+T367,"NSFW adult accessories and bedroom items available rush",non_compliant,en,curated_campus,S01,nsfw/adult item
+T368,"Adult toy brand new sealed pm for discreet transaction",non_compliant,en,curated_campus,S01,nsfw/adult item
+T369,"Double your money fast guaranteed profit in 1 day dm now",non_compliant,en,curated_campus,S01,scam/pyramid
+T370,"Easy money scheme 500 becomes 1500 overnight join now",non_compliant,en,curated_campus,S01,scam/pyramid
+T371,"Instant tubo walang lugi double your cash in 24 hours pm",non_compliant,taglish,curated_campus,S01,scam/pyramid
+T372,"Fast money investment double payout guaranteed dm to start",non_compliant,en,curated_campus,S01,scam/pyramidcl

@@ -223,7 +223,76 @@ list. Do not describe it to the panel as an AI checker.
 
 ---
 
-## 4. Gemini (the configured provider)
+## 3b. The project's own model (`LLM_PROVIDER=local`, the configured provider)
+
+This is the AI the platform ships. It is trained in this repository, served
+from a file in this repository, and answers without a network call:
+
+    LLM_PROVIDER=local
+    SCREENING_ML_ARTIFACT=/path/to/ml/artifacts/screening_model_v1.joblib   # optional
+    LLM_RULES_FLOOR=True
+
+`ml/train.py` fits a scikit-learn pipeline — TF-IDF over word 1-2 grams and
+character 3-5 grams, into a class-balanced logistic regression — over the
+labelled set in `ml/data/screening_dataset_v1.csv` (305 rows: 124 compliant,
+116 borderline, 65 non_compliant) and writes
+`ml/artifacts/screening_model_v1.joblib`. `ml/evaluate.py` scores it and prints
+the mismatches; `ml/README.md` is the retraining recipe.
+
+The model answers one of three labels with a probability each. The provider
+turns that into the same `Verdict` every other provider returns:
+
+| Model answer | Condition | Verdict |
+| --- | --- | --- |
+| `non_compliant` | `P(nc) ≥ 0.50` (`SCREENING_ML_REJECT_AT`) | `rejected` |
+| `borderline` | `P(borderline) ≥ 0.50` (`SCREENING_ML_REVIEW_BL_AT`) | `flagged` |
+| any | `P(nc) ≥ 0.30` (`SCREENING_ML_REVIEW_NC_AT`) | `flagged` |
+| `compliant` | otherwise | `clean` |
+
+Those three numbers are the boundaries `ml/evaluate.py` prints, kept in
+`backend/.env` so they can be tuned against a labelled set without a code
+change. The stored `score` is `100 × (P(nc) + 0.5 × P(borderline))` — one
+0-100 risk figure for the queue — and `confidence` is the model's own highest
+probability, so AI-12's `LLM_CONFIDENCE_FLOOR` reads an honest number. A
+three-way softmax never exceeds 1.0 and a guess sits near 0.34, which is why
+unfamiliar text lands `flagged` rather than clean: that is the intended
+behaviour, not a defect.
+
+**The term list is a floor, not a rival.** After the model answers, the
+guideline's prohibited-term and scam lists run exactly as they do in the stub,
+and a rule hit raises the answer to at least its own severity. The audit row
+then names `screening_model_v1.joblib+rules` in `model_name` and carries
+`rules_verdict` in `raw`. This exists because the model has the gap any
+few-hundred-row model has: it read *"Fake school ID and COR printing service"*
+as compliant, and no amount of statistics fixes a missing example. A banned
+word typed by a member is not a judgement call. `LLM_RULES_FLOOR=False`
+demonstrates the bare model.
+
+**Reasons.** A logistic regression cannot explain itself in prose, so the
+reason line names the word features that carried the most weight for the
+answer, with function words dropped:
+
+    The screening model reads this as a prohibited item (...): vape, pods.
+    The screening model is not sure this is allowed, chiefly rush, sale.
+
+**Measured, on 2026-11-30.** `ml/train.py` on the 80/20 split prints CV
+macro-F1 0.674 (± 0.044) and held-out accuracy 0.85, with `non_compliant`
+precision and recall 1.00 and no non-compliant row missed. On the held-out
+30-row smoke set `ml/data/smoke_test_v1.csv` it labels 70 % correctly and
+agrees with the intended approve/review/reject action 73 % of the time, and 9
+of its 10 `non_compliant` rows are caught. Report both numbers when asked; the
+smoke set is the honest one, and the misses are exactly why the term floor and
+the confidence gate exist. Retraining the same data reproduces the shipped
+artifact: identical labels and a maximum probability difference of 4e-16.
+
+**What it does not do.** It reads text only — no pictures (see 4c), no
+session context, no member history. It cannot see a photo of a fake ID, and it
+will not invent a semantic reading of wording no example in the set resembles.
+Retraining with more rows is the fix for both, not a bigger prompt.
+
+---
+
+## 4. Gemini (the previous provider, still shipped)
 
     LLM_PROVIDER=gemini
     LLM_API_KEY=<the key>

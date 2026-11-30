@@ -367,6 +367,35 @@ KEYWORDS_TIMEOUT = float(os.getenv("KEYWORDS_TIMEOUT", "12"))
 SCREENING_CONFIDENCE_FLOOR = float(os.getenv("LLM_CONFIDENCE_FLOOR", "0.7"))
 
 # ---------------------------------------------------------------------------
+# The project's own model (LLM_PROVIDER=local)
+#
+# `ml/train.py` trains a TF-IDF + logistic-regression pipeline over three
+# labels (compliant / borderline / non_compliant) and writes one .joblib file.
+# The artifact is not Python code, so its path is configuration: it lives
+# beside the training scripts at the repository root, and a retrained model
+# replaces the file without touching this file or providers.py.
+#
+# The three numbers are the decision boundaries `ml/evaluate.py` uses, kept in
+# .env so they can be tuned against a labelled set without a code change.
+# ---------------------------------------------------------------------------
+SCREENING_ML_ARTIFACT = Path(
+    os.getenv("SCREENING_ML_ARTIFACT")
+    or (BASE_DIR.parent / "ml" / "artifacts" / "screening_model_v1.joblib")
+)
+# P(non_compliant) at or above this is a rejection (held for a moderator).
+SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.50"))
+# Below it, this much P(non_compliant) is still enough to hold the item.
+SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.30"))
+# A borderline answer holds the item at this confidence.
+SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.50"))
+# The guideline's prohibited-term and scam lists (the administrator's table,
+# AI-10) run beside the model as a floor: a rule hit raises the answer to at
+# least its own severity. A few-hundred-row model has gaps — it read a "Fake
+# school ID" listing as compliant — and a banned word is not a judgement call.
+# `LLM_RULES_FLOOR=False` demonstrates the bare model.
+SCREENING_ML_RULES_FLOOR = env_bool("LLM_RULES_FLOOR", True)
+
+# ---------------------------------------------------------------------------
 # Email
 #
 # Three modes, chosen with EMAIL_MODE in .env:

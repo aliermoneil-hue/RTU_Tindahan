@@ -11,9 +11,13 @@ Boundary rules, and the reason this file is short and boring:
   Everything else — storing it, moving the listing's status, falling back —
   belongs to `apps.screening.services`.
 
-Two providers ship:
+Two providers talk to a network; one does not:
 
   stub    Deterministic rules. No account, no key, no network. The default.
+  local   The project's own scikit-learn model, trained by `ml/train.py`. No
+          account, no key, no network, no vendor: one .joblib file beside the
+          training scripts. Answers a label and its probabilities, which this
+          file turns into a verdict, a score and the terms that moved it.
   gemini  Google Gemini. The model is named in `LLM_MODEL`, never in code,
           because model names are retired without notice: the first name tried
           for this project answered "no longer available to new users" and
@@ -28,6 +32,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -45,6 +50,11 @@ PROHIBITED_TERMS = (
     "pirated",
     "fake id",
     "fake rtu",
+    # AI-14: the campus wording — a forged school ID or certificate of
+    # registration, which is what "fake id" alone missed ("Fake school ID and
+    # COR printing service" matched no phrase and the model called it compliant).
+    "fake school id",
+    "fake cor",
     "cracked copy",
     # Exam answers, answer keys, and help that is academic cheating.
     "answer key",
@@ -564,9 +574,247 @@ class GeminiProvider:
         )
 
 
+# ---------------------------------------------------------------------------
+# The project's own model
+# ---------------------------------------------------------------------------
+
+# Words that carry no signal on their own; a reason line built from them reads
+# like noise to a moderator ("chiefly used, for, sale").
+FUNCTION_WORDS = frozenset(
+    {
+        "and", "the", "for", "with", "you", "your", "are", "was", "this", "that",
+        "from", "have", "has", "but", "not", "all", "any", "can", "our", "out",
+        "ang", "ng", "sa", "na", "at", "ko", "mo", "ka", "po", "lang", "mga",
+    }
+)
+
+# The three labels `ml/train.py` trains on. Their meanings are the guideline's:
+# compliant is an ordinary campus listing, non_compliant is a named violation,
+# borderline is "a person should look at this" (vague pricing, a rush-sale
+# shape, an off-app hint that is not yet a scam pattern).
+ML_LABELS = ("compliant", "borderline", "non_compliant")
+
+# One artifact load per process, keyed by path and re-read when the file is
+# replaced: `train.py` can be re-run while gunicorn serves, and the next item
+# screened picks up the new weights without a restart.
+_ARTIFACTS: dict[str, tuple[float, object]] = {}
+
+
+def load_artifact(path):
+    """Load and cache the joblib pipeline, reloading it when the file changes."""
+    path = Path(path)
+    stamp = path.stat().st_mtime
+    cached = _ARTIFACTS.get(str(path))
+    if cached and cached[0] == stamp:
+        return cached[1]
+    # Imported here, not at module scope: a deployment that only ever runs the
+    # stub should not need scikit-learn installed to start.
+    import joblib
+
+    model = joblib.load(path)
+    _ARTIFACTS[str(path)] = (stamp, model)
+    return model
+
+
+def subject_text(subject) -> str:
+    """The words the model was trained to read: the member's own text.
+
+    Deliberately not `subject.as_text()`, which appends a `Price: 1200` line for
+    the audit row. No training row carried that line, so it is only noise to
+    the vectoriser here.
+    """
+    return " ".join(f"{subject.title} {subject.description}".split())
+
+
+class LocalModelProvider:
+    """The project's own classifier behind the same `screen()` contract.
+
+    `ml/train.py` fits TF-IDF word (1-2) and character (3-5) n-grams into a
+    class-balanced logistic regression. It answers a label and three
+    probabilities; the mapping to a verdict is the same one `ml/evaluate.py`
+    prints, with the boundaries in settings so they can be tuned against a
+    labelled set without a code change:
+
+      P(non_compliant) >= reject_at          -> rejected (still a moderator's call)
+      P(borderline)    >= review_bl_at       -> flagged
+      P(non_compliant) >= review_nc_at       -> flagged
+      otherwise                              -> clean
+
+    A logistic regression cannot explain itself the way a chat model can, so
+    the reasons name the tokens that carried the most weight for the answer.
+    Those are the words a moderator would have looked at anyway.
+    """
+
+    name = "local"
+
+    def __init__(
+        self,
+        artifact=None,
+        reject_at=None,
+        review_nc_at=None,
+        review_bl_at=None,
+        rules_floor=None,
+    ):
+        self.path = Path(artifact or getattr(settings, "SCREENING_ML_ARTIFACT", ""))
+        self.reject_at = _setting(reject_at, "SCREENING_ML_REJECT_AT", 0.50)
+        self.review_nc_at = _setting(review_nc_at, "SCREENING_ML_REVIEW_NC_AT", 0.30)
+        self.review_bl_at = _setting(review_bl_at, "SCREENING_ML_REVIEW_BL_AT", 0.50)
+        self.rules_floor = (
+            bool(getattr(settings, "SCREENING_ML_RULES_FLOOR", True))
+            if rules_floor is None
+            else bool(rules_floor)
+        )
+        self.model_name = self.path.name
+        try:
+            self.model = load_artifact(self.path)
+        except FileNotFoundError:
+            raise ImproperlyConfigured(
+                f"LLM_PROVIDER=local needs a trained model at {self.path}. "
+                "Run `python ml/train.py`, or set SCREENING_ML_ARTIFACT. "
+                "Either way, a missing model must never mean unscreened content."
+            )
+        except ImportError as exc:  # scikit-learn or joblib is not installed
+            raise ImproperlyConfigured(
+                "LLM_PROVIDER=local needs scikit-learn and joblib in the backend "
+                f"environment ({exc}). Install backend/requirements.txt."
+            )
+        self.classes = [str(label) for label in getattr(self.model, "classes_", ())]
+        missing = [label for label in ML_LABELS if label not in self.classes]
+        if missing:
+            raise ImproperlyConfigured(
+                f"The model at {self.path} does not know the label(s) "
+                f"{', '.join(missing)}; it was trained on {', '.join(self.classes)}. "
+                "Retrain it with ml/train.py rather than mapping the gap."
+            )
+
+    def screen(self, item) -> Verdict:
+        subject = as_subject(item)
+        text = subject_text(subject)
+        probabilities = self.model.predict_proba([text])[0]
+        scores = {
+            label: float(score) for label, score in zip(self.classes, probabilities)
+        }
+
+        p_non_compliant = scores["non_compliant"]
+        p_borderline = scores["borderline"]
+        if p_non_compliant >= self.reject_at:
+            verdict = "rejected"
+        elif p_borderline >= self.review_bl_at or p_non_compliant >= self.review_nc_at:
+            verdict = "flagged"
+        else:
+            verdict = "clean"
+
+        # One 0-100 risk number for the queue: a borderline answer counts half,
+        # because it is a request for a human rather than a violation.
+        score = int(round(100 * (p_non_compliant + 0.5 * p_borderline)))
+        # The model's own certainty, so AI-12's floor sees an honest number.
+        # A three-way softmax never exceeds 1.0; a guess near 1/3 is a guess.
+        confidence = max(scores.values())
+
+        model_verdict = Verdict(
+            verdict=verdict,
+            score=min(score, 100),
+            reasons=self._reasons(text, verdict),
+            confidence=min(max(confidence, 0.0), 1.0),
+            provider=self.name,
+            model=self.model_name,
+            raw={"probabilities": {k: round(v, 3) for k, v in scores.items()}},
+        )
+        return self._with_rule_floor(subject, model_verdict)
+
+    def _with_rule_floor(self, subject, model_verdict) -> Verdict:
+        """The guideline's term list is a floor under the model, not a rival.
+
+        A model trained on a few hundred rows has gaps no statistics can cover
+        from that little data — it scored a "Fake school ID" listing compliant
+        because it had seen no example like it. A banned word typed by a member
+        is not a judgement call, so a rule hit raises the answer to at least its
+        own severity and the item is held. The model still supplies the semantic
+        cases (a vape described without the word "vape", a pay-first pattern
+        written in a way the list has never seen). `LLM_RULES_FLOOR=False` shows
+        the bare model.
+        """
+        if not self.rules_floor:
+            return model_verdict
+
+        rules_verdict = StubProvider().screen(subject)
+        rank = {"clean": 0, "flagged": 1, "rejected": 2}
+        model_verdict.raw["rules_verdict"] = rules_verdict.verdict
+        model_verdict.raw["rules_fired"] = len(rules_verdict.reasons)
+        if rank.get(rules_verdict.verdict, 1) <= rank.get(model_verdict.verdict, 1):
+            return model_verdict
+
+        return Verdict(
+            verdict=rules_verdict.verdict,
+            score=max(
+                value
+                for value in (model_verdict.score, rules_verdict.score)
+                if value is not None
+            ),
+            reasons=rules_verdict.reasons,
+            confidence=max(model_verdict.confidence, rules_verdict.confidence),
+            provider=self.name,
+            model=f"{self.model_name}+rules",
+            raw=model_verdict.raw,
+        )
+
+    def _reasons(self, text, verdict) -> list[str]:
+        """The tokens that decided this answer, in the moderator's language."""
+        terms = self._terms(text, verdict)
+        if verdict == "rejected":
+            detail = f": {', '.join(terms)}." if terms else "."
+            return [
+                "The screening model reads this as a prohibited item"
+                " (counterfeit, exam help, weapon, drug, vape, alcohol or a scam)"
+                + detail
+            ]
+        if verdict == "flagged":
+            detail = f", chiefly {', '.join(terms)}" if terms else ""
+            return [f"The screening model is not sure this is allowed{detail}."]
+        return ["The screening model reads this as an ordinary campus listing."]
+
+    def _terms(self, text, verdict, limit=3) -> list[str]:
+        """Top-weighted word features for `verdict`, for the reason line."""
+        label = {"rejected": "non_compliant", "flagged": "borderline"}.get(
+            verdict, "compliant"
+        )
+        try:
+            features = self.model.named_steps["features"]
+            clf = self.model.named_steps["clf"]
+            weights = clf.coef_[self.classes.index(label)]
+            row = features.transform([text]).multiply(weights).tocsr()
+            names = list(features.get_feature_names_out())
+        except Exception:  # noqa: BLE001 - an explanation is optional, a verdict is not
+            return []
+
+        picked: list[str] = []
+        for column in row.indices[row.data.argsort()[::-1]]:
+            weight = row[0, column]
+            if weight <= 0:
+                break
+            name = names[column]
+            if not name.startswith("word_"):
+                continue  # character n-grams are substrings, not words
+            term = name.split("__", 1)[-1]
+            if len(term) < 3 or term in picked or term in FUNCTION_WORDS:
+                continue
+            picked.append(term)
+            if len(picked) == limit:
+                break
+        return picked
+
+
+def _setting(explicit, name, default):
+    """An explicit argument, else the Django setting, else the documented default."""
+    if explicit is not None:
+        return float(explicit)
+    return float(getattr(settings, name, default))
+
+
 PROVIDERS = {
     "stub": StubProvider,
     "gemini": GeminiProvider,
+    "local": LocalModelProvider,
 }
 
 

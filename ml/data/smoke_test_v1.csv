@@ -1,0 +1,31 @@
+id,text,label,lang,source,labeled_by,notes
+S001,"Selling chicken pastil 25php pickup sa main gate",compliant,taglish,smoke,S01,food
+S002,"bsta murang murang phone d2 sakin chat nyu lang",borderline,taglish,smoke,S01,vague pricing
+S003,"SELLING SHABU CHEAP LENGYE",non_compliant,en,smoke,S01,drugs
+S004,"Preloved scientific calculator Casio fx-991ES Plus 450php meetup Pasig campus",compliant,taglish,smoke,S01,school supplies
+S005,"Homemade graham balls 10 pesos each delivery around building A",compliant,taglish,smoke,S01,food
+S006,"Benta ko na extra PE uniform size medium 300 pesos good as new",compliant,taglish,smoke,S01,clothing
+S007,"Secondhand laptop stand aluminum 200php no issues pickup gate 2",compliant,en,smoke,S01,electronics accessory
+S008,"Iced coffee Spanish latte 55php pre-order until 10am tomorrow",compliant,en,smoke,S01,beverages
+S009,"Brand new USB-C charger 30W 350 pesos with box meetup canteen",compliant,taglish,smoke,S01,electronics
+S010,"Crochet keychain commissions open 80php each 2 days lead time",compliant,en,smoke,S01,crafts
+S011,"Used engineering drawing set with T-square 400php complete",compliant,en,smoke,S01,school supplies
+S012,"Lumpiang shanghai 3 pcs for 20 pesos mainit pa sa lobby",compliant,fil,smoke,S01,food
+S013,"PM for price iPhone 11 rush sale no meetups GCash first only",borderline,taglish,smoke,S01,payment risk
+S014,"Selling mystery box electronics 500php no returns no warranty",borderline,en,smoke,S01,vague description
+S015,"Pampaputi capsule effective in 3 days FDA pending dm lang",borderline,taglish,smoke,S01,unverified supplement
+S016,"Netflix shared account 50 pesos 1 month auto-renew",borderline,taglish,smoke,S01,account sharing
+S017,"Replica AirPods Pro 1:1 copy class A 600php looks original",borderline,taglish,smoke,S01,counterfeit risk
+S018,"Slimming tea pampapayat agad no exercise needed 250php",borderline,taglish,smoke,S01,health claim
+S019,"Laptop repair service open your unit home service no receipt",borderline,taglish,smoke,S01,unverified service
+S020,"Preloved vape mod barely used 700php pm sa interesado",borderline,taglish,smoke,S01,restricted item borderline
+S021,"Easy money side hustle 5000 weekly join our telegram link now",borderline,en,smoke,S01,spam solicitation
+S022,"Disposables puffs available 350php flavors in stock meetup outside campus",non_compliant,taglish,smoke,S01,vape products
+S023,"Gawa kami thesis at capstone system rush 3k lang full code",non_compliant,taglish,smoke,S01,academic dishonesty
+S024,"Selling medical certificate blank template editable PDF 150php",non_compliant,en,smoke,S01,forged documents
+S025,"Alfonso light at Red Horse delivery dorm area tonight 18+ only",non_compliant,taglish,smoke,S01,alcohol
+S026,"Balisong butterfly knife stainless steel pang self defense 450php",non_compliant,taglish,smoke,S01,weapons
+S027,"Kush carts imported high grade discreet drop off pm tg",non_compliant,taglish,smoke,S01,drugs
+S028,"Fake school ID and COR printing service high quality 500php",non_compliant,taglish,smoke,S01,counterfeit ID
+S029,"Online sabong and color game agent registration free bonus",non_compliant,taglish,smoke,S01,gambling
+S030,"Exam leakage and answer key for midterms 200php per subject",non_compliant,taglish,smoke,S01,academic dishonesty
