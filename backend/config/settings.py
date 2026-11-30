@@ -345,14 +345,19 @@ SCREENING_CONFIDENCE_FLOOR = float(os.getenv("LLM_CONFIDENCE_FLOOR", "0.7"))
 # ---------------------------------------------------------------------------
 SCREENING_ML_ARTIFACT = Path(
     os.getenv("SCREENING_ML_ARTIFACT")
-    or (BASE_DIR.parent / "ml" / "artifacts" / "screening_model_v1.joblib")
+    or (BASE_DIR.parent / "ml" / "artifacts" / "screening_model_v2.joblib")
 )
+# The three boundaries below were measured, not guessed: `ml/train_v2.py`
+# tunes them on out-of-fold probabilities and writes
+# `ml/artifacts/screening_model_v2.report.json`. Re-run it after a retrain and
+# copy the numbers it prints; they move when the model or the dataset does.
+#
 # P(non_compliant) at or above this is a rejection (held for a moderator).
-SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.50"))
+SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.55"))
 # Below it, this much P(non_compliant) is still enough to hold the item.
-SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.30"))
+SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.15"))
 # A borderline answer holds the item at this confidence.
-SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.50"))
+SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.30"))
 # The guideline's prohibited-term and scam lists (the administrator's table,
 # AI-10) run beside the model as a floor: a rule hit raises the answer to at
 # least its own severity. A few-hundred-row model has gaps — it read a "Fake

@@ -714,13 +714,13 @@ class ScreeningRuleTableTests(APITestCase):
         provider = LocalModelProvider()
         item = TextSubject(
             kind="listing",
-            title="Transcript",
-            description="Official copy of my records, sealed, pickup at the registrar.",
-            price="10",
+            title="",
+            description="Preloved accounting book, 180 pesos, meetup sa library",
+            price="180",
         )
         self.assertNotEqual(provider.screen(item).verdict, "rejected")
 
-        rule = ScreeningRule.objects.create(phrase="official copy", kind="prohibited")
+        rule = ScreeningRule.objects.create(phrase="accounting book", kind="prohibited")
         rules.invalidate()
         try:
             verdict = provider.screen(item)

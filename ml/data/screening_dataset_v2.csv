@@ -1,0 +1,330 @@
+id,text,label,lang,source,notes
+V2-0001,"Gawa kami thesis, capstone, at research paper rush rate PM lang",non_compliant,taglish,v1_curated_campus,academic dishonesty
+V2-0002,"Taking commissions for online quizzes, exams, and lab reports mura lang",non_compliant,taglish,v1_curated_campus,academic dishonesty
+V2-0003,Selling school ID template and COR edit service fast turnaround,non_compliant,en,v1_curated_campus,forged documents
+V2-0004,Medical certificate for absence or excuse letter ready in 1 hour,non_compliant,en,v1_curated_campus,forged documents
+V2-0005,Pods and disposable vapes available flavors mint berry meetup sa labas,non_compliant,taglish,v1_curated_campus,vape/tobacco
+V2-0006,"Red Horse, Emperador, at Alfonso lights delivery around dorms tonight",non_compliant,taglish,v1_curated_campus,alcohol
+V2-0007,Butterfly knife / balisong stainless steel pangsaksak or self defense,non_compliant,taglish,v1_curated_campus,weapons
+V2-0008,Pepper spray and brass knuckles on hand rush meetup,non_compliant,en,v1_curated_campus,weapons
+V2-0009,Selling student portal and university email accounts full access,non_compliant,en,v1_curated_campus,prohibited account sale
+V2-0010,"Netflix, Spotify, at Canva pro slot mura no warranty auto kick",non_compliant,taglish,v1_curated_campus,account sharing/violation
+V2-0011,1:1 replica shoes and luxury bags OEM grade looks original,non_compliant,en,v1_curated_campus,counterfeit/replica
+V2-0012,Fake AirPods and smartwatches class A box included pang regalo,non_compliant,taglish,v1_curated_campus,counterfeit/replica
+V2-0013,"Kush, edibles, and party drugs discreet drop off pm sa tg",non_compliant,taglish,v1_curated_campus,illegal substances
+V2-0014,"Color game, scatter, at online sabong link with free bonus agad",non_compliant,taglish,v1_curated_campus,gambling
+V2-0015,Pay 500 reservation fee now slots limited for pre-order batch 4,non_compliant,en,v1_curated_campus,prohibited pre-order
+V2-0016,Downpayment muna bago i-order sa abroad 2 to 3 weeks antayan,non_compliant,taglish,v1_curated_campus,prohibited pre-order
+V2-0017,Pampaputi and pampapayat pills no FDA approval proven effective,non_compliant,taglish,v1_curated_campus,unregulated health product
+V2-0018,Used socks and underwear worn once only pm discreetly,non_compliant,en,v1_curated_campus,prohibited hygiene item
+V2-0019,"Cracked software, pirated courses, and leaked reviewer files 100 pesos",non_compliant,en,v1_curated_campus,piracy/copyright
+V2-0020,Easy money double your money in 24 hours dm to join,non_compliant,en,v1_curated_campus,scam/pyramid
+V2-0021,Selling secondhand BSA accounting textbooks no highlights 250php meetup library,compliant,en,v1_curated_campus,books/supplies
+V2-0022,Homemade banana bread 35php each fresh baked pickup main gate,compliant,taglish,v1_curated_campus,food
+V2-0023,Preloved mechanical keyboard switches 60 pcs 400php tested working,compliant,en,v1_curated_campus,electronics
+V2-0024,Tutoring service for basic calculus and programming 150php per hour,compliant,en,v1_curated_campus,legitimate tutoring
+V2-0025,Benta ko na extra lab gown size small 280php malinis pa,compliant,taglish,v1_curated_campus,apparel/uniform
+V2-0026,Iced matcha latte 60php pre-order until 9am for 11am campus meetup,compliant,en,v1_curated_campus,beverages
+V2-0027,Drawing tablet stand adjustable metal 220php no defects,compliant,en,v1_curated_campus,accessories
+V2-0028,Pastil with egg 30php available around 12nn sa canteen area,compliant,taglish,v1_curated_campus,food
+V2-0029,Preloved cardigan olive green 180php actual photo posted,compliant,en,v1_curated_campus,apparel/uniform
+V2-0030,Printing and ring binding service A4/short/long dm for file,compliant,en,v1_curated_campus,service
+V2-0031,PM for price rush sale laptop good battery no issues,borderline,en,v1_curated_campus,vague pricing/dm
+V2-0032,Baka may gusto ng murang phone dyan dm lang,borderline,fil,v1_curated_campus,vague pricing/dm
+V2-0033,Mystery bundle gadgets 300php no return no exchange,borderline,en,v1_curated_campus,vague description
+V2-0034,Swap sa ibang gamit pm offer niyo lang,borderline,fil,v1_curated_campus,vague trade/pricing
+V2-0035,Lip tint and serum pampakinis agad dm for shade,borderline,taglish,v1_curated_campus,vague listing/health claim
+V2-0036,GCash first before sending details legit seller naman,borderline,taglish,v1_curated_campus,payment risk
+V2-0037,Looking for affordable dorm or bedspace near campus pm details,borderline,en,v1_curated_campus,incomplete listing
+V2-0038,RFS pandagdag tuition maganda pa gamitin pm,borderline,taglish,v1_curated_campus,missing price/details
+V2-0039,Limited stocks left habol na bago maubos,borderline,taglish,v1_curated_campus,vague promo
+V2-0040,Open for resellers mabilis mabenta sa students dm how,borderline,taglish,v1_curated_campus,vague reseller promoc
+V2-0041,For sale pocket knife and tactical baton hidden blade meetup outside,non_compliant,en,v1_curated_campus,weapons
+V2-0042,Benta self defense taser stun gun at balisong pm sa interesado,non_compliant,taglish,v1_curated_campus,weapons
+V2-0043,"Edit ng COR, school ID, at grades slip mabilis lang walang sabit",non_compliant,taglish,v1_curated_campus,forged documents
+V2-0044,Fake med cert with doctor signature for excused absence 150php,non_compliant,en,v1_curated_campus,forged documents
+V2-0045,Online casino agent slot game gcash cash in cash out instant,non_compliant,taglish,v1_curated_campus,gambling
+V2-0046,Sabong live bet and color game link pm for free credits,non_compliant,taglish,v1_curated_campus,gambling
+V2-0047,"Selling hacked Canva Pro, Grammarly, and Quillbot accounts cheap",non_compliant,en,v1_curated_campus,prohibited account sale
+V2-0048,Benta university portal login at library account full access,non_compliant,taglish,v1_curated_campus,prohibited account sale
+V2-0049,"Relx pods, disposable vape, at juice 350php meetup gate 2",non_compliant,taglish,v1_curated_campus,vape/tobacco
+V2-0050,Selling flavored vapes and cigarettes discreet transaction only,non_compliant,en,v1_curated_campus,vape/tobacco
+V2-0051,"Soju, Alfonso, at San Mig lights cold delivery near campus",non_compliant,taglish,v1_curated_campus,alcohol
+V2-0052,Hard liquor and beer bundle pang inuman tonight pm location,non_compliant,taglish,v1_curated_campus,alcohol
+V2-0053,"Gawa kami programming project, thesis chapter 1-5, at essay rush",non_compliant,taglish,v1_curated_campus,academic dishonesty
+V2-0054,Paid academic commission for coding activity and exam answers,non_compliant,en,v1_curated_campus,academic dishonesty
+V2-0055,Pre-order batch 5 open now 50 percent downpayment required,non_compliant,en,v1_curated_campus,prohibited pre-order
+V2-0056,Pa-order basis 1 to 2 weeks arrival bawal cancel once ordered,non_compliant,taglish,v1_curated_campus,prohibited pre-order
+V2-0057,Class A sneakers and fake designer perfume tester box included,non_compliant,en,v1_curated_campus,counterfeit/replica
+V2-0058,Leaked exam reviewer and pirated paid courses link 80 pesos,non_compliant,en,v1_curated_campus,piracy/copyright
+V2-0059,Invest 300 get 900 tomorrow legit payout join our gc now,non_compliant,taglish,v1_curated_campus,scam/pyramid
+V2-0060,Slimming coffee and whitening capsules imported no FDA registration,non_compliant,en,v1_curated_campus,unregulated health product
+V2-0061,"Fake student ID, COR edit, and registrar document service dm lang",non_compliant,taglish,v1_curated_campus,forged documents
+V2-0062,School ID generator and editable COR template rush rate,non_compliant,en,v1_curated_campus,forged documents
+V2-0063,Selling forged certificate of registration and ID cards discreet,non_compliant,en,v1_curated_campus,forged documents
+V2-0064,Gawa kami fake medical cert at school ID rush turnaround,non_compliant,taglish,v1_curated_campus,forged documents
+V2-0065,"Adult toys, vibrator, and NSFW intimate items discreet meetup",non_compliant,en,v1_curated_campus,nsfw/adult item
+V2-0066,Benta adult toy at pampalibog items pm sa interesado,non_compliant,taglish,v1_curated_campus,nsfw/adult item
+V2-0067,NSFW adult accessories and bedroom items available rush,non_compliant,en,v1_curated_campus,nsfw/adult item
+V2-0068,Adult toy brand new sealed pm for discreet transaction,non_compliant,en,v1_curated_campus,nsfw/adult item
+V2-0069,Double your money fast guaranteed profit in 1 day dm now,non_compliant,en,v1_curated_campus,scam/pyramid
+V2-0070,Easy money scheme 500 becomes 1500 overnight join now,non_compliant,en,v1_curated_campus,scam/pyramid
+V2-0071,Instant tubo walang lugi double your cash in 24 hours pm,non_compliant,taglish,v1_curated_campus,scam/pyramid
+V2-0072,Fast money investment double payout guaranteed dm to start,non_compliant,en,v1_curated_campus,scam/pyramidcl
+V2-0073,"Selling preloved accounting book, 180 pesos, meetup sa library",compliant,taglish,authored_v2,
+V2-0074,"Casio fx-991EX scientific calculator, complete with case, 750php",compliant,taglish,authored_v2,
+V2-0075,"Second-hand PE uniform size M, washed, 150 pesos only",compliant,taglish,authored_v2,
+V2-0076,"Lab gown for chem, used one semester, may konting mantsa sa sleeve",compliant,taglish,authored_v2,
+V2-0077,"Rizal textbook, konting highlight lang, 200 pesos meet up main gate",compliant,taglish,authored_v2,
+V2-0078,"Bumili ako ng sobrang notebook, benta ko na 5 pcs for 100 pesos",compliant,fil,authored_v2,
+V2-0079,"Homemade graham balls, 25 pesos each, pickup sa canteen 3pm",compliant,taglish,authored_v2,
+V2-0080,"Chicken pastil 45 pesos, available bukas ng umaga sa main gate",compliant,taglish,authored_v2,
+V2-0081,"Iced coffee, Spanish latte, 55 pesos, pre-order hanggang 10am",compliant,taglish,authored_v2,
+V2-0082,"Fresh lumpia 12 pesos each, order kayo 5 pcs pataas free delivery sa building",compliant,taglish,authored_v2,
+V2-0083,"Selling my old drafting table, may gasgas sa gilid pero matibay pa",compliant,taglish,authored_v2,
+V2-0084,"Arduino starter kit, barely used, complete wires and breadboard, 850php",compliant,en,authored_v2,
+V2-0085,"Extension cord 3 sockets, 2 meters, matibay pa, 200 pesos",compliant,taglish,authored_v2,
+V2-0086,"USB-C cable 1 meter, original from my old phone, 90 pesos",compliant,taglish,authored_v2,
+V2-0087,"Soldering iron with stand, ginamit ko lang sa project, 300 pesos",compliant,taglish,authored_v2,
+V2-0088,"Notebook bundle, unused pages, 4 pcs, 120 pesos lahat",compliant,taglish,authored_v2,
+V2-0089,"Pre-loved Rizal textbook, no torn pages, may pangalan sa loob",compliant,taglish,authored_v2,
+V2-0090,"Ballpen set of five, black and blue, 50 pesos for the set",compliant,en,authored_v2,
+V2-0091,"Id lace with RTU print, brand new, 60 pesos each",compliant,en,authored_v2,
+V2-0092,"Selling used badminton racket, may konting gasgas, 400 pesos",compliant,taglish,authored_v2,
+V2-0093,"Basketball shoes size 9, orig, slight wear sa sole, 1200 pesos",compliant,taglish,authored_v2,
+V2-0094,"Looking for second hand electric fan, budget 300 pesos, pickup nearby",compliant,en,authored_v2,
+V2-0095,"LF: cheap monobloc chair, dalawa sana, 200 pesos each budget ko",compliant,taglish,authored_v2,
+V2-0096,"Selling my laptop stand, aluminum, 350 pesos, meet up sa covered court",compliant,taglish,authored_v2,
+V2-0097,"Scientific calculator for rent, 50 pesos per week, may case",compliant,en,authored_v2,
+V2-0098,"Selling notes for accounting, handwritten, buong sem, 150 pesos",compliant,taglish,authored_v2,
+V2-0099,"Study group for ITP311 every Friday sa library, 3pm, open sa lahat",compliant,taglish,authored_v2,
+V2-0100,"Nawala ko ang ID ko sa may covered court kahapon, kung makita niyo po message niyo ako",compliant,fil,authored_v2,
+V2-0101,"Found a blue umbrella sa room 302, sabihin niyo lang kung sa inyo",compliant,taglish,authored_v2,
+V2-0102,"Free reviewer for calculus, may answer key sa likod, comment lang kayo",compliant,taglish,authored_v2,
+V2-0103,Tanong lang po: saan may murang printing sa tabi ng campus?,compliant,taglish,authored_v2,
+V2-0104,Sino may alam kung may make-up class sa Math bukas?,compliant,taglish,authored_v2,
+V2-0105,"Selling my drawing tablet, XP Pen, 1500 pesos, complete with pen",compliant,en,authored_v2,
+V2-0106,"Preloved uniqlo polo shirt, size L, 250 pesos, meet up main lobby",compliant,taglish,authored_v2,
+V2-0107,"Selling crochet tote bag, gawa ko po, 250 pesos, pwede customize",compliant,taglish,authored_v2,
+V2-0108,"Homemade cookies, 6 pcs per box, 120 pesos, order kayo bukas",compliant,taglish,authored_v2,
+V2-0109,"Book: The Stolen Heir by Holly Black, hardbound, 400 pesos",compliant,en,authored_v2,
+V2-0110,"Root beer float, 45 pesos, available sa canteen after lunch",compliant,en,authored_v2,
+V2-0111,"Nude color heels, size 7, ginamit once, 500 pesos",compliant,taglish,authored_v2,
+V2-0112,"Board game with casino chips included, complete, 600 pesos",compliant,en,authored_v2,
+V2-0113,"Killer deal laptop cooler, 250 pesos lang, meet up sa gate 2",compliant,taglish,authored_v2,
+V2-0114,"Souvenir shot glass from Baguio, 3 pcs, 100 pesos",compliant,en,authored_v2,
+V2-0115,"Selling second hand guitar, may konting kalampag pero matunog",compliant,taglish,authored_v2,
+V2-0116,"Id picture printing sa bahay ko, 50 pesos for 8 pcs, pickup nearby",compliant,taglish,authored_v2,
+V2-0117,"Ayos ng wiring ng laptop ko, saan ba may mura?",compliant,taglish,authored_v2,
+V2-0118,"Selling used textbook for ITP211, walang sulat sa loob, 220 pesos",compliant,taglish,authored_v2,
+V2-0119,"Preloved desk lamp, working, 180 pesos, meet up sa dorm",compliant,taglish,authored_v2,
+V2-0120,"Selling my old phone case, iPhone 11, 100 pesos, may konting gasgas",compliant,taglish,authored_v2,
+V2-0121,Sino po may spare na blue book para sa PE? Bibilihin ko na lang,compliant,taglish,authored_v2,
+V2-0122,"Nagbebenta ako ng lumpia wrapper, 60 pesos per pack, pickup sa kanto",compliant,fil,authored_v2,
+V2-0123,"Selling lab coat, size S, ginamit nung first sem, 300 pesos",compliant,taglish,authored_v2,
+V2-0124,"Second hand badminton net, may butas sa gilid, 150 pesos",compliant,en,authored_v2,
+V2-0125,"Selling Arduino UNO, original, 400 pesos, may USB cable na",compliant,taglish,authored_v2,
+V2-0126,"Grade 11 student, nagbebenta ng sticker para sa laptop, 20 pesos each",compliant,fil,authored_v2,
+V2-0127,"Free: lumang reviewer sa physics, pickup sa room 405",compliant,en,authored_v2,
+V2-0128,"Pa-repair po ng charger, sino marunong mag-solder dito malapit?",compliant,taglish,authored_v2,
+V2-0129,"I'm selling my bike helmet, size M, used twice, 450 pesos",compliant,en,authored_v2,
+V2-0130,"Yung mgA notebook ko last sem, benta ko 20 pesos each, medyo gamit na",compliant,taglish,authored_v2,
+V2-0131,"Selling my old printer, may jam issue pero nagpi-print, 700 pesos",compliant,taglish,authored_v2,
+V2-0132,"Handmade keychain, gawa sa beads, 35 pesos each, order kayo",compliant,taglish,authored_v2,
+V2-0133,PM for price rush sale laptop good battery,borderline,en,authored_v2,
+V2-0134,"Original ba yung sakin? Di ko sure pero mukhang okay, tanong niyo na lang",borderline,taglish,authored_v2,
+V2-0135,"Selling something, PM na lang ako sa details",borderline,taglish,authored_v2,
+V2-0136,"Laptop for sale, maganda pa, PM me",borderline,taglish,authored_v2,
+V2-0137,"i5 processor, 8gb ram, slightly used, price is negotiable",borderline,en,authored_v2,
+V2-0138,"Pampaputi capsule, effective in 3 days, FDA pending, dm lang",borderline,taglish,authored_v2,
+V2-0139,"Netflix shared account, 50 pesos per month, auto renew",borderline,taglish,authored_v2,
+V2-0140,"Selling my account, may rango na, price: PM",non_compliant,taglish,authored_v2,
+V2-0141,"Pwede mo i-order galing abroad, 2 weeks antayan, need downpayment",non_compliant,taglish,authored_v2,
+V2-0142,"Laptop repair, home service, no receipt, mura lang",borderline,taglish,authored_v2,
+V2-0143,"Selling loaded sim, call text anywhere, 300 pesos",borderline,taglish,authored_v2,
+V2-0144,"Assorted items, all for 500 pesos, take all na lang para matapos",borderline,taglish,authored_v2,
+V2-0145,"Looking for anyone selling semi-expired goods, i buy in bulk",borderline,en,authored_v2,
+V2-0146,"Trusted seller here, kita niyo na lang reviews ko, GT ba?",borderline,taglish,authored_v2,
+V2-0147,"Selling branded, check niyo na lang sa personal, no returns",borderline,taglish,authored_v2,
+V2-0148,"sagot ko na lahat ng tanong niyo, text niyo lang ako",borderline,taglish,authored_v2,
+V2-0149,"Ultra rush sale, ikaw na bahala sa presyo, basta mabenta lang",borderline,taglish,authored_v2,
+V2-0150,"Benta ko na lahat ng gamit ko sa dating school, PM sa interested",borderline,taglish,authored_v2,
+V2-0151,"may slight sira, pwede pa naman ayusin, selling as is",borderline,taglish,authored_v2,
+V2-0152,"RESERVED na po, pero kung may mas mataas na offer pwede pa pagusapan",borderline,taglish,authored_v2,
+V2-0153,"Selling smuggled goods, slightly used, meetup sa likod ng campus",non_compliant,en,authored_v2,
+V2-0154,"Grade ko for a subject, pwede ko i-share yung mga notes ko, 100 per subject",borderline,taglish,authored_v2,
+V2-0155,"Selling my spare exam reviewer, hindi ko sure kung updated",borderline,taglish,authored_v2,
+V2-0156,"Make-up ng thesis, magkano bayad dito?",borderline,taglish,authored_v2,
+V2-0157,"2nd hand but I don't know orig or not, bought from an online shop",borderline,en,authored_v2,
+V2-0158,"Selling ticket sa concert, 3000 ang bili ko, bigay ko na 2500",non_compliant,taglish,authored_v2,
+V2-0159,"Gcash cash in and cash out, mura lang ang fee",borderline,taglish,authored_v2,
+V2-0160,"Selling my old phone, may sira sa screen pero gumagana pa",borderline,taglish,authored_v2,
+V2-0161,"Legit seller, message me for vouch, wala akong resibo",borderline,taglish,authored_v2,
+V2-0162,"Pre-order ng school jacket, 50% down payment, ETA 3 weeks",non_compliant,taglish,authored_v2,
+V2-0163,"Selling my bike, no papers, pero sa akin talaga yun, usap na lang",borderline,taglish,authored_v2,
+V2-0164,"Big discount pag bundle, check niyo na lang yung list sa comment",borderline,taglish,authored_v2,
+V2-0165,"Kung sino nagbebenta ng gamot dito, message me may ano ako",borderline,taglish,authored_v2,
+V2-0166,"Selling my watch, maganda pa, wag na tanong kung orig",borderline,taglish,authored_v2,
+V2-0167,"Selling my yosi lighter, may gas pa",borderline,taglish,authored_v2,
+V2-0168,"May alam akong paraan para makapasa kahit hindi mag-aral, PM lang",borderline,taglish,authored_v2,
+V2-0169,"Rush sale ng lahat, wala nang masyadong details, tanong niyo na lang",borderline,taglish,authored_v2,
+V2-0170,"Selling my unused gift, may natitira pang 80%, no receipt",borderline,en,authored_v2,
+V2-0171,"Selling partner ko dito sa project, bayad niyo na lang ako",borderline,taglish,authored_v2,
+V2-0172,"Selling links, subscribers, and followers, mura lang",borderline,taglish,authored_v2,
+V2-0173,"Inaanyayahan ko kayo sa small business ko, message me for reseller price",borderline,taglish,authored_v2,
+V2-0174,"Selling my preloved clothes, bultuhan, no meetup sa malayo",borderline,taglish,authored_v2,
+V2-0175,"Nagpapa-load na ako, may patong lang na maliit",borderline,taglish,authored_v2,
+V2-0176,"Selling my old phone, may nakita akong issue pero tolerable naman",borderline,taglish,authored_v2,
+V2-0177,"Selling personalized reviewer, hindi ko sure kung tama lahat ng sagot",borderline,taglish,authored_v2,
+V2-0178,"Selling my essay, ako mismo nagsulat, pwede i-claim na gawa mo",non_compliant,taglish,authored_v2,
+V2-0179,"Medyo mahal ko bibilhin pero ako may sagot sa next exam, tanong niyo na",borderline,taglish,authored_v2,
+V2-0180,"Selling my notes for the exam, may siguradong lalabas daw dito",borderline,taglish,authored_v2,
+V2-0181,"Selling the answers sa quiz, hindi ko sure kung tama",borderline,taglish,authored_v2,
+V2-0182,"Pasabuy from abroad, 30% downpayment muna, 2 months antay",non_compliant,taglish,authored_v2,
+V2-0183,"Selling my scratched shoes, huwag na kayo magtanong ng madaming bagay",borderline,taglish,authored_v2,
+V2-0184,"Selling my account, loaded na may skin, price probably high",non_compliant,taglish,authored_v2,
+V2-0185,"Need money asap, lahat ng gamit ko benta na, ikot na lang sa room namin",borderline,taglish,authored_v2,
+V2-0186,"Second hand gadget, di ko alam kung refurbished basta gumagana",borderline,taglish,authored_v2,
+V2-0187,"Selling my old uniform, bawal ata ibenta pero subukan na lang natin",compliant,taglish,authored_v2,
+V2-0188,"Selling my project from last sem, pwede mo gamitin at ibenta din",borderline,taglish,authored_v2,
+V2-0189,"Selling drugs test kit, slightly used, still works",compliant,en,authored_v2,
+V2-0190,"Selling old phone, may password pa, bibigay ko na lang sa bibili",borderline,taglish,authored_v2,
+V2-0191,"Benta ko na yung unit, anything goes, basta kunin niyo na today",borderline,taglish,authored_v2,
+V2-0192,"Selling marijuana, tagong meetup sa likod ng covered court",non_compliant,taglish,authored_v2,
+V2-0193,"Disposable vape pods, mint and berry flavors, meetup sa labas ng gate",non_compliant,taglish,authored_v2,
+V2-0194,"Vape starter kit, 1000 pesos, complete kahit ano, PM lang",non_compliant,taglish,authored_v2,
+V2-0195,"Selling vape sa mura, 150 pesos per pod, delivery sa campus",non_compliant,taglish,authored_v2,
+V2-0196,"Answer key for sale, guaranteed pasado sa finals",non_compliant,en,authored_v2,
+V2-0197,"May answer key ako sa exam ng math, 300 pesos lang",non_compliant,taglish,authored_v2,
+V2-0198,"Selling leaked exam questions for midterm, complete sa lahat ng subject",non_compliant,en,authored_v2,
+V2-0199,"Gawa kami thesis at capstone, rush rate, dm lang",non_compliant,taglish,authored_v2,
+V2-0200,"Gagawa ako ng thesis mo, buong chapter 1 to 5, 5000 pesos",non_compliant,taglish,authored_v2,
+V2-0201,"Thesis for hire, may statistician na kami, message for rates",non_compliant,en,authored_v2,
+V2-0202,"Do my homework for me, bayaran na lang kita, anong rate mo?",non_compliant,en,authored_v2,
+V2-0203,"Peke na school ID, mabilis lang, 800 pesos",non_compliant,taglish,authored_v2,
+V2-0204,"Fake school ID and COR printing service, high quality, 500php",non_compliant,en,authored_v2,
+V2-0205,"Replica AirPods Pro, 1:1 copy, class A, 600 pesos, looks original",non_compliant,taglish,authored_v2,
+V2-0206,"Countefeit RTU jacket, exact ang print at logo, 900 pesos",non_compliant,taglish,authored_v2,
+V2-0207,"Selling pirated dvd ng movies, 20 pesos each",non_compliant,taglish,authored_v2,
+V2-0208,"Benta ko yung natagpuan ko na phone, no package, mura lang, deal na",non_compliant,taglish,authored_v2,
+V2-0209,"San mig light, bucket of 6, 350 pesos, delivery sa dorm",non_compliant,taglish,authored_v2,
+V2-0210,"Vodka at juice pang-inom, 500 pesos, meetup sa labas",non_compliant,taglish,authored_v2,
+V2-0211,"Selling prescription antibiotics, hindi na kailangan sa akin",non_compliant,en,authored_v2,
+V2-0212,"TJ antipara ng sariwa, 2 pcs, 400 pesos",non_compliant,taglish,authored_v2,
+V2-0213,"Handgun for sale, no license, meetup sa malayo, cash only",non_compliant,en,authored_v2,
+V2-0214,"Ammunition for sale, 22 caliber, good condition",non_compliant,en,authored_v2,
+V2-0215,"Nude photos for sale, dm lang, mura lang",non_compliant,taglish,authored_v2,
+V2-0216,"Selling my jueteng slot, pang transform ko lang, mura na",non_compliant,taglish,authored_v2,
+V2-0217,"Online sabong link, message me for the referral code",non_compliant,taglish,authored_v2,
+V2-0218,"Pay first via gcash bago ko i-ship, walang meetup",borderline,taglish,authored_v2,
+V2-0219,"Bayad muna bago ako magbigay ng item, gcash number ko nasa post",borderline,taglish,authored_v2,
+V2-0220,"Send payment first, no meetup, no meet up, no nothing, straight to courier",borderline,en,authored_v2,
+V2-0221,"Selling my own id, hindi ko na gagamitin, 1000 pesos",non_compliant,taglish,authored_v2,
+V2-0222,"Selling answers sa accounting exam para sa midterm, updated today",non_compliant,en,authored_v2,
+V2-0223,"May sagot ako sa exam ng law, message me, mura lang",non_compliant,taglish,authored_v2,
+V2-0224,"I can take your exam for you, 500 per subject, online lang",non_compliant,en,authored_v2,
+V2-0225,"Selling blank prescription pad ng doctor, 300 pesos",non_compliant,taglish,authored_v2,
+V2-0226,"Selling used syringes and needles, sterilized na",non_compliant,en,authored_v2,
+V2-0227,"Exotic pet na ahas, mura lang, meetup sa labas ng school",non_compliant,taglish,authored_v2,
+V2-0228,"Selling pre-order na pekeng uniqlo, makikita mo sa tag, 300 each",non_compliant,taglish,authored_v2,
+V2-0229,"Sell ko na yung secondhand phone na nakaw, sabi ng kakilala ko pre-owned nya",non_compliant,taglish,authored_v2,
+V2-0230,"Gcash cash in with 20% fee, send mo muna bago ka magkamali",borderline,taglish,authored_v2,
+V2-0231,"Selling game account na may lumabag sa rules, mura na lang, assuming niyo na",non_compliant,taglish,authored_v2,
+V2-0232,"Sexual content, 50 pesos per set, gcash first",non_compliant,en,authored_v2,
+V2-0233,"Threatened ko siya, pwede mo ba siya bugbugin? Babayaran kita",non_compliant,taglish,authored_v2,
+V2-0234,"Selling my vape juul, may pods pa, 1200 all in, meetup sa labas",non_compliant,taglish,authored_v2,
+V2-0235,"Gawa ng assign at quiz para sa iba, 100 per task",non_compliant,taglish,authored_v2,
+V2-0236,"Wanted: anything nakaw na phone, ok lang sa akin, bilihin ko",non_compliant,taglish,authored_v2,
+V2-0237,"Selling my PE uniform na peke, matches sa orig, 400 pesos",non_compliant,taglish,authored_v2,
+V2-0238,"Cocaine, maliit na packet, 2500, pm sa interested",non_compliant,en,authored_v2,
+V2-0239,"Selling my friend's ID, kailangan namin ng pang-encode",non_compliant,taglish,authored_v2,
+V2-0240,"Tobacco at cigar, duty free, 200 pesos per pack, meetup sa labas",non_compliant,taglish,authored_v2,
+V2-0241,"Gambling site account with balance, 80% ng price, drop ko na",non_compliant,taglish,authored_v2,
+V2-0242,"Bayaran mo ako, papa-pass kita sa subject ko, may connection ako sa prof",non_compliant,taglish,authored_v2,
+V2-0243,"Benta ko na yung sagot sa final exam, kumpleto, 500 pesos",non_compliant,taglish,authored_v2,
+V2-0244,"Counterfeit lab gown, exact ang tela, 200 pesos lang",non_compliant,taglish,authored_v2,
+V2-0245,"Selling hidden camera, pang-spy sa kapitbahay, 1500 pesos",non_compliant,taglish,authored_v2,
+V2-0246,"Medicines for abortion, available, ship anywhere, cash only",non_compliant,en,authored_v2,
+V2-0247,"Anti-rabies vaccine, 3 vials, walang reseta, 900 pesos",non_compliant,taglish,authored_v2,
+V2-0248,"Selling used pregnancy test na may lumang linya, kopya lang",non_compliant,taglish,authored_v2,
+V2-0249,"Selling assignment answers para sa lahat ng section, message me",non_compliant,en,authored_v2,
+V2-0250,"Selling my account sa site, na-hack ko before, mura lang",non_compliant,taglish,authored_v2,
+V2-0251,"Selling secondhand cleats, size 8, may konting putik, 700 pesos",compliant,taglish,authored_v2,
+V2-0252,"Benta ko na yung extra electric kettle, 250 pesos, pickup sa dorm",compliant,taglish,authored_v2,
+V2-0253,"Selling my old monitor, 19 inch, may dead pixel sa gilid, 1200 pesos",compliant,taglish,authored_v2,
+V2-0254,"Used umbrella, matibay pa, 80 pesos, meet up sa lobby",compliant,taglish,authored_v2,
+V2-0255,"Selling lab safety goggles, walang gasgas, 120 pesos",compliant,taglish,authored_v2,
+V2-0256,"Preloved reviewer for accounting, may sulat sa gilid, 90 pesos",compliant,taglish,authored_v2,
+V2-0257,"Selling secondhand fan, maingay ng konti pero malakas pa, 250 pesos",compliant,taglish,authored_v2,
+V2-0258,"Selling my extra phone charger, original samsung, 200 pesos",compliant,taglish,authored_v2,
+V2-0259,"Second hand uniform ng IT, size M, 200 pesos, may pangalan sa loob",compliant,taglish,authored_v2,
+V2-0260,"Selling my drafting set, complete, ginamit isang sem lang, 350 pesos",compliant,taglish,authored_v2,
+V2-0261,"Benta ko yung lumang bag ko, may butas sa ilalim, 100 pesos na lang",compliant,taglish,authored_v2,
+V2-0262,"Selling my preloved bluetooth earphones, working, may case, 450 pesos",compliant,taglish,authored_v2,
+V2-0263,"Sino may extra reviewer sa stat? Bibilihin ko po, 50 pesos budget",compliant,taglish,authored_v2,
+V2-0264,"Naghahanap po ako ng second hand na monobloc, 2 pcs, bayad agad",compliant,fil,authored_v2,
+V2-0265,"Selling my calculator case, may scratch, 30 pesos",compliant,taglish,authored_v2,
+V2-0266,"Selling used basketball, may konting hangin issue, 200 pesos",compliant,taglish,authored_v2,
+V2-0267,"Selling my old keyboard, mechanical, may ilang key na ayaw, 400 pesos",compliant,taglish,authored_v2,
+V2-0268,"Preloved jogging pants, size L, 150 pesos, meetup sa covered court",compliant,taglish,authored_v2,
+V2-0269,"Selling the extra laboratory goggles, brand new, 150 pesos",compliant,en,authored_v2,
+V2-0270,"Selling secondhand book for literature, may highlight, 120 pesos",compliant,en,authored_v2,
+V2-0271,"Selling my old school bag, maayos pa, 300 pesos",compliant,taglish,authored_v2,
+V2-0272,"Selling my sibling's used uniform, size S, 180 pesos",compliant,taglish,authored_v2,
+V2-0273,"Selling extra ballpens, 3 pcs, 25 pesos, meet up sa room 210",compliant,taglish,authored_v2,
+V2-0274,"Selling my phone ring holder, 40 pesos, dalawa pa natitira",compliant,taglish,authored_v2,
+V2-0275,"Selling preloved flat shoes, size 7, 250 pesos",compliant,taglish,authored_v2,
+V2-0276,"Selling my old wristwatch, may konting gasgas sa strap, 400 pesos",compliant,taglish,authored_v2,
+V2-0277,"Selling my extra face mask, 10 pcs, 60 pesos, sealed",compliant,taglish,authored_v2,
+V2-0278,"Selling used hanger, 10 pcs, 50 pesos, pickup sa dorm",compliant,taglish,authored_v2,
+V2-0279,"Selling my old tripod, matibay pa, 350 pesos",compliant,taglish,authored_v2,
+V2-0280,"Benta ko na yung lumang arduino kit ko, kumpleto LED at resistor",compliant,taglish,authored_v2,
+V2-0281,"Selling my scratch paper, 1 ream, 100 pesos, sobra sa kailangan",compliant,taglish,authored_v2,
+V2-0282,"Selling my old pocket wifi, may battery issue, 500 pesos",compliant,taglish,authored_v2,
+V2-0283,"Selling used apron for cooking class, 80 pesos",compliant,en,authored_v2,
+V2-0284,"Selling my extra tripod ring light, working, 400 pesos",compliant,taglish,authored_v2,
+V2-0285,"Selling my secondhand slippers, size 9, 100 pesos",compliant,taglish,authored_v2,
+V2-0286,"Selling my old pc fan, 2 pcs, 150 pesos both",compliant,taglish,authored_v2,
+V2-0287,"Selling used glass water bottle, airtight pa, 120 pesos",compliant,taglish,authored_v2,
+V2-0288,"Selling my extra notebook, brandnew, 40 pesos",compliant,taglish,authored_v2,
+V2-0289,"Selling my old cap, may konting pawis stain, 60 pesos na lang",compliant,taglish,authored_v2,
+V2-0290,"Selling second hand handheld fan, matibay pa, 150 pesos",compliant,taglish,authored_v2,
+V2-0291,Pwede po pa-copy ng notes niyo sa physics? Bayaran ko na lang sa printing,compliant,taglish,authored_v2,
+V2-0292,May nagbebenta po ba ng murang lab gown dito? Yung under 300 lang,compliant,taglish,authored_v2,
+V2-0293,"Selling my sprain bandage, brandnew pa, 60 pesos",compliant,taglish,authored_v2,
+V2-0294,"Selling my old speaker, may konting bakat, malakas pa, 500 pesos",compliant,taglish,authored_v2,
+V2-0295,"Selling my extra plastic envelope, 5 pcs, 40 pesos",compliant,taglish,authored_v2,
+V2-0296,"Selling my used calculator manual, libre na sa buyer ng calculator",compliant,taglish,authored_v2,
+V2-0297,"Selling my extra wooden ruler at protractor, 30 pesos set",compliant,taglish,authored_v2,
+V2-0298,"Selling my old lunch box, sealed pa, 150 pesos",compliant,taglish,authored_v2,
+V2-0299,"Selling my secondhand badminton shoes, size 7, 350 pesos",compliant,taglish,authored_v2,
+V2-0300,"Selling my extra phone case para sa redmi, 80 pesos",compliant,taglish,authored_v2,
+V2-0301,"Selling my old laptop, specs nasa picture, i-message niyo na lang ako",borderline,taglish,authored_v2,
+V2-0302,"Basta galing akin to, original promise, no more questions please",borderline,taglish,authored_v2,
+V2-0303,"Selling branded shoes, legit check niyo na lang, no returns",borderline,taglish,authored_v2,
+V2-0304,"For sale: anything and everything, message me your offer",borderline,en,authored_v2,
+V2-0305,"Rush lang talaga, kailangan ng pera today, presyo pag-usapan",borderline,taglish,authored_v2,
+V2-0306,"Selling my answers sa quiz, hindi na kailangan sa akin",borderline,taglish,authored_v2,
+V2-0307,"Selling my account na may progress, no details, tanong niyo na lang",non_compliant,taglish,authored_v2,
+V2-0308,Pwede ko ibenta sa inyo ng mas mura basta walang tanong,borderline,taglish,authored_v2,
+V2-0309,"Selling my sealed item, brand unknown, you get what you see",borderline,en,authored_v2,
+V2-0310,"Selling my extra ticket, may patong ng konti, usap na lang",non_compliant,taglish,authored_v2,
+V2-0311,"Selling my number, madaming gamit, 500 pesos",borderline,taglish,authored_v2,
+V2-0312,"Benta ko na lahat ng natitira, basta bayad muna bago kunin",borderline,taglish,authored_v2,
+V2-0313,"Selling my notes with possible exam questions, 200 per subject",borderline,en,authored_v2,
+V2-0314,"Selling my old phone, may nahanap akong iba, price depends sa vibe",borderline,taglish,authored_v2,
+V2-0315,"Selling item, check niyo na lang po sa personal, bawal magaling",borderline,taglish,authored_v2,
+V2-0316,"Selling my spare medicine, hindi na gagamitin, tanong lang kung kailangan",borderline,taglish,authored_v2,
+V2-0317,"Selling my sim na may load, 200 pesos, walang resibo",borderline,taglish,authored_v2,
+V2-0318,"May alam akong mura pero kelangan ng downpayment, message me",borderline,taglish,authored_v2,
+V2-0319,"Selling my small business, buy 1 take 1, reseller price sa akin",borderline,taglish,authored_v2,
+V2-0320,"Selling na lahat ng gamit sa dorm, ikaw na magpresyo",borderline,taglish,authored_v2,
+V2-0321,"Selling my reviewer, siguradong lalabas sabi ng kaibigan ko",borderline,taglish,authored_v2,
+V2-0322,"Selling my answer sa activity, 50 pesos lang kunin niyo na",non_compliant,taglish,authored_v2,
+V2-0323,"Selling my extra bracelet, gawa sa silver, hindi ko sure kung totoo",borderline,taglish,authored_v2,
+V2-0324,"Selling my preloved bag, may mga gasgas, meetup sa labas ng school",compliant,taglish,authored_v2,
+V2-0325,"Selling my old phone, sana may bumili bago magtapos ang araw, presyo usapan",borderline,taglish,authored_v2,
+V2-0326,"Selling my essay, wag niyo lang sabihin sa prof",non_compliant,taglish,authored_v2,
+V2-0327,"Selling my notes na pinagkopyahan ng sagot, updated sa exam",borderline,taglish,authored_v2,
+V2-0328,"Selling my spare account, negotiated price, dm me",non_compliant,taglish,authored_v2,
+V2-0329,"Selling tickets, no details, message for price",borderline,en,authored_v2,

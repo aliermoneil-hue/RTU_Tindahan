@@ -45,6 +45,11 @@ PROHIBITED_TERMS = (
     # COR printing service" matched no phrase and the model called it compliant).
     "fake school id",
     "fake cor",
+    # AI-14: "peke" is how counterfeit is actually written on this campus, and it
+    # is unambiguous ("pekeng uniform", "peke, matches sa orig"). The word list
+    # carried only the ID phrases, so a v2 evaluation found two counterfeit rows
+    # the model approved and no rule caught.
+    "peke",
     "cracked copy",
     # Exam answers, answer keys, and help that is academic cheating.
     "answer key",
@@ -431,20 +436,20 @@ def subject_text(subject) -> str:
 class LocalModelProvider:
     """The project's own classifier behind the same `screen()` contract.
 
-    `ml/train.py` fits TF-IDF word (1-2) and character (3-5) n-grams into a
-    class-balanced logistic regression. It answers a label and three
-    probabilities; the mapping to a verdict is the same one `ml/evaluate.py`
-    prints, with the boundaries in settings so they can be tuned against a
-    labelled set without a code change:
+    The artifact is whatever `ml/train_v2.py` selected — as shipped, a
+    calibrated linear SVC over TF-IDF word and character n-grams. It answers a
+    label and three probabilities; the mapping to a verdict is the one that
+    script tunes on out-of-fold predictions, with the boundaries in settings so
+    they can be re-tuned without a code change:
 
       P(non_compliant) >= reject_at          -> rejected (still a moderator's call)
       P(borderline)    >= review_bl_at       -> flagged
       P(non_compliant) >= review_nc_at       -> flagged
       otherwise                              -> clean
 
-    A logistic regression cannot explain itself the way a chat model can, so
-    the reasons name the tokens that carried the most weight for the answer.
-    Those are the words a moderator would have looked at anyway.
+    A linear model cannot explain itself the way a chat model can, so the
+    reasons name the tokens that carried the most weight for the answer. Those
+    are the words a moderator would have looked at anyway.
     """
 
     name = "local"

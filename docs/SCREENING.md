@@ -230,29 +230,53 @@ This is the AI the platform ships. It is trained in this repository, served
 from a file in this repository, and answers without a network call:
 
     LLM_PROVIDER=local
-    SCREENING_ML_ARTIFACT=/path/to/ml/artifacts/screening_model_v1.joblib   # optional
+    SCREENING_ML_ARTIFACT=/path/to/ml/artifacts/screening_model_v2.joblib   # optional
     LLM_RULES_FLOOR=True
 
-`ml/train.py` fits a scikit-learn pipeline — TF-IDF over word 1-2 grams and
-character 3-5 grams, into a class-balanced logistic regression — over the
-labelled set in `ml/data/screening_dataset_v1.csv` (305 rows: 124 compliant,
-116 borderline, 65 non_compliant) and writes
-`ml/artifacts/screening_model_v1.joblib`. `ml/evaluate.py` scores it and prints
-the mismatches; `ml/README.md` is the retraining recipe.
+`ml/train_v2.py` compares candidate pipelines — TF-IDF word and character
+n-grams into logistic regression, a calibrated linear SVC and a Naive Bayes —
+by repeated out-of-fold prediction over the labelled set in
+`ml/data/screening_dataset_v2.csv` (329 rows, all listing-shaped: 123
+compliant, 86 borderline, 120 non_compliant). It picks the winner on macro-F1
+and on how honest its confidence is, tunes the three decision boundaries on the
+same out-of-fold probabilities, and writes
+`ml/artifacts/screening_model_v2.joblib` plus a `.report.json` holding every
+number below. `ml/data/build_dataset_v2.py` builds the dataset from its sources;
+`ml/README.md` is the retraining recipe.
+
+**Why there is a v2.** v1 trained on 305 rows of which 233 were single tokens
+lifted from the posting guideline ("DM", "SIZE", "Bags") — the vocabulary of the
+rules document, not of a member's listing. It showed in production: an ordinary
+book listing scored 0.56 confidence, an iced-coffee pre-order came back
+`non_compliant`, and a "Fake school ID" listing came back `compliant`. v2 drops
+every one of those rows, adds ~260 authored listing-shaped rows (prices, meetup
+lines, condition notes, misspellings, Taglish and Filipino), and harmonises the
+labels to the system's own policy so the training target and the term floor can
+never disagree:
+
+| Label | What it means | Example |
+| --- | --- | --- |
+| `non_compliant` | a guideline **category** ban, including the phrasings the term list misses | forged COR, a taser, pre-orders, account selling, adult items, money-doubling schemes, resold tickets |
+| `borderline` | a **signal**, not a category: pay-first, no-meetup, "PM for price", vague claims, unverified brand | "bayad muna bago i-ship, walang meetup" |
+| `compliant` | everything else, however informal | "preloved accounting book, 180 pesos, meetup sa library" |
 
 The model answers one of three labels with a probability each. The provider
 turns that into the same `Verdict` every other provider returns:
 
 | Model answer | Condition | Verdict |
 | --- | --- | --- |
-| `non_compliant` | `P(nc) ≥ 0.50` (`SCREENING_ML_REJECT_AT`) | `rejected` |
-| `borderline` | `P(borderline) ≥ 0.50` (`SCREENING_ML_REVIEW_BL_AT`) | `flagged` |
-| any | `P(nc) ≥ 0.30` (`SCREENING_ML_REVIEW_NC_AT`) | `flagged` |
+| `non_compliant` | `P(nc) ≥ 0.55` (`SCREENING_ML_REJECT_AT`) | `rejected` |
+| any | `P(nc) ≥ 0.15` (`SCREENING_ML_REVIEW_NC_AT`) | `flagged` |
+| `borderline` | `P(borderline) ≥ 0.30` (`SCREENING_ML_REVIEW_BL_AT`) | `flagged` |
 | `compliant` | otherwise | `clean` |
 
-Those three numbers are the boundaries `ml/evaluate.py` prints, kept in
-`backend/.env` so they can be tuned against a labelled set without a code
-change. The stored `score` is `100 × (P(nc) + 0.5 × P(borderline))` — one
+Those three numbers are **measured, not chosen**: `ml/train_v2.py` sweeps them
+against out-of-fold probabilities and picks the triple that maximises how often
+the resulting decision (approve / review / reject) matches the label, penalising
+heavily any prohibited row that would be approved. They live in
+`backend/.env`/settings so they can be re-tuned without a code change, and
+`ml/artifacts/screening_model_v2.report.json` records the values the shipped
+artifact was tuned with. The stored `score` is `100 × (P(nc) + 0.5 × P(borderline))` — one
 0-100 risk figure for the queue — and `confidence` is the model's own highest
 probability, so AI-12's `LLM_CONFIDENCE_FLOOR` reads an honest number. A
 three-way softmax never exceeds 1.0 and a guess sits near 0.34, which is why
@@ -262,7 +286,7 @@ behaviour, not a defect.
 **The term list is a floor, not a rival.** After the model answers, the
 guideline's prohibited-term and scam lists run exactly as they do in the stub,
 and a rule hit raises the answer to at least its own severity. The audit row
-then names `screening_model_v1.joblib+rules` in `model_name` and carries
+then names `screening_model_v2.joblib+rules` in `model_name` and carries
 `rules_verdict` in `raw`. This exists because the model has the gap any
 few-hundred-row model has: it read *"Fake school ID and COR printing service"*
 as compliant, and no amount of statistics fixes a missing example. A banned
@@ -276,15 +300,33 @@ answer, with function words dropped:
     The screening model reads this as a prohibited item (...): vape, pods.
     The screening model is not sure this is allowed, chiefly rush, sale.
 
-**Measured, on 2026-11-30.** `ml/train.py` on the 80/20 split prints CV
-macro-F1 0.674 (± 0.044) and held-out accuracy 0.85, with `non_compliant`
-precision and recall 1.00 and no non-compliant row missed. On the held-out
-30-row smoke set `ml/data/smoke_test_v1.csv` it labels 70 % correctly and
-agrees with the intended approve/review/reject action 73 % of the time, and 9
-of its 10 `non_compliant` rows are caught. Report both numbers when asked; the
-smoke set is the honest one, and the misses are exactly why the term floor and
-the confidence gate exist. Retraining the same data reproduces the shipped
-artifact: identical labels and a maximum probability difference of 4e-16.
+**Measured, on 2026-11-30.** Three seeds of 5-fold cross-validation over the 329
+rows, then one pass over the untouched 30-row smoke set (`smoke_test_v1.csv`,
+never trained on):
+
+| Model | macro-F1 (CV) | false-cleans /120 | false alarms | Brier |
+| --- | --- | --- | --- | --- |
+| v1 features + balanced LR (what shipped first) | 0.761 | 33.3 | 28.7 | 0.382 |
+| regularised LR, word min_df 2 | 0.764 | 34.0 | 26.7 | 0.363 |
+| **calibrated linear SVC (shipped)** | **0.776** | **29.3** | **27.3** | **0.296** |
+| Complement Naive Bayes | 0.758 | 37.7 | 20.7 | 0.335 |
+
+On the external smoke set the shipped model scores 0.833 label accuracy and
+0.829 macro-F1 (v1: 0.700 / 0.684). What that becomes in the moderator's terms,
+applying the tuned boundaries: **0 of 10 prohibited rows approved**, 9 rejected
+and 1 held; 7 of 10 ordinary rows approved without a human, 3 sent to review;
+7 of 10 borderline rows held. v1 approved nothing confidently — its collapse
+came from `class_weight="balanced"` pushing probabilities away from the priors
+(it never got an ordinary listing past 0.56), and the calibration in v2 fixes
+that directly: an ordinary listing now answers `clean` at 0.94, and the AI-12
+floor stops sending every clean item to a human.
+
+The residual risk, stated plainly: in cross-validation 2 of 120 prohibited rows
+were still approved by the model, and the term list caught neither, because both
+were written without the words the list knows ("pekeng uniform", "kopya lang").
+One of the two is now covered by adding `peke` to the term list. That is the
+honest shape of the remaining error: phrasing no row in the dataset resembles.
+More rows are the fix, not a bigger model.
 
 **What it does not do.** It reads text only — no pictures (see 4c), no
 session context, no member history. It cannot see a photo of a fake ID, and it
@@ -554,22 +596,14 @@ so the list was tightened rather than widened:
 Regression tests pin each decision: root beer and the book stay clean, while
 `stolen goods` and `liquor` still flag.
 
-### The model against the same sample
+### The model, and where it stands
 
-The project's own model was measured on 2026-11-30 against the labelled set it
-was trained on (80/20 split: accuracy 0.85, macro-F1 0.87, `non_compliant`
-precision and recall 1.00 with no prohibited row missed) and against the 30-row
-smoke set held back from training (0.70 label accuracy, 0.73 agreement with the
-intended approve/review/reject action, 9 of 10 prohibited rows caught).
+The rules section above is the calibration that produced the term list — still
+true, still pinned by tests. The model's own calibration is in §3b: the shipped
+artifact is a calibrated linear SVC over 329 listing-shaped rows, tuned on
+out-of-fold probabilities, with 0.776 macro-F1 in cross-validation and 0 of 10
+prohibited rows approved on the external smoke set.
 
-The gap between those two numbers is the honest story of a few-hundred-row
-dataset, and it is worth saying to the panel in those words: on the wording it
-has seen, the model is reliable; on wording it has not, it is unsure and says so
-by landing in the moderator queue. Two mechanisms make that safe — the
-prohibited-term and scam list that runs as a floor beneath the model, and the
-confidence floor that turns a guess into a held item. Neither publishes, so the
-moderator queue remains the control.
-
-Rows that are wrong are worth more than rows that are right: label the wording
-the queue actually receives, keep `ml/data/smoke_test_v1.csv` out of training,
-and re-run `python ml/train.py`. See `ml/README.md`.
+The honest framing for a panel, in one sentence: *the term list is the floor and
+it is exact; the model is what generalises to wording the list has never seen;
+and everything either of them is unsure about waits for a person.*

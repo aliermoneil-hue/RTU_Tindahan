@@ -116,7 +116,7 @@ roles too — that is what `scripts/security_sweep.py` automates.
    first by `redact.py`).
 3. `screening/providers.py` asks the project's own model — a scikit-learn
    pipeline trained by `ml/train.py` and loaded from
-   `ml/artifacts/screening_model_v1.joblib`. It answers three probabilities
+   `ml/artifacts/screening_model_v2.joblib`. It answers three probabilities
    (compliant / borderline / non_compliant); the guideline's `ScreeningRule`
    term list then runs beneath it as a floor, so a banned word cannot be
    statistically waved through.
