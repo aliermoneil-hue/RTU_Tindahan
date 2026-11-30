@@ -37,7 +37,6 @@ export function ForumPostPage() {
     deleteForumComment,
     toggleHideComment,
     openModal,
-    toast,
   } = useTindahan()
 
   const [newComment, setNewComment] = useState('')
@@ -754,35 +753,6 @@ export function ForumPostPage() {
             >
               <Icon name="msg" size="sm" />{' '}
               {nCm > 0 ? `${nCm}` : 'Comment'}
-            </button>
-
-            <button
-              type="button"
-              className="fact-btn"
-              aria-label="Share post"
-              title="Share post"
-              onClick={() => {
-                setOpenMenuKey(null)
-                setOpenReactPostId(null)
-                const url = `${window.location.origin}${window.location.pathname}?id=${f.id}`
-                navigator.clipboard?.writeText(url).then(() => {
-                  toast('Post link copied.')
-                })
-              }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M14 2H6c-2.8 0-4.2 0-4.8 0C1 2 0 3 0 5v15c0 2 1 4 4 4h13c3 0 4 0 5-1 1-1 1-2 1-4V6c0-2-1-3-4-3zM19 5l-4 4-4-4"/>
-              </svg>{' '}
-              Share
             </button>
           </div>
 

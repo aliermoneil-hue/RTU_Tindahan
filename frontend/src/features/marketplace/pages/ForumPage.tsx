@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
 import { navigate } from '@/common/router/router'
 import { REACTS, TOPICS, ago, peso, priceLabel, stamp } from '../constants'
@@ -33,7 +34,6 @@ export function ForumPage() {
     togglePinPost,
     toggleHidePost,
     openModal,
-    toast,
   } = useTindahan()
 
   const [forumTab, setForumTab] = useState<'all' | 'post' | 'listing' | 'notice'>('all')
@@ -88,17 +88,35 @@ export function ForumPage() {
     return () => window.removeEventListener('click', onDocClick)
   }, [openMenuKey, openReactPostId])
 
-  // Close Create post modal on Escape; lock body scroll while open
+  // Close Create post modal on Escape; lock background scroll while open
   useEffect(() => {
     if (!createPostOpen) return
-    document.body.style.overflow = 'hidden'
+    const scrollY = window.scrollY
+    const root = document.documentElement
+    const body = document.body
+    root.style.overflow = 'hidden'
+    root.style.position = 'fixed'
+    root.style.top = `-${scrollY}px`
+    root.style.width = '100%'
+    body.style.overflow = 'hidden'
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.width = '100%'
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeCreatePost()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.removeProperty('overflow')
       window.removeEventListener('keydown', onKey)
+      root.style.removeProperty('overflow')
+      root.style.removeProperty('position')
+      root.style.removeProperty('top')
+      root.style.removeProperty('width')
+      body.style.removeProperty('overflow')
+      body.style.removeProperty('position')
+      body.style.removeProperty('top')
+      body.style.removeProperty('width')
+      window.scrollTo(0, scrollY)
     }
   }, [createPostOpen, closeCreatePost])
 
@@ -243,182 +261,199 @@ export function ForumPage() {
         </button>
       </div>
 
-      {/* "Create post" popup modal */}
-      {createPostOpen && (
-        <div
-          className="create-post-modal"
-          onClick={closeCreatePost}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Create post"
-        >
+      {/* "Create post" popup modal / bottom sheet — portaled to document.body */}
+      {createPostOpen && createPortal(
           <div
-            className="create-post-shell"
-            onClick={(e) => e.stopPropagation()}
+            className="create-post-modal"
+            onClick={closeCreatePost}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create post"
           >
-            <div className="create-post-header">
-              <h2 className="create-post-title-text">Create post</h2>
-              <button
-                type="button"
-                className="create-post-close"
-                aria-label="Close"
-                onClick={closeCreatePost}
-              >
-                &times;
-              </button>
-            </div>
+            <div
+              className="create-post-shell"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drag handle pill — visible only on mobile <= 768px */}
+              <div className="forum-sheet-handle" aria-hidden="true" />
 
-            <div className="create-post-author">
-              <AvatarBadge account={currentAccount} isStaff={isStaffUser} size="sm" />
-              <div className="create-post-author-info">
-                <div className="create-post-author-name">
-                  {currentAccount.name}
-                </div>
-                <select
-                  className="create-post-topic"
-                  id="fp-topic"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                >
-                  {TOPICS.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <input
-              className="create-post-title-input"
-              id="fp-title"
-              maxLength={120}
-              value={title}
-              placeholder="Title (optional)"
-              aria-label="Post title"
-              autoComplete="off"
-              onChange={(e) => setTitle(e.target.value)}
-            />
-
-            <textarea
-              className="create-post-body-input"
-              id="fp-text"
-              maxLength={2000}
-              placeholder={`What's on your mind, ${firstName}?`}
-              aria-label="Write a post"
-              value={body}
-              ref={bodyTextareaRef}
-              onChange={(e) => setBody(e.target.value)}
-              onFocus={() => {
-                if (!showPhotos) setShowPhotos(false)
-              }}
-            />
-
-            <div className="create-post-add-bar">
-              <span className="create-post-add-label">Add to your post</span>
-              <button
-                type="button"
-                className="create-post-photo-toggle"
-                aria-label="Add photo"
-                title="Add photo"
-                onClick={() => setShowPhotos((prev) => !prev)}
-              >
-                <Icon name="img" size="sm" />
-              </button>
-            </div>
-
-            {showPhotos && (
-              <div className="create-post-photos">
-                <PhotoUploader
-                  ids={imgs}
-                  max={IMG_RULES.post}
-                  label="Photos (optional)"
-                  onChange={setImgs}
-                />
+              {/* Fixed header */}
+              <header className="create-post-header">
+                <h2 className="create-post-title-text">Create post</h2>
                 <button
                   type="button"
-                  className="create-post-photos-hide"
-                  onClick={() => setShowPhotos(false)}
+                  className="create-post-close"
+                  aria-label="Close"
+                  onClick={closeCreatePost}
                 >
-                  Hide photos
+                  &times;
                 </button>
-              </div>
-            )}
+              </header>
 
-            {isSellingSchedule && !notice && (
-              <div className="create-post-schedule stack" style={{ gap: 6 }}>
-                <div className="row wrap small" style={{ gap: 10 }}>
-                  <label className="small" style={{ gap: 4 }}>
-                    Selling on
-                    <input
-                      className="input"
-                      type="date"
-                      value={eventDate}
-                      onChange={(e) => setEventDate(e.target.value)}
-                    />
-                  </label>
-                  <label className="small" style={{ gap: 4 }}>
-                    From
-                    <input
-                      className="input"
-                      type="time"
-                      value={eventStart}
-                      onChange={(e) => setEventStart(e.target.value)}
-                    />
-                  </label>
-                  <label className="small" style={{ gap: 4 }}>
-                    To (optional)
-                    <input
-                      className="input"
-                      type="time"
-                      value={eventEnd}
-                      onChange={(e) => setEventEnd(e.target.value)}
-                    />
-                  </label>
-                  <label className="small grow" style={{ gap: 4 }}>
-                    Campus location
-                    <input
-                      className="input"
-                      maxLength={120}
-                      value={eventPlace}
-                      placeholder="Main lobby, beside the guard house"
-                      onChange={(e) => setEventPlace(e.target.value)}
-                    />
-                  </label>
+              {/* Scrollable body */}
+              <div className="create-post-body-scroll">
+                <div className="create-post-author">
+                  <AvatarBadge account={currentAccount} isStaff={isStaffUser} size="sm" />
+                  <div className="create-post-author-info">
+                    <div className="create-post-author-name">
+                      {currentAccount.name}
+                    </div>
+                    <select
+                      className="create-post-topic"
+                      id="fp-topic"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                    >
+                      {TOPICS.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                {eventErr && (
-                  <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
-                    {eventErr}
-                  </p>
-                )}
-              </div>
-            )}
 
-            {isStaffUser && (
-              <label className="check create-post-notice">
                 <input
-                  type="checkbox"
-                  id="fp-notice"
-                  checked={asNotice}
-                  onChange={(e) => setAsNotice(e.target.checked)}
+                  className="create-post-title-input"
+                  id="fp-title"
+                  maxLength={120}
+                  value={title}
+                  placeholder="Title (optional)"
+                  aria-label="Post title"
+                  autoComplete="off"
+                  onChange={(e) => setTitle(e.target.value)}
                 />
-                Official notice (alerts every member)
-              </label>
-            )}
 
-            <ScreeningNotice />
+                <textarea
+                  className="create-post-body-input"
+                  id="fp-text"
+                  maxLength={2000}
+                  placeholder={`What's on your mind, ${firstName}?`}
+                  aria-label="Write a post"
+                  value={body}
+                  ref={bodyTextareaRef}
+                  onChange={(e) => setBody(e.target.value)}
+                  onFocus={() => {
+                    if (!showPhotos) setShowPhotos(false)
+                  }}
+                />
 
-            <div className="create-post-footer">
-              <button
-                type="button"
-                className="create-post-post-btn"
-                disabled={posting || (!body.trim() && !imgs.length)}
-                onClick={handleCreatePost}
-              >
-                {posting ? 'Posting…' : 'Post'}
-              </button>
+                <div className="create-post-add-bar">
+                  <span className="create-post-add-label">Add to your post</span>
+                  <button
+                    type="button"
+                    className="create-post-photo-toggle"
+                    aria-label="Add photo"
+                    title="Add photo"
+                    onClick={() => setShowPhotos((prev) => !prev)}
+                  >
+                    <Icon name="img" size="sm" />
+                  </button>
+                </div>
+
+                {showPhotos && (
+                  <div className="create-post-photos">
+                    <PhotoUploader
+                      ids={imgs}
+                      max={IMG_RULES.post}
+                      label="Photos (optional)"
+                      onChange={setImgs}
+                    />
+                    <button
+                      type="button"
+                      className="create-post-photos-hide"
+                      onClick={() => setShowPhotos(false)}
+                    >
+                      Hide photos
+                    </button>
+                  </div>
+                )}
+
+                {isSellingSchedule && !notice && (
+                  <div className="create-post-schedule stack" style={{ gap: 6 }}>
+                    <div className="row wrap small" style={{ gap: 10 }}>
+                      <label className="small" style={{ gap: 4 }}>
+                        Selling on
+                        <input
+                          className="input"
+                          type="date"
+                          value={eventDate}
+                          onChange={(e) => setEventDate(e.target.value)}
+                        />
+                      </label>
+                      <label className="small" style={{ gap: 4 }}>
+                        From
+                        <input
+                          className="input"
+                          type="time"
+                          value={eventStart}
+                          onChange={(e) => setEventStart(e.target.value)}
+                        />
+                      </label>
+                      <label className="small" style={{ gap: 4 }}>
+                        To (optional)
+                        <input
+                          className="input"
+                          type="time"
+                          value={eventEnd}
+                          onChange={(e) => setEventEnd(e.target.value)}
+                        />
+                      </label>
+                      <label className="small grow" style={{ gap: 4 }}>
+                        Campus location
+                        <input
+                          className="input"
+                          maxLength={120}
+                          value={eventPlace}
+                          placeholder="Main lobby, beside the guard house"
+                          onChange={(e) => setEventPlace(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    {eventErr && (
+                      <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
+                        {eventErr}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {isStaffUser && (
+                  <>
+                    <div className="forum-notice-row">
+                      <input
+                        type="checkbox"
+                        id="fp-notice"
+                        className="forum-notice-checkbox"
+                        checked={asNotice}
+                        onChange={(e) => setAsNotice(e.target.checked)}
+                      />
+                      <label htmlFor="fp-notice" className="forum-notice-label">
+                        Official notice (alerts every member)
+                      </label>
+                    </div>
+                    <p className="forum-notice-disclaimer">
+                      Official notices are pushed to all RTU members as alerts.
+                    </p>
+                  </>
+                )}
+
+                <ScreeningNotice />
+              </div>
+
+              {/* Fixed footer */}
+              <footer className="create-post-footer">
+                <button
+                  type="button"
+                  className="create-post-post-btn"
+                  disabled={posting || (!body.trim() && !imgs.length)}
+                  onClick={handleCreatePost}
+                >
+                  {posting ? 'Posting…' : 'Post'}
+                </button>
+              </footer>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
       <div className="row between wrap" style={{ gap: 10 }}>
         <div className="tabs" role="tablist" aria-label="Forum filter">
@@ -842,35 +877,6 @@ export function ForumPage() {
                   >
                     <Icon name="msg" size="sm" />{' '}
                     {nCm > 0 ? `${nCm}` : 'Comment'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="fact-btn"
-                    aria-label="Share post"
-                    title="Share post"
-                    onClick={() => {
-                      setOpenMenuKey(null)
-                      setOpenReactPostId(null)
-                      const url = `${window.location.origin}${window.location.pathname}#/post?id=${f.id}`
-                      navigator.clipboard?.writeText(url).then(() => {
-                        toast('Post link copied.')
-                      })
-                    }}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M14 2H6c-2.8 0-4.2 0-4.8 0C1 2 0 3 0 5v15c0 2 1 4 4 4h13c3 0 4 0 5-1 1-1 1-2 1-4V6c0-2-1-3-4-3zM19 5l-4 4-4-4"/>
-                    </svg>{' '}
-                    Share
                   </button>
                 </div>
 

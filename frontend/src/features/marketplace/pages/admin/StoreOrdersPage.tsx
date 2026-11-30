@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { navigate } from '@/common/router/router'
 import { playSuccess } from '@/common/sounds'
 import {
@@ -28,6 +30,14 @@ const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
 const ticketRef = (t: { id: string }) => t.id.replace(/^api:/, '')
 const todayIso = () => new Date().toLocaleDateString('en-CA')
 
+/** Button label for the quick status-advance action (arrow-free, unified wording). */
+const advanceLabel = (next: BaoStatus): string => {
+  if (next === 'Confirmed') return 'Confirm'
+  if (next === 'Ready for Pickup') return 'Ready for Pickup'
+  if (next === 'Claimed') return 'Mark claimed'
+  return next
+}
+
 export function StoreOrdersPage() {
   const {
     db,
@@ -46,6 +56,7 @@ export function StoreOrdersPage() {
     baoSaveEmailSettings,
     baoExportPreparedEmailsJson,
     openModal,
+    openThreadWith,
     toast,
   } = useTindahan()
 
@@ -55,6 +66,73 @@ export function StoreOrdersPage() {
   const [fromFilter, setFromFilter] = useState('')
   const [toFilter, setToFilter] = useState('')
   const [pickFilter, setPickFilter] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersAnchorRef = useRef<HTMLDivElement>(null)
+
+  // Admin Store orders row actions overflow menu (one row open at a time)
+  const [actionsOpenId, setActionsOpenId] = useState<string | null>(null)
+  const actionsAnchorRef = useRef<HTMLDivElement>(null)
+  const actionsAnchorEl = useRef<HTMLButtonElement | null>(null)
+  const [actionsMenuPos, setActionsMenuPos] = useState<{ x: number; y: number } | null>(null)
+
+  // Compute menu position from the anchor button's bounding rect
+  const computeMenuPos = () => {
+    const el = actionsAnchorEl.current
+    if (!el) return null
+    const rect = el.getBoundingClientRect()
+    return { x: rect.left, y: rect.bottom + 6 }
+  }
+
+  // Close row actions menu on click outside / Escape
+  useEffect(() => {
+    if (actionsOpenId === null) return
+    const onDocClick = (e: MouseEvent) => {
+      if (
+        actionsAnchorRef.current &&
+        !actionsAnchorRef.current.contains(e.target as Node)
+      ) {
+        setActionsOpenId(null)
+        setActionsMenuPos(null)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActionsOpenId(null)
+        setActionsMenuPos(null)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [actionsOpenId])
+
+  // Close menu on scroll/resize so it never stays clipped inside a scrolled table
+  useEffect(() => {
+    if (actionsOpenId === null) return
+    const onScroll = () => setActionsOpenId(null)
+    const onResize = () => setActionsOpenId(null)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [actionsOpenId])
+
+  // Close filters popover on click outside
+  useEffect(() => {
+    if (!filtersOpen) return
+    const onDocClick = (e: MouseEvent) => {
+      if (filtersAnchorRef.current && !filtersAnchorRef.current.contains(e.target as Node)) {
+        setFiltersOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [filtersOpen])
 
   // Face-to-Face quick entry form state
   const [f2fName, setF2fName] = useState('')
@@ -95,6 +173,29 @@ export function StoreOrdersPage() {
   const [qDailyReset, setQDailyReset] = useState<boolean>(sCfg.queue.dailyReset)
   const [claimNote, setClaimNote] = useState<string>(sCfg.claimNote || '')
 
+  // Mobile tab dropdown state (6-tab navigation)
+  const baoTabDropdownRef = useRef<HTMLDivElement>(null)
+  const [baoTabDropdownOpen, setBaoTabDropdownOpen] = useState(false)
+
+  // Close tab dropdown on outside click / Escape
+  useEffect(() => {
+    if (!baoTabDropdownOpen) return
+    const onDocClick = (e: MouseEvent) => {
+      if (baoTabDropdownRef.current && !baoTabDropdownRef.current.contains(e.target as Node)) {
+        setBaoTabDropdownOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBaoTabDropdownOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [baoTabDropdownOpen])
+
   if (!isStaffUser) {
     return (
       <div
@@ -106,7 +207,7 @@ export function StoreOrdersPage() {
         </span>
         <b>RTU staff only</b>
         <p className="small muted">
-          Store orders can only be opened by BAO and RTU staff accounts.
+          Store orders can only be opened by BAU and RTU staff accounts.
         </p>
         <button type="button" className="btn" onClick={() => navigate('marketplace')}>
           Back to marketplace
@@ -171,7 +272,21 @@ export function StoreOrdersPage() {
     setPickFilter('')
   }
 
+  const activeFilterCount = [
+    baoSearch,
+    baoStatusFilter,
+    srcFilter,
+    itemFilter,
+    fromFilter,
+    toFilter,
+    pickFilter,
+  ].filter(Boolean).length
+
   const handleQuickNextStep = (t: TransactionRecord, nextSt: BaoStatus) => {
+    if (nextSt === 'Claimed') {
+      openModal({ kind: 'bao-ticket', txnId: t.id, preselect: 'Claimed' })
+      return
+    }
     if (db.bao.settings.reasonRequired.includes(nextSt)) {
       openModal({ kind: 'bao-ticket', txnId: t.id })
       return
@@ -335,16 +450,16 @@ export function StoreOrdersPage() {
 
   return (
     <>
-      <div className="row between wrap">
-        <div style={{ maxWidth: '66ch' }}>
-          <span className="eyebrow">BAO · OFFICIAL RTU STORE</span>
+      <div className="row between wrap bao-header">
+        <div style={{ maxWidth: '66ch', minWidth: 0 }}>
+          <span className="eyebrow">BAU · OFFICIAL RTU STORE</span>
           <h1>Store orders</h1>
           <p className="muted small">
             Every request to the Official RTU Store has a ticket here. The TXN id is the permanent
             reference. Cancelled tickets stay in the list.
           </p>
         </div>
-        <div className="row wrap no-print" style={{ gap: 8 }}>
+        <div className="row wrap bao-actions" style={{ gap: 8 }}>
           <button
             type="button"
             className="btn ghost sm"
@@ -389,12 +504,12 @@ export function StoreOrdersPage() {
         })}
       </div>
 
-      <div className="tabs no-print" role="tablist">
+      <div className="bao-tabs no-print" role="tablist">
         {tabs.map(([k, label]) => (
           <button
             key={k}
             type="button"
-            className={`tab ${baoTab === k ? 'on' : ''}`.trim()}
+            className={`bao-tab ${baoTab === k ? 'on' : ''}`.trim()}
             role="tab"
             aria-selected={baoTab === k}
             onClick={() => setBaoTab(k)}
@@ -404,126 +519,300 @@ export function StoreOrdersPage() {
         ))}
       </div>
 
+      {/* Mobile 6-tab dropdown */}
+      <div className="bao-tab-dropdown orders-tab-dropdown" ref={baoTabDropdownRef}>
+        <button
+          type="button"
+          className="orders-tab-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={baoTabDropdownOpen}
+          onClick={(e) => {
+            e.stopPropagation()
+            setBaoTabDropdownOpen((prev) => !prev)
+          }}
+        >
+          <span className="orders-tab-label">
+            {tabs.find((t) => t[0] === baoTab)?.[1] ?? 'Tickets'}
+          </span>
+          <Icon name="chev" size="sm" className="orders-tab-chevron" />
+        </button>
+        {baoTabDropdownOpen && (
+          <div
+            className="orders-tab-menu"
+            role="listbox"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {tabs.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className={`orders-tab-option ${baoTab === k ? 'active' : ''}`.trim()}
+                role="option"
+                aria-selected={baoTab === k}
+                onClick={() => {
+                  setBaoTab(k)
+                  setBaoTabDropdownOpen(false)
+                }}
+              >
+                <span className="orders-tab-option-label">{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* TAB 1: TICKETS LIST */}
       {baoTab === 'list' && (
         <>
-          <div className="card tx-filters bao-filters no-print">
-            <div className="field">
-              <label htmlFor="bo-q">Search</label>
-              <input
-                className="input"
-                id="bo-q"
-                value={baoSearch}
-                placeholder="TXN id, queue number, student, student number or item"
-                onChange={(e) => setBaoSearch(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="bo-status">Status</label>
-              <select
-                className="input"
-                id="bo-status"
-                value={baoStatusFilter}
-                onChange={(e) => setBaoStatusFilter(e.target.value)}
-              >
-                <option value="">All</option>
-                {BAO_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="bo-src">Source</label>
-              <select
-                className="input"
-                id="bo-src"
-                value={srcFilter}
-                onChange={(e) => setSrcFilter(e.target.value)}
-              >
-                <option value="">All</option>
-                {BAO_SOURCES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="bo-item">Item</label>
-              <select
-                className="input"
-                id="bo-item"
-                value={itemFilter}
-                onChange={(e) => setItemFilter(e.target.value)}
-              >
-                <option value="">All</option>
-                {itemOptions.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="bo-from">Requested from</label>
-              <input
-                className="input"
-                id="bo-from"
-                type="date"
-                value={fromFilter}
-                onChange={(e) => setFromFilter(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="bo-to">Requested to</label>
-              <input
-                className="input"
-                id="bo-to"
-                type="date"
-                value={toFilter}
-                onChange={(e) => setToFilter(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="bo-pick">Pickup date</label>
-              <input
-                className="input"
-                id="bo-pick"
-                type="date"
-                value={pickFilter}
-                onChange={(e) => setPickFilter(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="row between wrap">
-            <span className="small muted tnum">
-              {filteredRows.length} of {officialTxns.length} ticket
-              {officialTxns.length === 1 ? '' : 's'}
-            </span>
-            <span className="row wrap no-print" style={{ gap: 8 }}>
-              {(baoSearch ||
-                baoStatusFilter ||
-                srcFilter ||
-                itemFilter ||
-                fromFilter ||
-                toFilter ||
-                pickFilter) && (
-                <button type="button" className="link" onClick={resetFilters}>
-                  Clear filters
+          {/* Compact toolbar — unified search + filters popover + chips */}
+          <div className="card bao-toolbar no-print">
+            <div className="toolbar-top row between wrap" style={{ gap: 10 }}>
+              {/* Unified search box: magnifying-glass icon inside the input */}
+              <div className="toolbar-search" style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+                <span
+                  className="search-icon"
+                  style={{
+                    position: 'absolute',
+                    left: 10,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--muted)',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <Icon name="search" size="sm" />
+                </span>
+                <input
+                  className="input"
+                  id="bo-q"
+                  value={baoSearch}
+                  placeholder="TXN id, queue number, student, student number or item"
+                  onChange={(e) => setBaoSearch(e.target.value)}
+                  style={{ paddingLeft: 36, flex: 1, minWidth: 0 }}
+                />
+              </div>
+              {/* Filters button — opens floating popover */}
+              <div className="filters-anchor" ref={filtersAnchorRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`btn sm ${filtersOpen ? 'on' : ''} no-print`}
+                  aria-haspopup="listbox"
+                  aria-expanded={filtersOpen}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setFiltersOpen((p) => !p)
+                  }}
+                >
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span className="bao-chip-pill">{activeFilterCount}</span>
+                  )}
+                  <Icon name="chev" size="sm" />
                 </button>
-              )}
-              <button type="button" className="btn ghost sm" onClick={exportTicketsCsv}>
-                <Icon name="upload" size="sm" />
-                Export CSV
-              </button>
-              <button type="button" className="btn ghost sm" onClick={() => window.print()}>
-                <Icon name="print" size="sm" />
-                Print
-              </button>
-            </span>
+                {filtersOpen && (
+                  <div className="filters-popover">
+                    <div className="popover-grid">
+                      <div className="popover-col">
+                        <label className="popover-label">Status</label>
+                        <SelectDropdown
+                          id="bo-status"
+                          value={baoStatusFilter}
+                          options={[{ value: '', label: 'All' }, ...BAO_STATUSES.map((s) => ({ value: s, label: s }))]}
+                          onChange={(v) => setBaoStatusFilter(v)}
+                          aria-label="Ticket status filter"
+                        />
+                      </div>
+                      <div className="popover-col">
+                        <label className="popover-label">Source</label>
+                        <SelectDropdown
+                          id="bo-src"
+                          value={srcFilter}
+                          options={[{ value: '', label: 'All' }, ...BAO_SOURCES.map((s) => ({ value: s, label: s }))]}
+                          onChange={(v) => setSrcFilter(v)}
+                          aria-label="Source filter"
+                        />
+                      </div>
+                      <div className="popover-col-full">
+                        <label className="popover-label">Item</label>
+                        <SelectDropdown
+                          id="bo-item"
+                          value={itemFilter}
+                          options={[{ value: '', label: 'All' }, ...itemOptions.map(([id, name]) => ({ value: id, label: name }))]}
+                          onChange={(v) => setItemFilter(v)}
+                          aria-label="Item filter"
+                        />
+                      </div>
+                      <div className="popover-col">
+                        <label className="popover-label">Requested from</label>
+                        <input
+                          className="input"
+                          id="bo-from"
+                          type="date"
+                          value={fromFilter}
+                          onChange={(e) => setFromFilter(e.target.value)}
+                        />
+                      </div>
+                      <div className="popover-col">
+                        <label className="popover-label">Requested to</label>
+                        <input
+                          className="input"
+                          id="bo-to"
+                          type="date"
+                          value={toFilter}
+                          onChange={(e) => setToFilter(e.target.value)}
+                        />
+                      </div>
+                      <div className="popover-col-full">
+                        <label className="popover-label">Pickup date</label>
+                        <input
+                          className="input"
+                          id="bo-pick"
+                          type="date"
+                          value={pickFilter}
+                          onChange={(e) => setPickFilter(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="popover-footer">
+                      <button
+                        type="button"
+                        className="link small"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          resetFilters()
+                          setFiltersOpen(false)
+                        }}
+                      >
+                        Clear all
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => setFiltersOpen(false)}
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="toolbar-actions row wrap no-print" style={{ gap: 8 }}>
+                <button type="button" className="btn ghost sm" onClick={exportTicketsCsv}>
+                  <Icon name="upload" size="sm" />
+                  Export CSV
+                </button>
+                <button type="button" className="btn ghost sm" onClick={() => window.print()}>
+                  <Icon name="print" size="sm" />
+                  Print
+                </button>
+              </div>
+            </div>
+
+            {/* Compact footer: chips + Clear all on left, count on right */}
+            <div className="toolbar-bottom row between wrap" style={{ gap: 8, marginTop: 8 }}>
+              <div className="toolbar-chips row wrap" style={{ gap: 6, alignItems: 'center' }}>
+                {baoStatusFilter && (
+                  <span className="bao-chip">
+                    Status: {baoStatusFilter}
+                    <button
+                      type="button"
+                      className="link small"
+                      aria-label="Remove Status filter"
+                      onClick={() => setBaoStatusFilter('')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {srcFilter && (
+                  <span className="bao-chip">
+                    Source: {srcFilter}
+                    <button
+                      type="button"
+                      className="link small"
+                      aria-label="Remove Source filter"
+                      onClick={() => setSrcFilter('')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {itemFilter && (
+                  <span className="bao-chip">
+                    Item: {itemOptions.find(([id]) => id === itemFilter)?.[1] || itemFilter}
+                    <button
+                      type="button"
+                      className="link small"
+                      aria-label="Remove Item filter"
+                      onClick={() => setItemFilter('')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {fromFilter && (
+                  <span className="bao-chip">
+                    Requested from: {fromFilter}
+                    <button
+                      type="button"
+                      className="link small"
+                      aria-label="Remove Requested from filter"
+                      onClick={() => setFromFilter('')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {toFilter && (
+                  <span className="bao-chip">
+                    Requested to: {toFilter}
+                    <button
+                      type="button"
+                      className="link small"
+                      aria-label="Remove Requested to filter"
+                      onClick={() => setToFilter('')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {pickFilter && (
+                  <span className="bao-chip">
+                    Pickup: {pickFilter}
+                    <button
+                      type="button"
+                      className="link small"
+                      aria-label="Remove Pickup filter"
+                      onClick={() => setPickFilter('')}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {(baoSearch ||
+                  baoStatusFilter ||
+                  srcFilter ||
+                  itemFilter ||
+                  fromFilter ||
+                  toFilter ||
+                  pickFilter) && (
+                  <a
+                    href="#"
+                    className="link small"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      resetFilters()
+                    }}
+                  >
+                    Clear all
+                  </a>
+                )}
+              </div>
+              <span className="small muted tnum">
+                {filteredRows.length} of {officialTxns.length} ticket
+                {officialTxns.length === 1 ? '' : 's'}
+              </span>
+            </div>
           </div>
 
           {filteredRows.length ? (
@@ -540,7 +829,9 @@ export function StoreOrdersPage() {
                       <th>Source</th>
                       <th>Pickup</th>
                       <th>Status</th>
-                      <th className="no-print">Actions</th>
+                      <th className="no-print" style={{ textAlign: 'right' }}>
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -580,27 +871,90 @@ export function StoreOrdersPage() {
                             <span className={`pill ${BAO_PILL[st] || ''}`}>{st}</span>
                           </td>
                           <td className="no-print">
-                            <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'flex-end',
+                                gap: 6,
+                                whiteSpace: 'nowrap',
+                              }}
+                              ref={actionsAnchorRef}
+                            >
                               {primaryNext && (
                                 <button
                                   type="button"
-                                  className="btn ghost sm"
+                                  className="btn sm"
                                   title={`Quick transition to ${primaryNext}`}
-                                  onClick={() => handleQuickNextStep(t, primaryNext)}
+                                  onClick={() => {
+                                    setActionsOpenId(null)
+                                    handleQuickNextStep(t, primaryNext)
+                                  }}
                                 >
-                                  → {primaryNext}
+                                  {advanceLabel(primaryNext)}
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                className="rowbtn"
-                                onClick={() =>
-                                  openModal({ kind: 'bao-ticket', txnId: t.id })
-                                }
-                              >
-                                Open
-                              </button>
-                            </span>
+                              <div className="bao-row-actions-wrap" style={{ position: 'relative', display: 'inline-flex' }}>
+                                <button
+                                  ref={actionsAnchorEl}
+                                  type="button"
+                                  className={`bao-row-more ${actionsOpenId === t.id ? 'active' : ''}`.trim()}
+                                  aria-label="More actions"
+                                  aria-expanded={actionsOpenId === t.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    const pos = computeMenuPos()
+                                    if (pos) setActionsMenuPos(pos)
+                                    setActionsOpenId(actionsOpenId === t.id ? null : t.id)
+                                  }}
+                                >
+                                  •••
+                                </button>
+                                {actionsOpenId === t.id && actionsMenuPos && (
+                                  createPortal(
+                                    <div className="bao-row-menu" style={{ left: actionsMenuPos.x, top: actionsMenuPos.y }}>
+                                      <button
+                                        type="button"
+                                        className="bao-row-menu-item"
+                                        onClick={() => {
+                                          setActionsOpenId(null)
+                                          setActionsMenuPos(null)
+                                          openModal({ kind: 'bao-ticket', txnId: t.id })
+                                        }}
+                                      >
+                                        <Icon name="order" size="sm" />
+                                        <span className="menu-item-label">Ticket</span>
+                                      </button>
+                                      {(t.src || 'Online') !== 'Face to face' && Boolean(t.buyerEmail) && (
+                                        <button
+                                          type="button"
+                                          className="bao-row-menu-item"
+                                          onClick={() => {
+                                            setActionsOpenId(null)
+                                            setActionsMenuPos(null)
+                                            if (
+                                              t.buyerEmail &&
+                                              typeof window !== 'undefined'
+                                            ) {
+                                              void openThreadWith({
+                                                buyerEmail: t.buyerEmail,
+                                                listingSlug: null,
+                                              })
+                                            } else {
+                                              navigate('messages')
+                                            }
+                                          }}
+                                        >
+                                          <Icon name="msg" size="sm" />
+                                          <span className="menu-item-label">Message buyer</span>
+                                        </button>
+                                      )}
+                                    </div>,
+                                    document.body
+                                  )
+                                )}
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -752,26 +1106,25 @@ export function StoreOrdersPage() {
                 {studentAccounts.length > 0 && (
                   <label className="row small" style={{ gap: 6 }}>
                     <span className="tiny muted">Quick fill registered student:</span>
-                    <select
-                      className="input"
-                      style={{ width: 'auto', paddingBlock: 4 }}
+                    <SelectDropdown
                       value=""
-                      onChange={(e) => {
-                        const acct = studentAccounts.find((a) => a.email === e.target.value)
+                      options={[
+                        { value: '', label: 'Choose student account (optional)...' },
+                        ...studentAccounts.map((a) => ({
+                          value: a.email,
+                          label: `${a.name} (${a.sid})`,
+                        })),
+                      ]}
+                      onChange={(email) => {
+                        const acct = studentAccounts.find((a) => a.email === email)
                         if (acct) {
                           setF2fName(acct.name)
                           setF2fSid(acct.sid)
                           setF2fEmail(acct.email)
                         }
                       }}
-                    >
-                      <option value="">Choose student account (optional)...</option>
-                      {studentAccounts.map((a) => (
-                        <option key={a.email} value={a.email}>
-                          {a.name} ({a.sid})
-                        </option>
-                      ))}
-                    </select>
+                      aria-label="Quick fill student"
+                    />
                   </label>
                 )}
               </div>
@@ -868,44 +1221,43 @@ export function StoreOrdersPage() {
                 <p className="small muted">No items yet. Choose an item and press Add.</p>
               )}
 
-              <div className="row wrap" style={{ gap: 8, alignItems: ' flex-end' }}>
+              <div className="row wrap f2f-item-row" style={{ gap: 8 }}>
                 <div className="field" style={{ minWidth: 200, flex: 1 }}>
                   <label htmlFor="ff-pid">Item</label>
-                  <select
-                    className="input"
+                  <SelectDropdown
                     id="ff-pid"
                     value={f2fPid}
-                    onChange={(e) => {
-                      setF2fPid(e.target.value)
+                    options={[
+                      { value: '', label: 'Choose an item' },
+                      ...saleItems.map((x) => ({
+                        value: x.id,
+                        label: `${x.name} (${peso(x.price)})`,
+                      })),
+                    ]}
+                    onChange={(v) => {
+                      setF2fPid(v)
                       setF2fVid('')
                     }}
-                  >
-                    <option value="">Choose an item</option>
-                    {saleItems.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name} ({peso(x.price)})
-                      </option>
-                    ))}
-                  </select>
+                    aria-label="Face to face item"
+                  />
                 </div>
 
                 {f2fHasVars && selectedF2fProd?.vars && (
                   <div className="field">
                     <label htmlFor="ff-vid">{selectedF2fProd.vars.attrs[0].name}</label>
-                    <select
-                      className="input"
+                    <SelectDropdown
                       id="ff-vid"
                       value={f2fVid}
-                      onChange={(e) => setF2fVid(e.target.value)}
-                    >
-                      <option value="">Choose</option>
-                      {selectedF2fProd.vars.rows.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {varLabel(selectedF2fProd, r)} (
-                          {Math.max(0, r.qty - f2fTaken(selectedF2fProd.id, r.id))} available)
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'Choose' },
+                        ...selectedF2fProd.vars.rows.map((r) => ({
+                          value: r.id,
+                          label: `${varLabel(selectedF2fProd, r)} (${Math.max(0, r.qty - f2fTaken(selectedF2fProd.id, r.id))} available)`,
+                        })),
+                      ]}
+                      onChange={(v) => setF2fVid(v)}
+                      aria-label="Face to face variation"
+                    />
                   </div>
                 )}
 
@@ -960,7 +1312,7 @@ export function StoreOrdersPage() {
           <div className="note blue no-print">
             <Icon name="info" size="sm" />
             <span className="small">
-              Open <b>online</b> requests added up by item and size, for the BAO to prepare.
+              Open <b>online</b> requests added up by item and size, for the BAU to prepare.
               Claimed and cancelled tickets are not included. Face to face entries are not
               included.
             </span>
@@ -969,35 +1321,29 @@ export function StoreOrdersPage() {
           <div className="card tx-filters bao-filters no-print">
             <div className="field">
               <label htmlFor="sh-item">Item</label>
-              <select
-                className="input"
+              <SelectDropdown
                 id="sh-item"
                 value={shItem}
-                onChange={(e) => setShItem(e.target.value)}
-              >
-                <option value="">All</option>
-                {db.official.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All' },
+                  ...db.official.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+                onChange={(v) => setShItem(v)}
+                aria-label="Order sheet item filter"
+              />
             </div>
             <div className="field">
               <label htmlFor="sh-status">Ticket status</label>
-              <select
-                className="input"
+              <SelectDropdown
                 id="sh-status"
                 value={shStatus}
-                onChange={(e) => setShStatus(e.target.value)}
-              >
-                <option value="">All open</option>
-                {BAO_OPEN.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All open' },
+                  ...BAO_OPEN.map((s) => ({ value: s, label: s })),
+                ]}
+                onChange={(v) => setShStatus(v)}
+                aria-label="Order sheet status filter"
+              />
             </div>
             <div className="field">
               <label htmlFor="sh-from">Requested from</label>
@@ -1205,25 +1551,27 @@ export function StoreOrdersPage() {
               </p>
               <div className="row wrap" style={{ gap: 14 }}>
                 {BAO_EMAIL_EVENTS.map((ev) => (
-                  <label key={ev} className="row small" style={{ gap: 6 }}>
+                  <label key={ev} className="bao-checkbox-row" style={{ gap: 6 }}>
                     <input
                       type="checkbox"
+                      className="bao-checkbox"
                       checked={emEvents[ev] !== false}
                       onChange={(e) =>
                         setEmEvents((prev) => ({ ...prev, [ev]: e.target.checked }))
                       }
                     />
-                    {ev}
+                    <span>{ev}</span>
                   </label>
                 ))}
               </div>
-              <label className="row small" style={{ gap: 6 }}>
+              <label className="bao-checkbox-row" style={{ gap: 6 }}>
                 <input
                   type="checkbox"
+                  className="bao-checkbox"
                   checked={emLow}
                   onChange={(e) => setEmLow(e.target.checked)}
                 />
-                Low stock warning to staff
+                <span>Low stock warning to staff</span>
               </label>
               <div className="field">
                 <label htmlFor="em-to">
@@ -1233,7 +1581,7 @@ export function StoreOrdersPage() {
                   className="input"
                   id="em-to"
                   value={emTo}
-                  placeholder="Empty until the BAO says who should get them"
+                  placeholder="Empty until the BAU says who should get them"
                   onChange={(e) => setEmTo(e.target.value)}
                 />
               </div>
@@ -1241,9 +1589,14 @@ export function StoreOrdersPage() {
 
             <div className="card stack">
               <b>Sending</b>
-              <label className="row small" style={{ gap: 6 }}>
-                <input type="checkbox" disabled checked={false} />
-                Send emails
+              <label className="bao-checkbox-row" style={{ gap: 6 }}>
+                <input
+                  type="checkbox"
+                  className="bao-checkbox"
+                  disabled
+                  checked={false}
+                />
+                <span>Send emails</span>
               </label>
               <p className="tiny muted">
                 This switch is locked in the prototype. It needs a server, an approved mail service
@@ -1359,7 +1712,7 @@ export function StoreOrdersPage() {
               </li>
               <li>How failed or bounced emails are handled and who sees them.</li>
               <li>
-                BAO sign-off of the wording of each message, and who gets the low stock email.
+                BAU sign-off of the wording of each message, and who gets the low stock email.
               </li>
               <li>
                 The sign-up code email in this prototype uses a separate setting in the website
@@ -1395,8 +1748,8 @@ export function StoreOrdersPage() {
           <div className="note">
             <Icon name="info" />
             <span>
-              Everything on this tab is <b>proposed</b>. The BAO has not confirmed these steps yet.
-              Change them here when the BAO decides. Existing tickets keep their history.
+              Everything on this tab is <b>proposed</b>. The BAU has not confirmed these steps yet.
+              Change them here when the BAU decides. Existing tickets keep their history.
             </span>
           </div>
 
@@ -1436,6 +1789,7 @@ export function StoreOrdersPage() {
                             <td key={to} style={{ textAlign: 'center' }}>
                               <input
                                 type="checkbox"
+                                className="bao-checkbox"
                                 aria-label={`${from} to ${to}`}
                                 checked={allowed}
                                 onChange={(e) => {
@@ -1464,9 +1818,10 @@ export function StoreOrdersPage() {
             <b>A reason is required when moving to</b>
             <div className="row wrap" style={{ gap: 14 }}>
               {BAO_STATUSES.map((x) => (
-                <label key={x} className="row small" style={{ gap: 6 }}>
+                <label key={x} className="bao-checkbox-row" style={{ gap: 6 }}>
                   <input
                     type="checkbox"
+                    className="bao-checkbox"
                     checked={reasonReq.includes(x)}
                     onChange={(e) => {
                       const checked = e.target.checked
@@ -1483,9 +1838,10 @@ export function StoreOrdersPage() {
             <b>A student can cancel their own request while it is</b>
             <div className="row wrap" style={{ gap: 14 }}>
               {BAO_STATUSES.filter((x) => x !== 'Claimed' && x !== 'Cancelled').map((x) => (
-                <label key={x} className="row small" style={{ gap: 6 }}>
+                <label key={x} className="bao-checkbox-row" style={{ gap: 6 }}>
                   <input
                     type="checkbox"
+                    className="bao-checkbox"
                     checked={studentCancel.includes(x)}
                     onChange={(e) => {
                       const checked = e.target.checked
@@ -1504,15 +1860,16 @@ export function StoreOrdersPage() {
             <b>Queue number</b>
             <p className="small muted">
               A short daily number for the pickup line. It is separate from the TXN id and it does
-              not replace it. It is off until the BAO decides to use it.
+              not replace it. It is off until the BAU decides to use it.
             </p>
-            <label className="row small" style={{ gap: 6 }}>
+            <label className="bao-checkbox-row" style={{ gap: 6 }}>
               <input
                 type="checkbox"
+                className="bao-checkbox"
                 checked={qEnabled}
                 onChange={(e) => setQEnabled(e.target.checked)}
               />
-              Use a daily queue number
+              <span>Use a daily queue number</span>
             </label>
             <div className="grid2">
               <div className="field">
@@ -1538,20 +1895,21 @@ export function StoreOrdersPage() {
                 />
               </div>
             </div>
-            <label className="row small" style={{ gap: 6 }}>
+            <label className="bao-checkbox-row" style={{ gap: 6 }}>
               <input
                 type="checkbox"
+                className="bao-checkbox"
                 checked={qDailyReset}
                 onChange={(e) => setQDailyReset(e.target.checked)}
               />
-              Start again from 1 each day
+              <span>Start again from 1 each day</span>
             </label>
           </div>
 
           <div className="card stack">
             <b>Claim notes shown on every ticket</b>
             <p className="small muted">
-              Leave empty until the BAO gives the wording (for example what to bring when
+              Leave empty until the BAU gives the wording (for example what to bring when
               claiming). Nothing is shown while it is empty.
             </p>
             <textarea

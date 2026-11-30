@@ -1,6 +1,5 @@
 import {
   BAO_PILL,
-  baoDate,
   baoIsOfficialTxn,
   baoItemType,
   baoReserved,
@@ -9,8 +8,6 @@ import {
   baoUnitName,
 } from '../baoHelpers'
 import { hasVars, varLabel } from '../constants'
-import { BaoProgressBar } from '../pages/OrdersPage'
-import type { BaoStatus } from '../types'
 import { useEffect, useId, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { setAfterLogin } from '@/common/utils/afterLogin'
@@ -271,17 +268,19 @@ interface ModalContentProps {
 function DialogShell({
   title,
   wide,
+  className,
   children,
   onClose,
 }: {
   title: string
   wide?: boolean
+  className?: string
   children: React.ReactNode
   onClose: () => void
 }) {
   return (
     <div
-      className={`card dlg ${wide ? 'dlg-wide' : ''}`.trim()}
+      className={`card dlg ${wide ? 'dlg-wide' : ''} ${className || ''}`.trim()}
       role="dialog"
       aria-modal="true"
       aria-labelledby="dlg-title"
@@ -294,6 +293,234 @@ function DialogShell({
       </div>
       {children}
     </div>
+  )
+}
+
+function TxnDetailDialog({
+  txnId,
+  closeModal,
+  setProofPhotoPreview,
+  adminActTransaction,
+  db,
+  isBaoTicket = false,
+  extraContent,
+  extraFooterActions,
+}: {
+  txnId: string
+  closeModal: () => void
+  setProofPhotoPreview: (src: string | null) => void
+  adminActTransaction: (
+    id: string,
+    action: 'Confirmed' | 'Completed' | 'Cancelled',
+  ) => void
+  db: ReturnType<typeof useTindahan>['db']
+  isBaoTicket?: boolean
+  extraContent?: React.ReactNode
+  extraFooterActions?: React.ReactNode
+}) {
+  const t = db.txn.find((x) => x.id === txnId)
+  if (!t) return null
+
+  const st = baoStatusOf(t)
+  const isOfficial = baoIsOfficialTxn(t)
+  const displayStatus = isBaoTicket ? st : t.status
+  const statusPillClass = isBaoTicket
+    ? BAO_PILL[st] || ''
+    : TX_PILL[t.status] || ''
+
+  // Fallback: look up proof data from sellerReq or order if txn doesn't have it yet
+  let proofPhoto = t.proofPhoto || null
+  let proofBy: string | null | undefined = t.proofBy || null
+  let proofRole: 'buyer' | 'seller' | undefined = t.proofRole
+  let proofAt: string | null | undefined = t.proofAt || null
+  if (!proofPhoto) {
+    // Try sellerReq first
+    for (const acct of db.accounts) {
+      const r = acct.sellerReq?.find((x) => x.orderId === t.orderId)
+      if (r?.proofPhoto) {
+        proofPhoto = r.proofPhoto
+        proofBy = r.proofBy
+        proofRole = r.proofRole as 'buyer' | 'seller' | undefined
+        proofAt = r.proofAt
+        break
+      }
+    }
+    // Try buyer order
+    if (!proofPhoto) {
+      for (const acct of db.accounts) {
+        const o = acct.orders?.find((x) => x.id === t.orderId)
+        if (o?.proofPhoto) {
+          proofPhoto = o.proofPhoto
+          proofBy = o.proofBy
+          proofRole = o.proofRole as 'buyer' | 'seller' | undefined
+          proofAt = o.proofAt
+          break
+        }
+      }
+    }
+  }
+
+  const mine = !t.sellerEmail
+  const acts: [string, string, string][] =
+    t.status === 'Pending'
+      ? [
+          ['Confirmed', 'Confirm request', ''],
+          ['Cancelled', 'Cancel request', 'danger'],
+        ]
+      : t.status === 'Confirmed'
+        ? [
+            ['Completed', 'Mark as completed', ''],
+            ['Cancelled', 'Cancel request', 'danger'],
+          ]
+        : []
+
+  const rows: [string, string][] = [
+    ['Order', t.orderId],
+    ['Queue', t.queue || '-'],
+    ['Date', stamp(t.created)],
+    ['Buyer', t.buyerName + (t.buyerSid ? ` (${t.buyerSid})` : '')],
+    ['Buyer email', t.buyerEmail || '-'],
+    ['Seller', t.sellerName + (t.sellerSid ? ` (${t.sellerSid})` : '')],
+    ['Meetup/Pickup', t.meetup || t.pickup || '-'],
+    ['Quantity', String(t.qty)],
+    ['Total', peso(t.total)],
+  ]
+
+  const title = isBaoTicket
+    ? `Ticket ${t.id.replace(/^api:/, '')}`
+    : `Transaction ${t.id}`
+
+  return (
+    <DialogShell title={title} onClose={closeModal}>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <span className={`pill ${statusPillClass}`.trim()}>{displayStatus}</span>
+        <span className={`srcpill ${isOfficial ? 'school' : 'student'}`}>
+          {isOfficial ? 'Official RTU Store' : 'Student Seller'}
+        </span>
+        {t.kind !== 'product' && <span className="srcpill svc">Service</span>}
+      </div>
+
+      <div className="stack" style={{ gap: 6 }}>
+        {rows.map((r) => (
+          <div
+            key={r[0]}
+            className="row between small wrap"
+            style={{ alignItems: 'flex-start' }}
+          >
+            <span className="muted">{r[0]}</span>
+            <b style={{ textAlign: 'right', overflowWrap: 'anywhere', maxWidth: '70%' }}>
+              {r[1]}
+            </b>
+          </div>
+        ))}
+      </div>
+
+      <div className="card flat stack" style={{ gap: 6, background: 'var(--bg)' }}>
+        <b className="small">Items (saved when the request was made)</b>
+        {(t.lines || []).map((l, idx) => (
+          <div key={`${l.pid || idx}-${idx}`} className="row between small wrap">
+            <span style={{ overflowWrap: 'anywhere' }}>
+              {l.name} × {l.qty}
+              {l.kind === 'service' ? ' (service)' : ''}
+            </span>
+            <span className="tnum">{peso(l.price * l.qty)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="txn-history-grid">
+        <div>
+          <b className="small">Status history</b>
+          <div className="tl" style={{ marginTop: 8 }}>
+            {(isBaoTicket ? (t.bhist || []) : (t.history || [])).map((h, idx) => {
+              const item = h as {
+                status?: string
+                from?: string | null
+                to?: string
+                ts: string
+                by: string
+                note?: string
+              }
+              return (
+                <div key={idx}>
+                  <b className="small">
+                    {isBaoTicket && item.from ? `${item.from} to ` : ''}
+                    {isBaoTicket ? item.to : item.status}
+                  </b>{' '}
+                  <span className="tiny muted">
+                    {stamp(item.ts)} · {item.by}
+                  </span>
+                  {item.note && <div className="tiny muted">{item.note}</div>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        {proofPhoto && imgSrc(proofPhoto) && (
+          <div className="txn-proof-card">
+            <div className="txn-proof-header">
+              <b>{isBaoTicket ? 'Claim proof' : 'Pickup proof'}</b>
+              <span className={`pill ${proofRole === 'buyer' ? 'green' : 'blue'}`}>
+                {proofRole === 'buyer' ? 'Buyer' : 'Seller'}
+              </span>
+            </div>
+            <img
+              src={imgSrc(proofPhoto)}
+              alt={isBaoTicket ? 'Claim proof' : 'Pickup proof'}
+              className="txn-proof-img"
+              onClick={() => setProofPhotoPreview(imgSrc(proofPhoto))}
+            />
+            <div className="txn-proof-caption">
+              <span className="tiny muted">
+                Confirmed by {proofRole === 'buyer' ? 'Buyer' : 'Seller'} ·{' '}
+                {proofBy || ''}
+              </span>
+              <span className="tiny muted">{proofAt ? stamp(proofAt) : ''}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {extraContent}
+
+      {!isBaoTicket && (acts.length > 0 && mine ? (
+        <div className="row wrap dlg-actions">
+          {acts.map((a) => (
+            <button
+              key={a[0]}
+              type="button"
+              className={`btn ${a[2]}`.trim()}
+              onClick={() =>
+                adminActTransaction(
+                  t.id,
+                  a[0] as 'Confirmed' | 'Completed' | 'Cancelled',
+                )
+              }
+            >
+              {a[1]}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="note blue">
+          <Icon name="info" size="sm" />
+          <span className="small">
+            {isOfficial
+              ? 'This is an Official RTU Store / BAU ticket. The BAU will update its status.'
+              : mine
+                ? 'This record is closed.'
+                : 'A student seller handles this one. The status changes when the seller or buyer confirms it. Staff can review it here.'}
+          </span>
+        </div>
+      ))}
+
+      <div className="row dlg-actions">
+        <button type="button" className="btn ghost" onClick={closeModal}>
+          Close
+        </button>
+        {extraFooterActions}
+      </div>
+    </DialogShell>
   )
 }
 
@@ -766,182 +993,20 @@ function ModalContent(props: ModalContentProps) {
       )
     }
 
-    case 'txn-view': {
-      const t = props.db.txn.find((x) => x.id === activeModal.txnId)
-      if (!t) return null
+    case 'txn-view':
+      return TxnDetailDialog({
+        txnId: activeModal.txnId,
+        closeModal,
+        setProofPhotoPreview,
+        adminActTransaction: props.adminActTransaction,
+        db: props.db,
+      })
 
-      // Fallback: look up proof data from sellerReq or order if txn doesn't have it yet
-      let proofPhoto = t.proofPhoto || null
-      let proofBy: string | null | undefined = t.proofBy || null
-      let proofRole: 'buyer' | 'seller' | undefined = t.proofRole
-      let proofAt: string | null | undefined = t.proofAt || null
-      if (!proofPhoto) {
-        // Try sellerReq first
-        for (const acct of props.db.accounts) {
-          const r = acct.sellerReq?.find((x) => x.orderId === t.orderId)
-          if (r?.proofPhoto) {
-            proofPhoto = r.proofPhoto
-            proofBy = r.proofBy
-            proofRole = r.proofRole as 'buyer' | 'seller' | undefined
-            proofAt = r.proofAt
-            break
-          }
-        }
-        // Try buyer order
-        if (!proofPhoto) {
-          for (const acct of props.db.accounts) {
-            const o = acct.orders?.find((x) => x.id === t.orderId)
-            if (o?.proofPhoto) {
-              proofPhoto = o.proofPhoto
-              proofBy = o.proofBy
-              proofRole = o.proofRole as 'buyer' | 'seller' | undefined
-              proofAt = o.proofAt
-              break
-            }
-          }
-        }
-      }
-
-      const mine = !t.sellerEmail
-      const acts: [string, string, string][] =
-        t.status === 'Pending'
-          ? [
-              ['Confirmed', 'Confirm request', ''],
-              ['Cancelled', 'Cancel request', 'danger'],
-            ]
-          : t.status === 'Confirmed'
-            ? [
-                ['Completed', 'Mark as completed', ''],
-                ['Cancelled', 'Cancel request', 'danger'],
-              ]
-            : []
-
-      const rows: [string, string][] = [
-        ['Order', t.orderId],
-        ['Date', stamp(t.created)],
-        ['Buyer', t.buyerName + (t.buyerSid ? ` (${t.buyerSid})` : '')],
-        ['Buyer email', t.buyerEmail],
-        ['Seller', t.sellerName + (t.sellerSid ? ` (${t.sellerSid})` : '')],
-        ['Meetup', t.meetup],
-        ['Quantity', String(t.qty)],
-        ['Total', peso(t.total)],
-      ]
-
-      return (
-        <DialogShell title={`Transaction ${t.id}`} onClose={closeModal}>
-          <div className="row wrap" style={{ gap: 6 }}>
-            <span className={`pill ${TX_PILL[t.status] || ''}`.trim()}>{t.status}</span>
-            <span className={`srcpill ${t.type === 'official' ? 'school' : 'student'}`}>
-              {t.type === 'official' ? 'Official RTU Store' : 'Student to student'}
-            </span>
-            {t.kind !== 'product' && <span className="srcpill svc">Service</span>}
-          </div>
-
-          <div className="stack" style={{ gap: 6 }}>
-            {rows.map((r) => (
-              <div
-                key={r[0]}
-                className="row between small wrap"
-                style={{ alignItems: 'flex-start' }}
-              >
-                <span className="muted">{r[0]}</span>
-                <b style={{ textAlign: 'right', overflowWrap: 'anywhere', maxWidth: '70%' }}>
-                  {r[1]}
-                </b>
-              </div>
-            ))}
-          </div>
-
-          <div className="card flat stack" style={{ gap: 6, background: 'var(--bg)' }}>
-            <b className="small">Items (saved when the request was made)</b>
-            {(t.lines || []).map((l, idx) => (
-              <div key={`${l.pid || idx}-${idx}`} className="row between small wrap">
-                <span style={{ overflowWrap: 'anywhere' }}>
-                  {l.name} × {l.qty}
-                  {l.kind === 'service' ? ' (service)' : ''}
-                </span>
-                <span className="tnum">{peso(l.price * l.qty)}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="txn-history-grid">
-            <div>
-              <b className="small">Status history</b>
-              <div className="tl" style={{ marginTop: 8 }}>
-                {(t.history || []).map((h, idx) => (
-                  <div key={idx}>
-                    <b className="small">{h.status}</b>{' '}
-                    <span className="tiny muted">
-                      {stamp(h.ts)} · {h.by}
-                    </span>
-                    <div className="tiny muted">{h.note || ''}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            {proofPhoto && imgSrc(proofPhoto) && (
-              <div className="txn-proof-card">
-                <div className="txn-proof-header">
-                  <b>Pickup proof</b>
-                  <span className={`pill ${proofRole === 'buyer' ? 'green' : 'blue'}`}>
-                    {proofRole === 'buyer' ? 'Buyer' : 'Seller'}
-                  </span>
-                </div>
-                <img
-                  src={imgSrc(proofPhoto)}
-                  alt="Pickup proof"
-                  className="txn-proof-img"
-                  onClick={() => setProofPhotoPreview(imgSrc(proofPhoto))}
-                />
-                <div className="txn-proof-caption">
-                  <span className="tiny muted">
-                    Confirmed by {proofRole === 'buyer' ? 'Buyer' : 'Seller'} ·{' '}
-                    {proofBy || ''}
-                  </span>
-                  <span className="tiny muted">{proofAt ? stamp(proofAt) : ''}</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {acts.length > 0 && mine ? (
-            <div className="row wrap dlg-actions">
-              {acts.map((a) => (
-                <button
-                  key={a[0]}
-                  type="button"
-                  className={`btn ${a[2]}`.trim()}
-                  onClick={() =>
-                    props.adminActTransaction(
-                      t.id,
-                      a[0] as 'Confirmed' | 'Completed' | 'Cancelled',
-                    )
-                  }
-                >
-                  {a[1]}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="note blue">
-              <Icon name="info" size="sm" />
-              <span className="small">
-                {mine
-                  ? 'This record is closed.'
-                  : 'A student seller handles this one. The status changes when the seller or buyer confirms it. Staff can review it here.'}
-              </span>
-            </div>
-          )}
-
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-    }
+    case 'bao-ticket':
+      return BaoTicketDialog({
+        ...props,
+        txnId: activeModal.txnId,
+      })
 
     case 'forum-photo': {
       const f = props.db.feed.find((x) => x.id === activeModal.postId)
@@ -995,9 +1060,6 @@ function ModalContent(props: ModalContentProps) {
 
     case 'reset-all':
       return <ResetAllDialog {...props} />
-
-    case 'bao-ticket':
-      return <BaoTicketDialog {...props} txnId={activeModal.txnId} />
 
     case 'bao-move':
       return (
@@ -2017,176 +2079,22 @@ function ResetAllDialog(props: ModalContentProps) {
 }
 
 function BaoTicketDialog(props: ModalContentProps & { txnId: string }) {
-  const { baoTransitionTicket } = useTindahan()
-  const t = props.db.txn.find((x) => x.id === props.txnId)
-  const st = t ? baoStatusOf(t) : 'Request Received'
-  const nextAllowed = t ? props.db.bao.settings.transitions[st] || [] : []
-  const reqReason = props.db.bao.settings.reasonRequired || []
+  const { db, closeModal, setProofPhotoPreview } = props
 
-  const [toStatus, setToStatus] = useState<BaoStatus>(
-    () => nextAllowed[0] || st,
-  )
-  const [pickupDate, setPickupDate] = useState<string>(() => t?.pickup || '')
-  const [note, setNote] = useState<string>('')
+  const t = db.txn.find((x) => x.id === props.txnId)
+  const isOfficial = t ? baoIsOfficialTxn(t) : false
 
-  useEffect(() => {
-    if (nextAllowed.length && !nextAllowed.includes(toStatus)) {
-      setToStatus(nextAllowed[0])
-    }
-  }, [nextAllowed, toStatus])
-
-  if (!t || !baoIsOfficialTxn(t)) return null
-
-  const rows: [string, string][] = [
-    ['Requested', stamp(t.created)],
-    ['Source', (t.src || 'Online') + (t.staff ? `, entered by ${t.staff}` : '')],
-    ['Student', t.buyerName + (t.buyerSid ? ` (${t.buyerSid})` : '')],
-    ['Email', t.buyerEmail || 'No account linked'],
-    ['Pickup date', t.pickup ? baoDate(t.pickup) : 'Not set'],
-    ['Quantity', String(t.qty)],
-    ['Total', peso(t.total)],
-  ]
+  if (!t || !isOfficial) return null
 
   return (
-    <DialogShell title={`Ticket ${t.id}`} wide onClose={props.closeModal}>
-      <div className="row wrap" style={{ gap: 6 }}>
-        <span className={`pill ${BAO_PILL[st] || ''}`.trim()}>{st}</span>
-        <span className="srcpill school">Official RTU Store</span>
-        <span className="srcpill student">{t.src || 'Online'}</span>
-        {t.queue && <span className="pill">Queue {t.queue}</span>}
-      </div>
-
-      <BaoProgressBar txn={t} />
-
-      <div className="stack" style={{ gap: 6 }}>
-        {rows.map((r) => (
-          <div
-            key={r[0]}
-            className="row between small wrap"
-            style={{ alignItems: 'flex-start' }}
-          >
-            <span className="muted">{r[0]}</span>
-            <b style={{ textAlign: 'right', overflowWrap: 'anywhere', maxWidth: '70%' }}>
-              {r[1]}
-            </b>
-          </div>
-        ))}
-      </div>
-
-      <div className="card flat stack" style={{ gap: 6, background: 'var(--bg)' }}>
-        <b className="small">Items</b>
-        {t.lines.map((l, idx) => (
-          <div key={idx} className="row between small wrap">
-            <span style={{ overflowWrap: 'anywhere' }}>
-              {l.name} × {l.qty}
-            </span>
-            <span className="tnum">{peso(l.price * l.qty)}</span>
-          </div>
-        ))}
-      </div>
-
-      <div>
-        <b className="small">Status history (never edited)</b>
-        <div className="tl" style={{ marginTop: 8 }}>
-          {(t.bhist || []).map((h, idx) => (
-            <div key={idx}>
-              <b className="small">
-                {h.from ? `${h.from} to ` : ''}
-                {h.to}
-              </b>{' '}
-              <span className="tiny muted">
-                {stamp(h.ts)} · {h.by}
-              </span>
-              {h.note && <div className="tiny muted">{h.note}</div>}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {nextAllowed.length ? (
-        <form
-          className="stack"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            const res = baoTransitionTicket(t.id, toStatus, {
-              note,
-              pickup: pickupDate,
-            })
-            if (!res.ok) {
-              props.toast(res.msg || 'Could not update ticket status.')
-              return
-            }
-            setNote('')
-            props.toast(`Ticket ${t.id} is now ${toStatus}.`)
-          }}
-        >
-          <b className="small">Change the status</b>
-          <div className="grid2">
-            <div className="field">
-              <label htmlFor="bt-to">New status</label>
-              <select
-                className="input"
-                id="bt-to"
-                value={toStatus}
-                onChange={(e) => setToStatus(e.target.value as BaoStatus)}
-              >
-                {nextAllowed.map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="bt-pickup">Pickup date (optional)</label>
-              <input
-                className="input"
-                id="bt-pickup"
-                type="date"
-                value={pickupDate}
-                onChange={(e) => setPickupDate(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="bt-note">
-              Reason or note (the student can see this
-              {reqReason.length ? `. Required for ${reqReason.join(' and ')}` : ''})
-            </label>
-            <textarea
-              className="input"
-              id="bt-note"
-              maxLength={300}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={props.closeModal}>
-              Close
-            </button>
-            <button type="submit" className="btn">
-              Save status
-            </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <div className="note blue">
-            <Icon name="info" />
-            <span className="small">
-              This ticket is {st}. No further change is allowed.
-            </span>
-          </div>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={props.closeModal}>
-              Close
-            </button>
-          </div>
-        </>
-      )}
-    </DialogShell>
+    <TxnDetailDialog
+      txnId={t.id}
+      closeModal={closeModal}
+      setProofPhotoPreview={setProofPhotoPreview}
+      adminActTransaction={props.adminActTransaction}
+      db={db}
+      isBaoTicket={true}
+    />
   )
 }
 
@@ -2537,7 +2445,7 @@ function BaoItemSettingsDialog(props: ModalContentProps & { pid: string }) {
             className="input"
             id="is-cn"
             maxLength={300}
-            placeholder="Leave empty until the BAO gives the wording"
+            placeholder="Leave empty until the BAU gives the wording"
             value={claimNote}
             onChange={(e) => setClaimNote(e.target.value)}
           />
@@ -2705,36 +2613,39 @@ function BaoEmailPreviewDialog(props: ModalContentProps & { emailId: string }) {
   if (!e) return null
 
   return (
-    <DialogShell title={`Prepared message ${e.id}`} onClose={props.closeModal}>
-      <div className="note">
-        <Icon name="lock" />
-        <span className="small">
-          Not sent. This is only a preview of what would be sent.
-        </span>
-      </div>
-      <div className="stack" style={{ gap: 6 }}>
-        <div className="small">
-          <span className="muted">To:</span>{' '}
-          {e.to.length ? e.to.join(', ') : 'No address'}
+    <DialogShell title={`Prepared message ${e.id}`} className="bao-dialog-sheet" onClose={props.closeModal}>
+      <div className="bao-sheet-handle" aria-hidden="true" />
+      <div className="bao-sheet-body">
+        <div className="note">
+          <Icon name="lock" />
+          <span className="small">
+            Not sent. This is only a preview of what would be sent.
+          </span>
         </div>
-        <div className="small">
-          <span className="muted">Subject:</span> <b>{e.subject}</b>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="small">
+            <span className="muted">To:</span>{' '}
+            {e.to.length ? e.to.join(', ') : 'No address'}
+          </div>
+          <div className="small">
+            <span className="muted">Subject:</span> <b>{e.subject}</b>
+          </div>
         </div>
+        <pre
+          className="card flat"
+          style={{
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            fontFamily: 'inherit',
+            fontSize: 13,
+            background: 'var(--bg)',
+            margin: 0,
+          }}
+        >
+          {e.text}
+        </pre>
       </div>
-      <pre
-        className="card flat"
-        style={{
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          fontFamily: 'inherit',
-          fontSize: 13,
-          background: 'var(--bg)',
-          margin: 0,
-        }}
-      >
-        {e.text}
-      </pre>
-      <div className="row dlg-actions">
+      <div className="bao-sheet-footer">
         <button type="button" className="btn ghost" onClick={props.closeModal}>
           Close
         </button>

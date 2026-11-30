@@ -4,6 +4,7 @@ import { navigate } from '@/common/router/router'
 import { BAO_PILL, baoIsOfficialTxn, baoStatusOf } from '../../baoHelpers'
 import { TX_PILL, peso, stamp } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
+import { imgSrc } from '../../imageStore'
 import './TransactionsPage.css'
 
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
@@ -323,15 +324,29 @@ export function TransactionsPage() {
                       </td>
                       <td className="tnum">{peso(t.total)}</td>
                       <td>
-                        {isOff && bSt ? (
-                          <span className={`pill ${BAO_PILL[bSt] || ''}`.trim()}>
-                            {bSt}
-                          </span>
-                        ) : (
-                          <span className={`pill ${TX_PILL[t.status] || ''}`.trim()}>
-                            {t.status}
-                          </span>
-                        )}
+                        <div className="row wrap" style={{ gap: 4, alignItems: 'center' }}>
+                          {isOff && bSt ? (
+                            <span className={`pill ${BAO_PILL[bSt] || ''}`.trim()}>
+                              {bSt}
+                            </span>
+                          ) : (
+                            <span className={`pill ${TX_PILL[t.status] || ''}`.trim()}>
+                              {t.status}
+                            </span>
+                          )}
+                          {isOff && bSt === 'Claimed' && t.proofPhoto && imgSrc(t.proofPhoto) && (
+                            <button
+                              type="button"
+                              className="rowbtn"
+                              title="View claim proof photo"
+                              onClick={() =>
+                                openModal({ kind: 'bao-ticket', txnId: t.id })
+                              }
+                            >
+                              <Icon name="img" size="sm" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td>
                         <button

@@ -81,6 +81,38 @@ class TicketApiTests(StoreApiTestCase):
         self.assertEqual(self.variant.available, 7)
         self.assertEqual(self.variant.reserved, 3)
 
+    # -- a product with nothing to choose ----------------------------------
+
+    def test_a_single_variant_product_may_be_ordered_without_naming_it(self):
+        # One size has nothing to choose, so the line may omit `variant` and the
+        # only one is used (the frontend does this for the lanyard).
+        self.client.force_authenticate(self.student)
+        response = self.client.post(
+            "/api/v1/store/tickets/",
+            {"items": [{"listing": self.listing.pk, "quantity": 2}]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        ticket = OfficialTicket.objects.get(reference=response.json()["reference"])
+        self.assertEqual(ticket.items.get().variant, self.variant)
+
+    def test_a_product_with_several_sizes_must_say_which(self):
+        # Silently taking the first variant would hand a student a Medium when
+        # they meant a Large, so the omission stays an error.
+        ListingVariant.objects.create(
+            listing=self.listing, name="Large", on_hand=5, available=5
+        )
+        self.client.force_authenticate(self.student)
+        response = self.client.post(
+            "/api/v1/store/tickets/",
+            {"items": [{"listing": self.listing.pk, "quantity": 1}]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Choose a size or type", str(response.json()))
+
     # -- face to face: office staff recording a walk-in request ------------
 
     def staff_order_for(self, email, quantity=1):

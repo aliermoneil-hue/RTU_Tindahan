@@ -33,7 +33,7 @@
   .pgrid.student-sellers-grid {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
+    gap: 8px !important;
     width: 100% !important;
   }
   .pgrid.student-sellers-grid .pcard {
@@ -76,6 +76,22 @@
   .pgrid.student-sellers-grid .pcard .pill {
     font-size: 10px !important;
     padding: 2px 8px !important;
+  }
+}
+
+/* 320px: tighter card padding on Student Sellers grid */
+@media (max-width: 360px) {
+  .pgrid.student-sellers-grid .pcard {
+    padding: 6px !important;
+  }
+  .pgrid.student-sellers-grid .pcard h4 {
+    font-size: 12.5px !important;
+  }
+  .pgrid.student-sellers-grid .pcard .price {
+    font-size: 13.5px !important;
+  }
+  .pgrid.student-sellers-grid .pcard .pcard-seller {
+    font-size: 11px !important;
   }
 }
 

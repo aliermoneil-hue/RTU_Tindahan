@@ -290,7 +290,10 @@ class StoreSettingSerializer(serializers.ModelSerializer):
 class TicketLineSerializer(serializers.Serializer):
     listing = serializers.PrimaryKeyRelatedField(queryset=Listing.objects.all())
     variant = serializers.PrimaryKeyRelatedField(
-        queryset=ListingVariant.objects.all()
+        queryset=ListingVariant.objects.all(),
+        required=False,
+        allow_null=True,
+        default=None,
     )
     quantity = serializers.IntegerField(min_value=1)
 

@@ -742,24 +742,26 @@ export function CartPage() {
                           +
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        className="iconbtn"
-                        aria-label={`Remove ${p.name}`}
-                        onClick={() => {
-                          if (cartStep === 2) {
-                            toggleCartSelect(idx)
-                            toast('Moved back to your cart.')
-                          } else {
-                            playRemove()
-                            removeCartLine(idx)
-                          }
-                        }}
-                      >
-                        {cartStep === 2 ? <Icon name="x" /> : <Icon name="trash" />}
-                      </button>
                     </div>
                     <span className="cart-item-price tnum">{peso(pr)}</span>
+                  </div>
+                  <div className="cart-item-remove-col">
+                    <button
+                      type="button"
+                      className="iconbtn cart-item-remove-btn"
+                      aria-label={`Remove ${p.name}`}
+                      onClick={() => {
+                        if (cartStep === 2) {
+                          toggleCartSelect(idx)
+                          toast('Moved back to your cart.')
+                        } else {
+                          playRemove()
+                          removeCartLine(idx)
+                        }
+                      }}
+                    >
+                      {cartStep === 2 ? <Icon name="x" /> : <Icon name="trash" />}
+                    </button>
                   </div>
                   <div className="cart-item-check-col">
                     {cartStep === 2 ? null : (
@@ -1193,28 +1195,31 @@ export function CartPage() {
               </button>
             ) : (
               <>
-                <div className="field">
-                  <label htmlFor="cmsg">Note to seller (optional)</label>
+                <div className="field summary-field">
+                  <label htmlFor="cmsg" className="summary-label">
+                    Note to seller (optional)
+                  </label>
                   <textarea
-                    className="input"
+                    className="input summary-textarea"
                     id="cmsg"
                     value={cartMsg}
                     onChange={(e) => setCartMsg(e.target.value)}
                   />
                 </div>
-                <div className="field">
-                  <label>How will you pay?</label>
-                  <div className="row wrap" style={{ gap: 10 }}>
+                <div className="field summary-field">
+                  <label className="summary-label">How will you pay?</label>
+                  <div className="summary-payment-group" role="radiogroup" aria-label="Payment method">
                     {(
                       [
                         ['cash', 'Cash at the campus meet-up'],
                         ['p2p', 'Transfer to the seller (GCash / Maya / bank)'],
                       ] as const
                     ).map(([value, label]) => (
-                      <label key={value} className="check">
+                      <label key={value} className="summary-payment-option">
                         <input
                           type="radio"
                           name="cpay"
+                          className="summary-payment-input"
                           value={value}
                           checked={cartPayment === value}
                           onChange={() => setCartPayment(value)}
@@ -1223,15 +1228,16 @@ export function CartPage() {
                       </label>
                     ))}
                   </div>
-                  <p className="tiny muted">
+                  <p className="summary-payment-note tiny muted">
                     RTU Tindahan records this choice and nothing else. It never handles your money:
                     cash changes hands at the meet-up, or you transfer to each other directly.
                   </p>
                 </div>
-                <label className="check">
+                <label className="summary-agree-label">
                   <input
                     type="checkbox"
                     id="cagree"
+                    className="summary-agree-input"
                     checked={cartAgree}
                     onChange={(e) => {
                       setCartAgree(e.target.checked)
@@ -1248,10 +1254,10 @@ export function CartPage() {
                     {cartErr}
                   </span>
                 )}
-                <div className="stack" style={{ gap: 8 }}>
+                <div className="summary-actions">
                   <button
                     type="button"
-                    className="btn yellow block lg"
+                    className="btn yellow block lg summary-btn"
                     disabled={hasInvalidFulfillment}
                     onClick={handleSend}
                   >
@@ -1259,7 +1265,7 @@ export function CartPage() {
                   </button>
                   <button
                     type="button"
-                    className="btn ghost block sm"
+                    className="btn ghost block sm summary-btn"
                     onClick={() => {
                       setCartStep(1)
                     }}
@@ -1476,20 +1482,23 @@ export function CartPage() {
                       </button>
                     ) : (
                       <>
-                        <div className="field">
-                          <label htmlFor="cmsg">Note to seller (optional)</label>
+                        <div className="field summary-field">
+                          <label htmlFor="cmsg" className="summary-label">
+                            Note to seller (optional)
+                          </label>
                           <textarea
-                            className="input"
+                            className="input summary-textarea"
                             id="cmsg"
                             value={cartMsg}
                             onChange={(e) => setCartMsg(e.target.value)}
                             rows={3}
                           />
                         </div>
-                        <label className="check" style={{ marginTop: 10, alignItems: 'flex-start', gap: 10 }}>
+                        <label className="summary-agree-label">
                           <input
                             type="checkbox"
                             id="cagree"
+                            className="summary-agree-input"
                             checked={cartAgree}
                             onChange={(e) => {
                               setCartAgree(e.target.checked)
@@ -1506,10 +1515,10 @@ export function CartPage() {
                             {cartErr}
                           </span>
                         )}
-                        <div className="stack" style={{ gap: 8 }}>
+                        <div className="summary-actions">
                           <button
                             type="button"
-                            className="btn yellow block lg"
+                            className="btn yellow block lg summary-btn"
                             disabled={hasInvalidFulfillment}
                             onClick={handleSend}
                           >
@@ -1517,7 +1526,7 @@ export function CartPage() {
                           </button>
                           <button
                             type="button"
-                            className="btn ghost block sm"
+                            className="btn ghost block sm summary-btn"
                             onClick={() => {
                               setCartStep(1)
                             }}

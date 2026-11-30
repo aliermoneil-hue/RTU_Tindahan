@@ -148,7 +148,7 @@ export function StoreRulesCard() {
           className="input"
           rows={2}
           maxLength={600}
-          placeholder="Bring your RTU ID to the BAO window."
+          placeholder="Bring your RTU ID to the BAU window."
           value={settings.claim_note}
           onChange={(e) => setSettings({ ...settings, claim_note: e.target.value })}
         />

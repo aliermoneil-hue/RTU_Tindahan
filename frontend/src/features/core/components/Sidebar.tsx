@@ -107,7 +107,7 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
 
   const badgeFor = (path: string): number => {
     if (path === 'orders') return activeOrders
-    if (path === 'shop') return newSellerReqs
+    if (path === 'shop') return isStaffUser ? baoWaitingCount : newSellerReqs
     if (path === 'moderation') return openFlags
     if (path === 'baoorders') return baoWaitingCount
     if (path === 'baostock') return baoLowCount

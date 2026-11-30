@@ -376,6 +376,7 @@
   transition: box-shadow 0.15s, transform 0.15s, border-color 0.15s;
   position: relative;
   overflow: hidden;
+  min-width: 0;
 }
 .pcard:hover {
   border-color: #b9c3d8;
@@ -2471,5 +2472,70 @@ button.adm-stat:hover {
 @media (min-width: 769px) {
   .orders-tab-dropdown {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   DROPDOWN MENU CLAMPING (<= 360px) — user menu, notifications, portalled menus
+   Keeps triggers shrinking and menus within viewport edges.
+   ========================================================================== */
+@media (max-width: 360px) {
+  .menu {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    top: calc(100% + 6px) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 100px) !important;
+    overflow: auto !important;
+  }
+  .menu .mi {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu .mi .grow {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Two-column dropdown triggers (SalesSummaryCard, SalesHistoryCard Status + Period) */
+  .sales-status-trigger,
+  .sales-history-period-trigger,
+  .sales-cal-trigger,
+  .order-report-reason-trigger {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sales-status-label,
+  .sales-cal-text,
+  .order-report-reason-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Amenu (Forum post options dropdown) clamping at <= 360px */
+@media (max-width: 360px) {
+  .amenu {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    max-width: calc(100vw - 16px) !important;
+    left: 50% !important;
+    transform: translate(-50%, 0) !important;
+  }
+  .amenu-item {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

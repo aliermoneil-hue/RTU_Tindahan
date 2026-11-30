@@ -1,11 +1,10 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { ExpiryNote } from '../components/ExpiryNote'
 import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
 import { Icon } from '@/common/components/Icon'
 import { apiDownload } from '@/common/api/client'
 import { navigate } from '@/common/router/router'
-import { baoItemType, baoReserved, baoUnits } from '../baoHelpers'
+import { baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
 import { isSvc, peso } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc } from '../imageStore'
@@ -14,7 +13,9 @@ import type { ApiOrder } from '../api/orders'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { RatingText, StarsDisplay } from '../components/StarRating'
 import { SalesSummaryCard } from './admin/SalesSummaryCard'
+import { CalendarPopover } from './admin/CalendarPopover'
 import './MyShopPage.css'
+import './admin/CalendarPopover.css'
 
 /** How one of the member's own listings reads on screen. */
 function myListingState(listing: ApiListing): {
@@ -52,8 +53,6 @@ export function MyShopPage() {
     deleteOfficialProduct,
     respondSellerRequest,
     openSellerRequestChat,
-    toggleChecklist,
-    continueSellerSetup,
     confirmDeleteReview,
     openModal,
     setDraft,
@@ -61,15 +60,18 @@ export function MyShopPage() {
     myListings,
     refreshMyListings,
     apiOrders,
-    setOrderPaymentMethod,
     refreshOrders,
     actOnOrder,
     openThreadWith,
+    confirmDlg,
     toast,
+    baoTransitionTicket,
   } = useTindahan()
 
   const [proofPhotos, setProofPhotos] = useState<Record<string, string[]>>({})
 const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
+const [claimProofPhotos, setClaimProofPhotos] = useState<Record<string, string[]>>({})
+const [claimProofMeta, setClaimProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
 
   const [shopTabDropdownOpen, setShopTabDropdownOpen] = useState(false)
   const shopTabDropdownRef = useRef<HTMLDivElement>(null)
@@ -98,9 +100,35 @@ const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBy
     }
   }, [shopTabDropdownOpen])
 
-// Incoming orders: new / accepted / past filter + overflow menu state
-const [reqFilter, setReqFilter] = useState<'new' | 'accepted' | 'past'>('new')
+// Incoming orders: new / accepted / ready / past filter + overflow menu state
+const [reqFilter, setReqFilter] = useState<'new' | 'accepted' | 'ready' | 'past'>('new')
 const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+// Mobile: custom dropdown for the admin Incoming orders tab filter
+const shopReqDropdownRef = useRef<HTMLDivElement>(null)
+const [shopReqDropdownOpen, setShopReqDropdownOpen] = useState(false)
+
+// Close admin Incoming orders dropdown on outside click / Escape
+useEffect(() => {
+  if (!shopReqDropdownOpen) return
+  const onDocClick = (e: MouseEvent) => {
+    if (
+      shopReqDropdownRef.current &&
+      !shopReqDropdownRef.current.contains(e.target as Node)
+    ) {
+      setShopReqDropdownOpen(false)
+    }
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') setShopReqDropdownOpen(false)
+  }
+  document.addEventListener('mousedown', onDocClick)
+  document.addEventListener('keydown', onKey)
+  return () => {
+    document.removeEventListener('mousedown', onDocClick)
+    document.removeEventListener('keydown', onKey)
+  }
+}, [shopReqDropdownOpen])
 
 // Close overflow menu on click outside or Escape
 useEffect(() => {
@@ -130,6 +158,7 @@ const [openProdMenuId, setOpenProdMenuId] = useState<string | null>(null)
 const [openBottomSheetId, setOpenBottomSheetId] = useState<string | null>(null)
 const [openReqSheetId, setOpenReqSheetId] = useState<string | null>(null)
 const [prodFilter, setProdFilter] = useState<'all' | 'active' | 'hidden'>('all')
+const [previewListing, setPreviewListing] = useState<ApiListing | null>(null)
 
 // Close product overflow menu / bottom sheet on click outside or Escape
 useEffect(() => {
@@ -156,11 +185,18 @@ useEffect(() => {
 
 // Lock body scroll while mobile bottom sheet is open + close on Escape
 useEffect(() => {
-  const isSheetOpen = openBottomSheetId !== null || openReqSheetId !== null
+  const isSheetOpen = openBottomSheetId !== null || openReqSheetId !== null || previewListing !== null
   const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && isSheetOpen) {
-      setOpenBottomSheetId(null)
-      setOpenReqSheetId(null)
+    if (e.key === 'Escape') {
+      if (openBottomSheetId) {
+        setOpenBottomSheetId(null)
+      }
+      if (openReqSheetId) {
+        setOpenReqSheetId(null)
+      }
+      if (previewListing) {
+        setPreviewListing(null)
+      }
     }
   }
 
@@ -184,7 +220,7 @@ useEffect(() => {
     })
     document.removeEventListener('keydown', handleEscape)
   }
-}, [openBottomSheetId, openReqSheetId])
+}, [openBottomSheetId, openReqSheetId, previewListing])
 
   if (!currentAccount) return null
 
@@ -200,20 +236,78 @@ useEffect(() => {
   const views = sellerList.reduce((a, l) => a + l.views, 0)
   const reqs = sellerList.reduce((a, l) => a + l.req, 0)
   const rate = views ? Math.round((reqs / views) * 100) + '%' : '0%'
+
+  // ── Staff: Official RTU Store tickets (BAO) as Incoming orders ──
+  const staffTxns = isStaffUser
+    ? db.txn
+        .filter(baoIsOfficialTxn)
+        .slice()
+        .sort((a, b) => String(b.created).localeCompare(String(a.created)))
+    : []
+  const newStaffTxns = staffTxns.filter(
+    (t) => baoStatusOf(t) === 'Request Received',
+  )
+  const acceptedStaffTxns = staffTxns.filter((t) => {
+    const st = baoStatusOf(t)
+    return st === 'Confirmed' || st === 'On Hold'
+  })
+  const readyStaffTxns = staffTxns.filter((t) => {
+    const st = baoStatusOf(t)
+    return st === 'Ready for Pickup'
+  })
+  const pastStaffTxns = staffTxns.filter((t) => {
+    const st = baoStatusOf(t)
+    return st === 'Claimed' || st === 'Cancelled'
+  })
+  // Admin Incoming orders mobile tab dropdown items (label + count).
+  const shopReqTabs: {
+    key: 'new' | 'accepted' | 'ready' | 'past'
+    label: string
+    count: number
+  }[] = [
+    { key: 'new', label: 'To accept', count: newStaffTxns.length },
+    { key: 'accepted', label: 'Ready for Pickup', count: acceptedStaffTxns.length },
+    { key: 'ready', label: 'Awaiting to be claimed', count: readyStaffTxns.length },
+    { key: 'past', label: 'Past', count: pastStaffTxns.length },
+  ]
+  const activeStaffTxns =
+    reqFilter === 'new'
+      ? newStaffTxns
+      : reqFilter === 'accepted'
+        ? acceptedStaffTxns
+        : reqFilter === 'ready'
+          ? readyStaffTxns
+          : pastStaffTxns
+  const staffNewCount = newStaffTxns.length
+
   const openReqs = sellerReq.filter(
     (r) => r.state === 'new' || r.state === 'accepted',
   )
   const newReqs = sellerReq.filter((r) => r.state === 'new')
+  const newApiReqs = incomingApi.filter((o) => o.status === 'requested')
   const acceptedReqs = sellerReq.filter((r) => r.state === 'accepted')
+  const acceptedApiReqs = incomingApi.filter((o) => o.status === 'accepted')
   const pastReqs = sellerReq.filter(
     (r) => r.state === 'done' || r.state === 'declined',
   )
-  const activeReqs =
+  const pastApiReqs = incomingApi.filter(
+    (o) =>
+      o.status === 'completed' ||
+      o.status === 'declined' ||
+      o.status === 'cancelled',
+  )
+  const activeSellerReqs =
     reqFilter === 'new'
       ? newReqs
       : reqFilter === 'accepted'
         ? acceptedReqs
         : pastReqs
+  const activeApiReqs =
+    reqFilter === 'new'
+      ? newApiReqs
+      : reqFilter === 'accepted'
+        ? acceptedApiReqs
+        : pastApiReqs
   const emptyMsg =
     reqFilter === 'new'
       ? 'No new requests waiting to be accepted.'
@@ -223,6 +317,13 @@ useEffect(() => {
   const completedCount = sellerReq.filter((r) => r.state === 'done').length
   const pendingApproval = sellerList.filter((l) => l.status === 'Pending approval')
   const rejected = sellerList.filter((l) => l.status === 'Rejected')
+  // Listings still awaiting RTU staff review (screening / needs review).
+  // Approved (Live) listings are excluded so they leave this card once approved.
+  const pendingMyListings = myListings.filter(
+    (listing) =>
+      listing.moderation_status === 'pending_screening' ||
+      listing.moderation_status === 'needs_review',
+  )
   const maxViews = Math.max(1, ...sellerList.map((l) => l.views))
 
   const sellerKey = isStaffUser ? 'official' : currentAccount.email
@@ -499,12 +600,127 @@ useEffect(() => {
   )
 }
 
+  const renderApiReqRow = (order: (typeof incomingApi)[number]) => {
+    const menuOpen = openMenuId === order.reference
+
+    return (
+      <div
+        key={order.reference}
+        className={`shop-req-row ${order.status}`}
+        style={
+          menuOpen
+            ? { position: 'relative', zIndex: 50 }
+            : { position: 'relative', zIndex: 'auto' }
+        }
+      >
+        <div className="col buyer">{order.buyer_name}</div>
+        <div className="col item">
+          {order.lines
+            .map((l) => `${l.quantity} × ${l.title}`)
+            .join(', ')}
+        </div>
+        <div className="col meetup" title={order.meetup_place || 'Pickup'}>
+          {order.meetup_place || 'Pickup'}
+        </div>
+        <div className="col total">
+          <b className="tnum">{peso(Number(order.total_amount))}</b>
+        </div>
+        <div className="col shop-req-actions">
+          <div className="row wrap" style={{ gap: 6 }}>
+            {order.status === 'requested' ? (
+              <>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    void actOnOrder(order.reference, 'accepted')
+                  }}
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    void actOnOrder(order.reference, 'declined')
+                  }}
+                >
+                  Decline
+                </button>
+              </>
+            ) : order.status === 'accepted' ? (
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setOpenMenuId(null)
+                  void actOnOrder(order.reference, 'completed')
+                }}
+              >
+                Mark completed
+              </button>
+            ) : (
+              <span
+                className={`pill ${
+                  order.status === 'completed'
+                    ? 'green'
+                    : order.status === 'declined' || order.status === 'cancelled'
+                      ? 'red'
+                      : 'navy'
+                }`}
+              >
+                {order.status_display}
+              </span>
+            )}
+            <div className="shop-req-more-wrap">
+              <button
+                type="button"
+                className="shop-req-more"
+                aria-label="More actions"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpenMenuId(menuOpen ? null : order.reference)
+                }}
+              >
+                •••
+              </button>
+              {menuOpen && (
+                <div className="shop-req-menu">
+                  <button
+                    type="button"
+                    className="shop-req-menu-item"
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      void openThreadWith({
+                        buyerEmail: order.buyer_email,
+                        listingSlug: order.lines[0]?.listing_slug || null,
+                      })
+                    }}
+                  >
+                    <Icon name="msg" size="sm" />
+                    <span className="menu-item-label">Message</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const shopTabs = [
-    ['overview', 'Overview', ''],
+    ['overview', 'Dashboard', ''],
     [
       'orders',
       'Incoming orders',
-      newReqs.length ? `${newReqs.length} new` : String(openApi.length || openReqs.length),
+      isStaffUser
+        ? String(staffNewCount || openReqs.length)
+        : newReqs.length
+          ? `${newReqs.length} new`
+          : String(openApi.length || openReqs.length),
     ],
     [
       'listings',
@@ -545,7 +761,7 @@ useEffect(() => {
               aria-selected={shopTab === t[0]}
               onClick={() => setShopTab(t[0])}
             >
-              {t[0] === 'orders' && openReqs.length > 0 && (
+              {t[0] === 'orders' && (isStaffUser ? staffNewCount : openReqs.length) > 0 && (
                 <span className="tab-alert-dot" aria-hidden="true" />
               )}
               {t[1]}{' '}
@@ -566,6 +782,7 @@ useEffect(() => {
           aria-expanded={shopTabDropdownOpen}
           onClick={(e) => {
             e.stopPropagation()
+            setShopReqDropdownOpen(false)
             setShopTabDropdownOpen((prev) => !prev)
           }}
         >
@@ -642,69 +859,127 @@ useEffect(() => {
           <SalesSummaryCard sellerReq={sellerReq} />
 
           {/* 4 KPI cards matching prototype SCREENS.seller */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-              gap: 12,
-            }}
-          >
-            {(
-              isStaffUser
-                ? ([
-                    [
-                      'Official products on sale',
-                      `${db.official.filter((p) => !p.hidden).length} of ${db.official.length}`,
-                      'Live in the Official RTU Store',
-                    ],
-                    [
-                      'Listing views',
-                      String(views),
-                      views ? 'From students who opened items' : 'Tracked across store items',
-                    ],
-                    [
-                      'Open store requests',
-                      String(
-                        db.txn.filter(
-                          (t) =>
-                            t.type === 'official' &&
-                            !t.sellerEmail &&
-                            (t.status === 'Pending' || t.status === 'Confirmed'),
-                        ).length,
-                      ),
-                      'Managed in Store orders',
-                    ],
-                    ['Completed pickups', String(completedCount), 'Confirmed on campus'],
-                  ] as const)
-                : ([
-                    [
-                      'Listing views',
-                      String(views),
-                      views ? 'From students who opened your items' : 'Views appear once approved',
-                    ],
-                    [
-                      'Request rate',
-                      rate,
-                      reqs ? `${reqs} request${reqs === 1 ? '' : 's'} received` : 'No requests yet',
-                    ],
-                    [
-                      'Open orders',
-                      String(openReqs.length),
-                      openReqs.length ? 'Waiting in Incoming orders' : 'Nothing waiting',
-                    ],
-                    ['Completed pickups', String(completedCount), 'Confirmed on campus'],
-                  ] as const)
-            ).map((k) => (
-              <div key={k[0]} className="card stack" style={{ gap: 4 }}>
-                <span className="small muted">{k[0]}</span>
-                <b className="tnum" style={{ fontSize: 24 }}>
-                  {k[1]}
-                </b>
-                <span className="tiny" style={{ color: 'var(--green)' }}>
-                  {k[2]}
+          <div className="shop-overview-top">
+            <div className="shop-kpi-grid">
+              {(
+                isStaffUser
+                  ? ([
+                      [
+                        'Official products on sale',
+                        `${db.official.filter((p) => !p.hidden).length} of ${db.official.length}`,
+                        'Live in the Official RTU Store',
+                      ],
+                      [
+                        'Listing views',
+                        String(views),
+                        views ? 'From students who opened items' : 'Tracked across store items',
+                      ],
+                      [
+                        'Open store requests',
+                        String(
+                          db.txn.filter(
+                            (t) =>
+                              t.type === 'official' &&
+                              !t.sellerEmail &&
+                              (t.status === 'Pending' || t.status === 'Confirmed'),
+                          ).length,
+                        ),
+                        'Managed in Store orders',
+                      ],
+                      ['Completed pickups', String(completedCount), 'Confirmed on campus'],
+                    ] as const)
+                  : ([
+                      [
+                        'Listing views',
+                        String(views),
+                        views ? 'From students who opened your items' : 'Views appear once approved',
+                      ],
+                      [
+                        'Request rate',
+                        rate,
+                        reqs ? `${reqs} request${reqs === 1 ? '' : 's'} received` : 'No requests yet',
+                      ],
+                      [
+                        'Open orders',
+                        String(openReqs.length),
+                        openReqs.length ? 'Waiting in Incoming orders' : 'Nothing waiting',
+                      ],
+                      ['Completed pickups', String(completedCount), 'Confirmed on campus'],
+                    ] as const)
+              ).map((k) => (
+                <div key={k[0]} className="card stack" style={{ gap: 4 }}>
+                  <span className="small muted">{k[0]}</span>
+                  <b className="tnum" style={{ fontSize: 24 }}>
+                    {k[1]}
+                  </b>
+                  <span className="tiny" style={{ color: 'var(--green)' }}>
+                    {k[2]}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {/* The marketplace only shows published rows, so a listing that is
+                still waiting for approval would otherwise disappear from the
+                seller's view the moment they posted it. */}
+            <div className="card stack shop-my-listings-card">
+              <div className="row between">
+                <b>Waiting for approval</b>
+                <span className="tiny muted">
+                  Submitted items awaiting RTU staff review
                 </span>
               </div>
-            ))}
+              {pendingMyListings.length ? (
+                <div className="shop-my-listings-list">
+                  {pendingMyListings.map((listing) => {
+                    const state = myListingState(listing)
+                    return (
+                      <div
+                        key={listing.slug}
+                        className="row between small"
+                        style={{ gap: 10 }}
+                      >
+                        <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
+                          {listing.title}
+                          <span className="tiny muted">
+                            {' '}
+                            · {peso(Number(listing.price))}
+                          </span>
+                        </span>
+                        <span className={`pill ${state.tone}`}>{state.label}</span>
+                        {listing.moderation_status === 'rejected' && (
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() => navigate(`appeal?kind=listing&id=${listing.id}`)}
+                          >
+                            Appeal
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={() => setPreviewListing(listing)}
+                        >
+                          Open
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="small muted">
+                  No listings waiting for approval. Submitted items appear here
+                  while RTU staff review them.
+                </p>
+              )}
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => void refreshMyListings()}
+              >
+                Refresh
+              </button>
+            </div>
           </div>
 
           {/* Requests from other students. These live on the server, which is
@@ -797,428 +1072,214 @@ useEffect(() => {
             )
           })()}
 
-          {/* The marketplace only shows published rows, so a listing that is
-              still waiting for approval would otherwise disappear from the
-              seller's view the moment they posted it. */}
           <div className="card stack">
             <div className="row between">
-              <b>My listings</b>
-              <span className="tiny muted">
-                {myListings.length
-                  ? `${myListings.length} total`
-                  : 'Nothing posted yet'}
-              </span>
+              <b>Views by listing</b>
+              <span className="tiny muted">Since you posted each item</span>
             </div>
-            {myListings.length ? (
-              <>
-                <div className="stack" style={{ gap: 10 }}>
-                  {myListings.map((listing) => {
-                    const state = myListingState(listing)
-                    return (
+            {sellerList.length ? (
+              <div className="stack" style={{ gap: 10 }}>
+                {sellerList.map((l, i) => (
+                  <div key={`${l.lid || l.name}-${i}`} className="stack" style={{ gap: 4 }}>
+                    <div className="row between small">
+                      <span style={{ overflowWrap: 'anywhere' }}>
+  <ItemTitleWithVariant title={l.name} />
+</span>
+                      <span className="tnum muted">
+                        {l.views} view{l.views === 1 ? '' : 's'} · {l.req} req
+                      </span>
+                    </div>
+                    <div style={{ height: 8, background: 'var(--soft)', borderRadius: 6 }}>
                       <div
-                        key={listing.slug}
-                        className="row between small"
-                        style={{ gap: 10 }}
-                      >
-                        <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
-                          {listing.title}
-                          <span className="tiny muted">
-                            {' '}
-                            · {peso(Number(listing.price))}
-                          </span>
-                        </span>
-                        <span className={`pill ${state.tone}`}>{state.label}</span>
-                        {listing.moderation_status === 'rejected' && (
-                          <button
-                            type="button"
-                            className="btn sm"
-                            onClick={() => navigate(`appeal?kind=listing&id=${listing.id}`)}
-                          >
-                            Appeal
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() => {
-                            navigate(`product?id=${API_ID_PREFIX}${listing.slug}`)
-                          }}
-                        >
-                          Open
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => void refreshMyListings()}
-                >
-                  Refresh
-                </button>
-              </>
+                        style={{
+                          width: `${Math.round((l.views / maxViews) * 100)}%`,
+                          height: 8,
+                          background: 'var(--blue)',
+                          borderRadius: 6,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               <p className="small muted">
-                A listing appears here the moment you post it, and stays while it
-                waits for approval.
+                Post a listing to see how many students view and request it.
               </p>
             )}
           </div>
 
-          {/* Requirement #1: Removed ADMIN | RTU Shop Guide for staff; keep First-time seller guide for students */}
-          {isStaffUser ? (
-            <div className="card stack">
-              <div className="row between">
-                <b>Views by listing</b>
-                <span className="tiny muted">Since you posted each item</span>
-              </div>
-              {sellerList.length ? (
-                <div className="stack" style={{ gap: 10 }}>
-                  {sellerList.map((l, i) => (
-                    <div key={`${l.lid || l.name}-${i}`} className="stack" style={{ gap: 4 }}>
-                      <div className="row between small">
-                        <span style={{ overflowWrap: 'anywhere' }}>
-  <ItemTitleWithVariant title={l.name} />
-</span>
-                        <span className="tnum muted">
-                          {l.views} view{l.views === 1 ? '' : 's'} · {l.req} req
-                        </span>
-                      </div>
-                      <div style={{ height: 8, background: 'var(--soft)', borderRadius: 6 }}>
-                        <div
-                          style={{
-                            width: `${Math.round((l.views / maxViews) * 100)}%`,
-                            height: 8,
-                            background: 'var(--blue)',
-                            borderRadius: 6,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="small muted">
-                  Post a listing to see how many students view and request it.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="seller-overview-two two">
-              <div
-                className="card stack"
-                style={{ background: 'var(--navy)', color: '#fff', border: 0 }}
-              >
-                <span className="pill yellow" style={{ alignSelf: 'flex-start' }}>
-                  First-time seller guide
-                </span>
-                <h3>Build trust from your first listing</h3>
-                <p className="small" style={{ opacity: 0.85 }}>
-                  Finish these three quick steps so buyers know who they are meeting.
-                </p>
-                {(
-                  [
-                    ['profile', 'Profile verified (RTU email & student ID)'],
-                    ['pickup', 'Pickup location added'],
-                    ['rules', 'Read prohibited items guide'],
-                  ] as const
-                ).map(([k, label]) => (
-                  <label key={k} className="check" style={{ color: '#fff' }}>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(currentAccount.checklist[k])}
-                      onChange={(e) => toggleChecklist(k, e.target.checked)}
-                    />
-                    {label}
-                  </label>
-                ))}
-                <button
-                  type="button"
-                  className="btn yellow block"
-                  onClick={continueSellerSetup}
-                >
-                  Continue setup
-                </button>
-              </div>
-
-              <div className="card stack">
-                <div className="row between">
-                  <b>Views by listing</b>
-                  <span className="tiny muted">Since you posted each item</span>
-                </div>
-                {sellerList.length ? (
-                  <div className="stack" style={{ gap: 10 }}>
-                    {sellerList.map((l, i) => (
-                      <div key={`${l.lid || l.name}-${i}`} className="stack" style={{ gap: 4 }}>
-                        <div className="row between small">
-                          <span style={{ overflowWrap: 'anywhere' }}>
-  <ItemTitleWithVariant title={l.name} />
-</span>
-                          <span className="tnum muted">
-                            {l.views} view{l.views === 1 ? '' : 's'} · {l.req} req
-                          </span>
-                        </div>
-                        <div style={{ height: 8, background: 'var(--soft)', borderRadius: 6 }}>
-                          <div
-                            style={{
-                              width: `${Math.round((l.views / maxViews) * 100)}%`,
-                              height: 8,
-                              background: 'var(--blue)',
-                              borderRadius: 6,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="small muted">
-                    Post a listing to see how many students view and request it.
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {openApi.length > 0 && (
-            <div className="card stack">
-              <div className="row between wrap">
-                <b>Incoming orders waiting for you ({openApi.length})</b>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setShopTab('orders')}
-                >
-                  Open Incoming orders
-                </button>
-              </div>
-              {openApi.slice(0, 3).map((order) => (
-                <div key={order.reference} className="row between wrap small" style={{ gap: 8 }}>
-                  <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
-                    <b>{order.reference}</b> · {order.buyer_name} ·{' '}
-                    {order.lines.map((l) => `${l.quantity} × ${l.title}`).join(', ')}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    onClick={() => void actOnOrder(order.reference, 'accepted')}
-                  >
-                    Accept
-                  </button>
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    onClick={() => void actOnOrder(order.reference, 'declined')}
-                  >
-                    Decline
-                  </button>
-                  {order.is_open && <ExpiryNote expiresAt={order.expires_at} />}
-                  {order.is_open ? (
-                    <select
-                      className="input"
-                      aria-label="Payment method"
-                      value={order.payment_method}
-                      onChange={(e) =>
-                        void setOrderPaymentMethod(
-                          order.reference,
-                          e.target.value as 'cash' | 'p2p',
-                        )
-                      }
-                    >
-                      <option value="cash">Cash at meet-up</option>
-                      <option value="p2p">Transfer to buyer</option>
-                    </select>
-                  ) : (
-                    <span className="tiny muted">{order.payment_method_display}</span>
-                  )}
-                  {order.buyer_contact ? (
-                    <a
-                      className="pill green"
-                      href={`tel:${order.buyer_contact}`}
-                      title="Shared while the order is accepted"
-                    >
-                      {order.buyer_contact}
-                    </a>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    onClick={() =>
-                      void openThreadWith({
-                        buyerEmail: order.buyer_email,
-                        listingSlug: order.lines[0]?.listing_slug || null,
-                      })
-                    }
-                  >
-                    Message
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {openReqs.length > 0 && (
-            <div className="card stack">
-              <div className="row between wrap">
-                <b>Incoming orders waiting for you ({openReqs.length})</b>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setShopTab('orders')}
-                >
-                  Open Incoming orders
-                </button>
-              </div>
-              {openReqs.slice(0, 3).map(renderReqRow)}
-            </div>
-          )}
+          <SalesHistoryCard
+            orders={apiOrders}
+            sellerEmail={currentAccount.email}
+          />
         </>
       )}
 
       {/* Incoming orders tab */}
       {shopTab === 'orders' && (
         <>
-          <SalesHistoryCard
-            orders={apiOrders}
-            sellerEmail={currentAccount.email}
-          />
-          <div className="card stack">
-            <div className="row between wrap">
-              <div>
-                <b>Open orders and meetup requests</b>
-                <p className="small muted">
-                  Accept to confirm the campus meetup, or message the buyer to agree on a time.
-                </p>
-              </div>
-              <span className="pill">{openApi.length || openReqs.length} open</span>
-            </div>
-            {incomingApi.length ? (
-              <div className="stack" style={{ gap: 10 }}>
-                {incomingApi.map((order) => (
-                  <div
-                    key={order.reference}
-                    className="row between wrap small"
-                    style={{ gap: 8 }}
-                  >
-                    <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
-                      <b>{order.reference}</b> · {order.buyer_name} ·{' '}
-                      {order.lines
-                        .map((l) => `${l.quantity} × ${l.title}`)
-                        .join(', ')}{' '}
-                      · {peso(Number(order.total_amount))}{' '}
-                      <span className="tiny muted">
-                        {order.meetup_place || 'Pickup'}
-                      </span>
-                    </span>
-                    <span
-                      className={`pill ${
-                        order.status === 'requested'
-                          ? 'yellow'
-                          : order.status === 'accepted'
-                            ? 'green'
-                            : order.status === 'completed'
-                              ? 'navy'
-                              : 'red'
-                      }`}
-                    >
-                      {order.status_display}
-                    </span>
-                    {order.status === 'requested' && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => void actOnOrder(order.reference, 'accepted')}
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() => void actOnOrder(order.reference, 'declined')}
-                        >
-                          Decline
-                        </button>
-                      </>
-                    )}
-                    {order.status === 'accepted' && (
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() => void actOnOrder(order.reference, 'completed')}
-                      >
-                        Mark completed
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={() =>
-                        void openThreadWith({
-                          buyerEmail: order.buyer_email,
-                          listingSlug: order.lines[0]?.listing_slug || null,
-                        })
-                      }
-                    >
-                      Message
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : openReqs.length ? (
-              openReqs.map(renderReqRow)
-            ) : (
-              <p className="small muted">
-                No open requests right now. When a student reserves one of your items or services,
-                it appears here.
-              </p>
-            )}
-          </div>
-
           <div className="card shop-req-card">
           <div className="shop-req-bar">
             <div className="shop-req-title">
               <b>Incoming orders</b>
               <p className="small muted">
-                Accept to confirm the campus meetup, or message the buyer to agree on a time.
+                {isStaffUser
+                  ? 'Official RTU Store tickets. Confirm, advance, or open a ticket to manage it.'
+                  : 'Accept to confirm the campus meetup, or message the buyer to agree on a time.'}
               </p>
             </div>
-            <div className="shop-req-seg" role="segmentgroup" aria-label="Request filter">
-              <button
-                type="button"
-                className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
-                aria-pressed={reqFilter === 'new'}
-                onClick={() => {
-                  setOpenMenuId(null)
-                  setReqFilter('new')
-                }}
-              >
-                To accept · {newReqs.length}
-              </button>
-              <button
-                type="button"
-                className={`shop-req-seg-btn ${reqFilter === 'accepted' ? 'active' : ''}`.trim()}
-                aria-pressed={reqFilter === 'accepted'}
-                onClick={() => {
-                  setOpenMenuId(null)
-                  setReqFilter('accepted')
-                }}
-              >
-                Awaiting pickup · {acceptedReqs.length}
-              </button>
-              <button
-                type="button"
-                className={`shop-req-seg-btn ${reqFilter === 'past' ? 'active' : ''}`.trim()}
-                aria-pressed={reqFilter === 'past'}
-                onClick={() => {
-                  setOpenMenuId(null)
-                  setReqFilter('past')
-                }}
-              >
-                Past · {pastReqs.length}
-              </button>
+            <div className="shop-req-bar-actions">
+              {isStaffUser && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    navigate('baoorders')
+                  }}
+                >
+                  <Icon name="external" size="sm" />
+                  Open Store orders
+                </button>
+              )}
             </div>
+            <div className={`shop-req-seg${isStaffUser ? ' shop-req-seg-admin' : ''}`} role="segmentgroup" aria-label="Request filter">
+              {isStaffUser ? (
+                <>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'new'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('new')
+                    }}
+                  >
+                    To accept · {newStaffTxns.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'accepted' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'accepted'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('accepted')
+                    }}
+                  >
+                    Ready for Pickup · {acceptedStaffTxns.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'ready' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'ready'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('ready')
+                    }}
+                  >
+                    Awaiting to be claimed · {readyStaffTxns.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'past' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'past'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('past')
+                    }}
+                  >
+                    Past · {pastStaffTxns.length}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'new'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('new')
+                    }}
+                  >
+                    To accept · {newReqs.length + newApiReqs.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'accepted' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'accepted'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('accepted')
+                    }}
+                  >
+                    Awaiting pickup · {acceptedReqs.length + acceptedApiReqs.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'past' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'past'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('past')
+                    }}
+                  >
+                    Past · {pastReqs.length + pastApiReqs.length}
+                  </button>
+                </>
+              )}
+            </div>
+            {isStaffUser && (
+              <div className="orders-tab-dropdown" ref={shopReqDropdownRef}>
+                <button
+                  type="button"
+                  className="orders-tab-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded={shopReqDropdownOpen}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setOpenMenuId(null)
+                    setShopTabDropdownOpen(false)
+                    setShopReqDropdownOpen((prev) => !prev)
+                  }}
+                >
+                  <span className="orders-tab-label">
+                    {shopReqTabs.find((t) => t.key === reqFilter)?.label ??
+                      'To accept'}
+                    <span className="orders-tab-count">
+                      {shopReqTabs.find((t) => t.key === reqFilter)?.count ?? 0}
+                    </span>
+                  </span>
+                  <Icon name="chev" size="sm" className="orders-tab-chevron" />
+                </button>
+                {shopReqDropdownOpen && (
+                  <div
+                    className="orders-tab-menu"
+                    role="listbox"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {shopReqTabs.map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        className={`orders-tab-option ${reqFilter === t.key ? 'active' : ''}`.trim()}
+                        role="option"
+                        aria-selected={reqFilter === t.key}
+                        onClick={() => {
+                          setOpenMenuId(null)
+                          setShopReqDropdownOpen(false)
+                          setReqFilter(t.key)
+                        }}
+                      >
+                        <span className="orders-tab-option-label">{t.label}</span>
+                        <span className="orders-tab-option-count">{t.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="shop-req-list">
@@ -1230,10 +1291,349 @@ useEffect(() => {
               <div className="col actions">Actions</div>
             </div>
 
-            {activeReqs.length > 0 ? (
-              activeReqs.map(renderReqRow)
+            {isStaffUser ? (
+              <>
+                {activeStaffTxns.length > 0 ? (
+                  activeStaffTxns.map((t) => {
+                    const st = baoStatusOf(t)
+                    const buyerName = t.buyerName || 'Student'
+                    const buyerSid = t.buyerSid ? ` (${t.buyerSid})` : ''
+                    const meetupLabel = (() => {
+                      if (t.meetup) {
+                        const m = t.meetup.startsWith('Pickup · ') ? t.meetup : `Pickup · ${t.meetup}`
+                        return m
+                      }
+                      if (t.pickup) {
+                        return `Pickup · Official RTU Store, ${baoDate(t.pickup)}`
+                      }
+                      return 'Pickup · Official RTU Store'
+                    })()
+                    const nextStep =
+                      st === 'Request Received'
+                        ? 'Accept'
+                        : st === 'Confirmed'
+                          ? 'Ready for Pickup'
+                          : st === 'Ready for Pickup'
+                            ? '→ Claimed'
+                            : null
+                    const nextTarget =
+                      st === 'Request Received'
+                        ? 'Confirmed'
+                        : st === 'Confirmed'
+                          ? 'Ready for Pickup'
+                          : st === 'Ready for Pickup'
+                            ? 'Claimed'
+                            : null
+                    const menuOpen = openMenuId === t.id
+
+                    // ITEM column — render directly from t.lines so the qty prefix
+                    // is never duplicated (e.g. "3 × RTU Polo Uniform (Small)").
+                    // Strip any accidental leading "N ×" from l.name, then join.
+                    const itemText = (t.lines || []).length
+                      ? (t.lines || []).map((l) => {
+                          const name = String(l.name).replace(/^\d+\s*[×x]\s*/i, '').trim()
+                          return `${l.qty} × ${name}`
+                        }).join(', ')
+                      : /^\d+\s*[×x]\s*/i.test(t.summary)
+                        ? t.summary
+                        : `${t.qty} × ${t.summary}`
+
+                    return (
+                      <div
+                        key={t.id}
+                        className="shop-req-row staff-txn-row"
+                        style={{ position: 'relative', zIndex: 'auto' }}
+                      >
+                        <div className="col buyer">
+                          <b style={{ overflowWrap: 'anywhere' }}>{buyerName}</b>
+                          <span className="tiny muted">{buyerSid}</span>
+                        </div>
+                        <div className="col item">
+                          <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
+                            {itemText}
+                          </span>
+                        </div>
+                        <div className="col meetup" title={meetupLabel}>
+                          {meetupLabel}
+                        </div>
+                        <div className="col total">
+                          <b className="tnum">{peso(t.total)}</b>
+                        </div>
+                        <div className="col shop-req-actions">
+                          <div className="row wrap" style={{ gap: 6 }}>
+                            {nextStep && nextTarget && nextTarget !== 'Claimed' ? (
+                              <button
+                                type="button"
+                                className="btn sm"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  const isAccept = st === 'Request Received'
+                                  confirmDlg({
+                                    title: isAccept
+                                      ? 'Accept this order?'
+                                      : 'Mark as ready for pickup?',
+                                    msg: isAccept
+                                      ? 'The buyer and item will move to Ready for Pickup.'
+                                      : 'The buyer will be notified to claim the order.',
+                                    yes: isAccept ? 'Yes, accept' : 'Yes, mark ready',
+                                    no: 'Keep as is',
+                                    run: () => {
+                                      const res = baoTransitionTicket(t.id, nextTarget as any, {
+                                        byStudent: false,
+                                      })
+                                      if (!res.ok && res.msg?.includes('reason')) {
+                                        openModal({ kind: 'bao-ticket', txnId: t.id })
+                                      }
+                                    },
+                                  })
+                                }}
+                              >
+                                {nextStep}
+                              </button>
+                            ) : (
+                              <span className={`pill ${BAO_PILL[st]}`}>{st}</span>
+                            )}
+                            <div className="shop-req-more-wrap">
+                              <button
+                                type="button"
+                                className={`shop-req-more ${menuOpen ? 'active' : ''}`.trim()}
+                                aria-label="More actions"
+                                aria-expanded={menuOpen}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setOpenMenuId(menuOpen ? null : t.id)
+                                }}
+                              >
+                                •••
+                              </button>
+                              {menuOpen && (
+                                <div className="shop-req-menu">
+                                  <button
+                                    type="button"
+                                    className="shop-req-menu-item"
+                                    onClick={() => {
+                                      setOpenMenuId(null)
+                                      openModal({ kind: 'bao-ticket', txnId: t.id })
+                                    }}
+                                  >
+                                    <Icon name="order" size="sm" />
+                                    <span className="menu-item-label">Ticket</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shop-req-menu-item"
+                                    onClick={() => {
+                                      setOpenMenuId(null)
+                                      if (
+                                        t.buyerEmail &&
+                                        typeof window !== 'undefined'
+                                      ) {
+                                        void openThreadWith({
+                                          buyerEmail: t.buyerEmail,
+                                          listingSlug: null,
+                                        })
+                                      } else {
+                                        navigate('messages')
+                                      }
+                                    }}
+                                  >
+                                    <Icon name="msg" size="sm" />
+                                    <span className="menu-item-label">Message buyer</span>
+                                  </button>
+                                  {st === 'Request Received' && (
+                                    <>
+                                      <hr className="shop-req-menu-hr" />
+                                      <button
+                                        type="button"
+                                        className="shop-req-menu-item shop-req-menu-item-danger"
+                                        onClick={() => {
+                                          setOpenMenuId(null)
+                                          confirmDlg({
+                                            title: 'Decline this ticket?',
+                                            msg:
+                                              'The student will be notified and the ticket will be cancelled.',
+                                            yes: 'Yes, decline',
+                                            no: 'Keep ticket',
+                                            danger: true,
+                                            run: () => {
+                                              const res = baoTransitionTicket(
+                                                t.id,
+                                                'Cancelled',
+                                                { byStudent: false },
+                                              )
+                                              if (!res.ok) {
+                                                toast(
+                                                  res.msg ||
+                                                    'Could not decline ticket.',
+                                                )
+                                              }
+                                            },
+                                          })
+                                        }}
+                                      >
+                                        <Icon name="x" size="sm" />
+                                        <span className="menu-item-label">Decline</span>
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {st === 'Ready for Pickup' && (
+                          <div className="shop-proof-panel">
+                            <div className="shop-proof-header">
+                              <b>Claim proof</b>
+                              <p className="tiny muted">
+                                Add one photo of the Official Receipt (OR) or handover to mark this
+                                order as claimed.
+                              </p>
+                            </div>
+                            <div className="shop-proof-bar">
+                              {claimProofPhotos[t.id]?.length ? (
+                                <div className="shop-proof-file">
+                                  <img src={imgSrc(claimProofPhotos[t.id][0])} alt="Proof" />
+                                  <div className="shop-proof-file-info">
+                                    <span className="shop-proof-file-name">
+                                      {claimProofMeta[t.id]?.name || 'claim receipt'}
+                                    </span>
+                                    <span className="shop-proof-file-size">
+                                      {(claimProofMeta[t.id]?.sizeBytes ?? 0) / 1048576 > 1
+                                        ? ((claimProofMeta[t.id]?.sizeBytes ?? 0) /
+                                            1048576)
+                                            .toFixed(1) + ' MB'
+                                        : ((claimProofMeta[t.id]?.sizeBytes ?? 0) / 1024).toFixed(0) +
+                                          ' KB'}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="shop-proof-remove"
+                                    aria-label="Remove photo"
+                                    onClick={() => {
+                                      setOpenMenuId(null)
+                                      setClaimProofPhotos((prev) => {
+                                        const next = { ...prev }
+                                        delete next[t.id]
+                                        return next
+                                      })
+                                      setClaimProofMeta((prev) => {
+                                        const next = { ...prev }
+                                        delete next[t.id]
+                                        return next
+                                      })
+                                    }}
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ) : (
+                                <label className="shop-proof-drop">
+                                  <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    hidden
+                                    id={`claim-photo-${t.id}`}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0]
+                                      e.target.value = ''
+                                      if (!file) return
+                                      void imgAdd(file).then(({ id, err }) => {
+                                        if (err) {
+                                          toast(err)
+                                          return
+                                        }
+                                        if (!id) return
+                                        setClaimProofPhotos((prev) => ({
+                                          ...prev,
+                                          [t.id]: [id],
+                                        }))
+                                        setClaimProofMeta((prev) => ({
+                                          ...prev,
+                                          [t.id]: { name: file.name, sizeBytes: file.size },
+                                        }))
+                                      })
+                                    }}
+                                  />
+                                  <Icon
+                                    name="img"
+                                    size="sm"
+                                    style={{ flex: 'none', color: 'var(--muted)' }}
+                                  />
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: 2,
+                                      minWidth: 0,
+                                    }}
+                                  >
+                                    <b>Add handover photo</b>
+                                    <span className="tiny muted">
+                                      JPEG, PNG or WebP · up to 5 MB
+                                    </span>
+                                  </div>
+                                </label>
+                              )}
+                              <button
+                                type="button"
+                                className={`shop-proof-submit ${
+                                  !claimProofPhotos[t.id]?.length ? 'disabled' : ''
+                                }`.trim()}
+                                disabled={!claimProofPhotos[t.id]?.length}
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  confirmDlg({
+                                    title: 'Mark order as claimed?',
+                                    msg:
+                                      'The item has been handed over to the buyer, including any attached claim proof.',
+                                    yes: 'Yes, mark claimed',
+                                    no: 'Keep as is',
+                                    run: () => {
+                                      const res = baoTransitionTicket(t.id, 'Claimed', {
+                                        byStudent: false,
+                                        proofPhoto: claimProofPhotos[t.id]?.[0] || undefined,
+                                      })
+                                      if (!res.ok && res.msg?.includes('reason')) {
+                                        openModal({ kind: 'bao-ticket', txnId: t.id })
+                                      }
+                                    },
+                                  })
+                                }}
+                              >
+                                Mark as claimed
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })
+                ) : (
+                  <p className="small muted">
+                    {reqFilter === 'new'
+                      ? 'No new Official RTU Store tickets waiting to be confirmed.'
+                      : reqFilter === 'accepted'
+                        ? 'No Official RTU Store tickets awaiting pickup.'
+                        : reqFilter === 'ready'
+                          ? 'No Official RTU Store tickets ready for pickup.'
+                          : 'Completed and cancelled tickets are kept here.'}
+                  </p>
+                )}
+              </>
             ) : (
-              <p className="small muted">{emptyMsg}</p>
+              <>
+                {activeSellerReqs.length > 0 || activeApiReqs.length > 0 ? (
+                  <>
+                    {activeSellerReqs.map(renderReqRow)}
+                    {activeApiReqs.map(renderApiReqRow)}
+                  </>
+                ) : (
+                  <p className="small muted">{emptyMsg}</p>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -1929,6 +2329,80 @@ useEffect(() => {
           )}
         </div>
       )}
+
+      {/* Preview pop-up modal */}
+      {previewListing && createPortal(
+        <div className="shop-preview-modal-backdrop" onClick={() => setPreviewListing(null)}>
+          <div className="shop-preview-modal" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="shop-preview-modal-close"
+              onClick={() => setPreviewListing(null)}
+              aria-label="Close preview"
+            >
+              ×
+            </button>
+            <div className="shop-preview-modal-body">
+              {previewListing.photos?.[0] ? (
+                <div className="shop-preview-modal-photo">
+                  <img src={imgSrc(previewListing.photos[0].url)} alt={previewListing.title} />
+                </div>
+              ) : (
+                <div className="shop-preview-modal-photo shop-preview-modal-photo-empty">
+                  <Icon name="tag" size="md" />
+                </div>
+              )}
+              <div className="shop-preview-modal-info">
+                <h3 className="shop-preview-modal-title">{previewListing.title}</h3>
+                <p className="shop-preview-modal-price">{peso(Number(previewListing.price))}</p>
+                <span className={`shop-preview-modal-status pill ${myListingState(previewListing).tone}`}>
+                  {myListingState(previewListing).label}
+                </span>
+                <div className="shop-preview-modal-details">
+                  <p className="shop-preview-modal-desc">{previewListing.description}</p>
+                  <p className="shop-preview-modal-meta">
+                    {previewListing.category_name} · {previewListing.meetup_place}
+                  </p>
+                </div>
+              </div>
+              <div className="shop-preview-modal-footer">
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => setPreviewListing(null)}
+                >
+                  Close
+                </button>
+                {previewListing.moderation_status === 'rejected' && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setPreviewListing(null)
+                      navigate(`appeal?kind=listing&id=${previewListing.id}`)
+                    }}
+                  >
+                    Appeal
+                  </button>
+                )}
+                {previewListing.moderation_status === 'approved' && previewListing.availability_status === 'available' && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setPreviewListing(null)
+                      navigate(`product?id=${API_ID_PREFIX}${previewListing.slug}`)
+                    }}
+                  >
+                    View live listing
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </>
   )
 }
@@ -1952,32 +2426,308 @@ function SalesHistoryCard({
   orders: ApiOrder[]
   sellerEmail: string
 }) {
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
   const [status, setStatus] = useState<'all' | 'requested' | 'accepted' | 'completed' | 'cancelled' | 'declined'>('all')
+  const [statusOpen, setStatusOpen] = useState(false)
+  const statusRef = useRef<HTMLDivElement>(null)
+  const statusMenuRef = useRef<HTMLDivElement>(null)
+  const [statusMenuPosition, setStatusMenuPosition] = useState<{ top: number; left: number; minWidth: number }>({ top: 0, left: 0, minWidth: 168 })
+  const [period, setPeriod] = useState<'month' | '30d' | 'year' | 'all' | 'custom'>('all')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const mine = useMemo(
-    () => orders.filter((o) => o.seller_email === sellerEmail),
+    () => orders.filter((o) => (o.seller_email || '').toLowerCase() === sellerEmail.toLowerCase()),
     [orders, sellerEmail],
   )
 
+  // TODO: remove DEV_SAMPLE_ORDERS preview
+  const devSampleOrders: ApiOrder[] = [
+    {
+      id: 1001,
+      reference: 'ORD-2024-001',
+      buyer: 1,
+      buyer_name: 'Maria Clara',
+      buyer_email: 'maria@student.rtu.edu.ph',
+      buyer_contact: null,
+      seller: 1,
+      seller_name: 'Shop Owner',
+      seller_email: sellerEmail,
+      seller_contact: null,
+      status: 'requested',
+      status_display: 'Requested',
+      payment_method: 'cash',
+      payment_method_display: 'Cash at meetup',
+      expires_at: null,
+      fulfillment: 'pickup',
+      meetup_place: 'RTU Main Gate',
+      meetup_date: null,
+      meetup_time: '10:00 AM',
+      note: '',
+      lines: [
+        { id: 1, listing: 50, listing_slug: 'rtu-pe-uniform-m', title: 'RTU PE Uniform (M)', quantity: 1, unit_price: '150.00', line_total: '150.00' },
+      ],
+      total_amount: '150.00',
+      is_open: true,
+      buyer_confirmed_at: null,
+      seller_confirmed_at: null,
+      awaiting_confirmation: null,
+      decided_at: null,
+      created_at: '2024-02-10T09:30:00Z',
+      updated_at: '2024-02-10T09:30:00Z',
+    },
+    {
+      id: 1002,
+      reference: 'ORD-2024-002',
+      buyer: 2,
+      buyer_name: 'Jose Rizal',
+      buyer_email: 'jose@student.rtu.edu.ph',
+      buyer_contact: null,
+      seller: 1,
+      seller_name: 'Shop Owner',
+      seller_email: sellerEmail,
+      seller_contact: null,
+      status: 'accepted',
+      status_display: 'Accepted',
+      payment_method: 'cash',
+      payment_method_display: 'Cash at meetup',
+      expires_at: null,
+      fulfillment: 'delivery',
+      meetup_place: 'RTU Main Building Lobby',
+      meetup_date: null,
+      meetup_time: '2:00 PM',
+      note: 'Please deliver to the guard.',
+      lines: [
+        { id: 2, listing: 51, listing_slug: 'casio-fx-991es-plus', title: 'Casio fx-991ES Plus', quantity: 1, unit_price: '650.00', line_total: '650.00' },
+      ],
+      total_amount: '650.00',
+      is_open: true,
+      buyer_confirmed_at: null,
+      seller_confirmed_at: null,
+      awaiting_confirmation: 'buyer',
+      decided_at: null,
+      created_at: '2024-02-11T14:15:00Z',
+      updated_at: '2024-02-11T14:15:00Z',
+    },
+    {
+      id: 1003,
+      reference: 'ORD-2024-003',
+      buyer: 3,
+      buyer_name: 'Andres Bonifacio',
+      buyer_email: 'andres@student.rtu.edu.ph',
+      buyer_contact: null,
+      seller: 1,
+      seller_name: 'Shop Owner',
+      seller_email: sellerEmail,
+      seller_contact: null,
+      status: 'completed',
+      status_display: 'Completed',
+      payment_method: 'cash',
+      payment_method_display: 'Cash at meetup',
+      expires_at: null,
+      fulfillment: 'pickup',
+      meetup_place: 'RTU Main Gate',
+      meetup_date: null,
+      meetup_time: '11:00 AM',
+      note: '',
+      lines: [
+        { id: 3, listing: 52, listing_slug: 'calculus-1-reviewer', title: 'Calculus 1 Reviewer', quantity: 2, unit_price: '120.00', line_total: '240.00' },
+      ],
+      total_amount: '240.00',
+      is_open: false,
+      buyer_confirmed_at: '2024-02-12T11:30:00Z',
+      seller_confirmed_at: '2024-02-12T11:30:00Z',
+      awaiting_confirmation: null,
+      decided_at: '2024-02-12T11:30:00Z',
+      created_at: '2024-02-12T08:00:00Z',
+      updated_at: '2024-02-12T11:30:00Z',
+    },
+  ]
+
+  // Preview fallback: when there are no real orders, show sample rows so the UI can be reviewed.
+  const displayMine = mine.length > 0 ? mine : devSampleOrders
+
+  /* ---------- period + date-range state ---------- */
+  const [customFrom, setCustomFrom] = useState<string>('')
+  const [customTo, setCustomTo] = useState<string>('')
+  const [calOpen, setCalOpen] = useState(false)
+  const calTriggerRef = useRef<HTMLDivElement>(null)
+  const [periodOpen, setPeriodOpen] = useState(false)
+  const periodRef = useRef<HTMLDivElement>(null)
+  const periodMenuRef = useRef<HTMLDivElement>(null)
+  const [periodMenuPosition, setPeriodMenuPosition] = useState<{ top: number; left: number; minWidth: number }>({ top: 0, left: 0, minWidth: 168 })
+
+  const togglePeriod = (next: 'month' | '30d' | 'year' | 'all' | 'custom') => {
+    setPeriod(next)
+    if (next !== 'custom') {
+      setCustomFrom('')
+      setCustomTo('')
+      setCalOpen(false)
+    }
+  }
+
+  // Auto-open calendar when Custom... is picked and no range is set yet
+  useEffect(() => {
+    if (period === 'custom' && !customFrom && !customTo) {
+      setCalOpen(true)
+    }
+  }, [period, customFrom, customTo])
+
+  // Close status dropdown on outside click or Escape
+  useEffect(() => {
+    if (!statusOpen) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        statusRef.current &&
+        !statusRef.current.contains(e.target as Node) &&
+        statusMenuRef.current &&
+        !statusMenuRef.current.contains(e.target as Node)
+      ) {
+        setStatusOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStatusOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [statusOpen])
+
+  // Position Status menu below trigger
+  useEffect(() => {
+    if (!statusOpen || !statusRef.current) return
+    const trigger = statusRef.current
+    const rect = trigger.getBoundingClientRect()
+    setStatusMenuPosition({
+      top: rect.bottom + 6,
+      left: rect.left,
+      minWidth: Math.max(rect.width, 168),
+    })
+    const handleScroll = () => setStatusOpen(false)
+    const handleResize = () => {
+      const r = trigger.getBoundingClientRect()
+      setStatusMenuPosition({
+        top: r.bottom + 6,
+        left: r.left,
+        minWidth: Math.max(r.width, 168),
+      })
+    }
+    document.addEventListener('scroll', handleScroll, true)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      document.removeEventListener('scroll', handleScroll, true)
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [statusOpen])
+
+  // Close period dropdown on outside click or Escape
+  useEffect(() => {
+    if (!periodOpen) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        periodRef.current &&
+        !periodRef.current.contains(e.target as Node) &&
+        periodMenuRef.current &&
+        !periodMenuRef.current.contains(e.target as Node)
+      ) {
+        setPeriodOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPeriodOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [periodOpen])
+
+  // Position Period menu below trigger
+  useEffect(() => {
+    if (!periodOpen || !periodRef.current) return
+    const trigger = periodRef.current
+    const rect = trigger.getBoundingClientRect()
+    setPeriodMenuPosition({
+      top: rect.bottom + 6,
+      left: Math.max(12, rect.right - Math.max(rect.width, 168)),
+      minWidth: Math.max(rect.width, 168),
+    })
+    const handleScroll = () => setPeriodOpen(false)
+    const handleResize = () => {
+      const r = trigger.getBoundingClientRect()
+      setPeriodMenuPosition({
+        top: r.bottom + 6,
+        left: Math.max(12, r.right - Math.max(r.width, 168)),
+        minWidth: Math.max(r.width, 168),
+      })
+    }
+    document.addEventListener('scroll', handleScroll, true)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      document.removeEventListener('scroll', handleScroll, true)
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [periodOpen])
+
+  /* ---------- computed fromDate / toDate ---------- */
+  const { fromDate, toDate } = useMemo(() => {
+    const now = new Date()
+    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+    const today = startOfDay(now)
+
+    let from: Date | null = null
+    let to: Date | null = null
+
+    if (period === 'custom' && customFrom && customTo) {
+      from = startOfDay(new Date(customFrom))
+      to = new Date(customTo)
+      to.setHours(23, 59, 59, 999)
+    } else if (period === 'month') {
+      from = new Date(now.getFullYear(), now.getMonth(), 1)
+      to = today
+      to.setHours(23, 59, 59, 999)
+    } else if (period === '30d') {
+      from = startOfDay(new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000))
+      to = today
+      to.setHours(23, 59, 59, 999)
+    } else if (period === 'year') {
+      from = new Date(now.getFullYear(), 0, 1)
+      to = today
+      to.setHours(23, 59, 59, 999)
+    }
+
+    const fmt = (d: Date | null) => {
+      if (!d) return ''
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+
+    return { fromDate: fmt(from), toDate: fmt(to) }
+  }, [period, customFrom, customTo])
+
   const rows = useMemo(() => {
-    return mine.filter((o) => {
+    return displayMine.filter((o) => {
       if (status !== 'all' && o.status !== status) return false
       const day = (o.created_at || '').slice(0, 10)
-      if (from && day < from) return false
-      if (to && day > to) return false
+      if (fromDate && day < fromDate) return false
+      if (toDate && day > toDate) return false
       return true
     })
-  }, [mine, status, from, to])
+  }, [displayMine, status, fromDate, toDate])
 
   const query = () => {
     const params = new URLSearchParams({ role: 'seller' })
     if (status !== 'all') params.set('status', status)
-    if (from) params.set('from', from)
-    if (to) params.set('to', to)
+    if (fromDate) params.set('from', fromDate)
+    if (toDate) params.set('to', toDate)
     return params.toString()
   }
 
@@ -2001,11 +2751,32 @@ function SalesHistoryCard({
     }
   }
 
-  const total = rows.reduce((sum, o) => sum + Number(o.total_amount || 0), 0)
+  const total = rows.reduce(
+    (sum, o) => {
+      const st = o.status
+      if (status === 'all' && (st === 'cancelled' || st === 'declined')) return sum
+      return sum + Number(o.total_amount || 0)
+    },
+    0,
+  )
+
+  const statusTone = (st: string) => {
+    switch (st) {
+      case 'requested': return 'yellow'
+      case 'accepted': return 'green'
+      case 'completed': return 'navy'
+      case 'cancelled':
+      case 'declined': return 'red'
+      default: return 'navy'
+    }
+  }
+
+  const isEmpty = displayMine.length === 0
+  const isFilteredEmpty = displayMine.length > 0 && rows.length === 0
 
   return (
-    <div className="card stack">
-      <div className="row between wrap">
+    <div className="card stack sales-history-card">
+      <div className="row between wrap sales-history-header">
         <div>
           <b>Sales history</b>
           <p className="small muted">
@@ -2013,84 +2784,267 @@ function SalesHistoryCard({
             spreadsheet.
           </p>
         </div>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => void download()}>
+        <button
+          type="button"
+          className="btn sm"
+          disabled={busy || rows.length === 0}
+          onClick={() => void download()}
+        >
           <Icon name="dl" size="sm" /> {busy ? 'Preparing…' : 'Download CSV'}
         </button>
       </div>
 
-      <div className="row wrap" style={{ gap: 10 }}>
-        <label className="small" style={{ gap: 4 }}>
-          From
-          <input
-            className="input"
-            type="date"
-            value={from}
-            max={to || undefined}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </label>
-        <label className="small" style={{ gap: 4 }}>
-          To
-          <input
-            className="input"
-            type="date"
-            value={to}
-            min={from || undefined}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </label>
-        <label className="small" style={{ gap: 4 }}>
-          Status
-          <select
-            className="input"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as typeof status)}
-          >
-            <option value="all">All</option>
-            <option value="requested">Requested</option>
-            <option value="accepted">Accepted</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="declined">Declined</option>
-          </select>
-        </label>
-        {(from || to || status !== 'all') && (
+      <div className="sales-history-filters">
+        <div className="sales-history-status sales-status-dropdown" ref={statusRef}>
           <button
             type="button"
-            className="link small"
-            onClick={() => {
-              setFrom('')
-              setTo('')
-              setStatus('all')
+            className="sales-status-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={statusOpen}
+            onClick={(e) => {
+              e.stopPropagation()
+              setStatusOpen((p) => !p)
             }}
           >
-            Clear
+            <span className="sales-status-label">
+              {status === 'all' ? 'All' : status === 'requested' ? 'Requested' : status === 'accepted' ? 'Accepted' : status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : 'Declined'}
+            </span>
+            <Icon name="chev" size="sm" className={`sales-status-chev ${statusOpen ? 'open' : ''}`.trim()} />
           </button>
+          {statusOpen && createPortal(
+            <div
+              ref={statusMenuRef}
+              className="sales-status-menu"
+              role="listbox"
+              style={{
+                position: 'fixed',
+                zIndex: 1100,
+                top: statusMenuPosition.top,
+                left: statusMenuPosition.left,
+                minWidth: statusMenuPosition.minWidth,
+              }}
+            >
+              {[
+                { value: 'all', label: 'All' },
+                { value: 'requested', label: 'Requested' },
+                { value: 'accepted', label: 'Accepted' },
+                { value: 'completed', label: 'Completed' },
+                { value: 'cancelled', label: 'Cancelled' },
+                { value: 'declined', label: 'Declined' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="option"
+                  aria-selected={status === opt.value}
+                  className={`sales-status-option ${status === opt.value ? 'is-selected' : ''}`.trim()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setStatus(opt.value as typeof status)
+                    setStatusOpen(false)
+                  }}
+                >
+                  <span>{opt.label}</span>
+                  {status === opt.value && (
+                    <Icon name="check" size="sm" className="sales-status-check" />
+                  )}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )}
+        </div>
+        <div className="period-track">
+          {(['month', '30d', 'year', 'all', 'custom'] as const).map(function (p) {
+            const active = period === p
+            const label =
+              p === 'month' ? 'This month'
+              : p === '30d' ? '30 days'
+              : p === 'year' ? 'This year'
+              : p === 'all' ? 'All time'
+              : 'Custom...'
+            return (
+              <button
+                key={p}
+                type="button"
+                className={`period-btn ${active ? 'is-active' : ''}`.trim()}
+                aria-pressed={active}
+                onClick={() => togglePeriod(p)}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+        <div
+          className="sales-history-period-dropdown" ref={periodRef}
+        >
+          <button
+            type="button"
+            className="sales-history-period-trigger sales-status-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={periodOpen}
+            onClick={(e) => {
+              e.stopPropagation()
+              setPeriodOpen((p) => !p)
+            }}
+          >
+            <span className="sales-history-period-value">
+              {period === 'month'
+                ? 'This month'
+                : period === '30d'
+                  ? 'Last 30 days'
+                  : period === 'year'
+                    ? 'This year'
+                    : period === 'all'
+                      ? 'All time'
+                      : 'Custom'}
+            </span>
+            <Icon
+              name="chev"
+              size="sm"
+              className={`sales-status-chev ${periodOpen ? 'open' : ''}`.trim()}
+            />
+          </button>
+          {periodOpen && createPortal(
+            <div
+              ref={periodMenuRef}
+              className="sales-status-menu is-right"
+              role="listbox"
+              style={{
+                position: 'fixed',
+                zIndex: 1100,
+                top: periodMenuPosition.top,
+                left: periodMenuPosition.left,
+                minWidth: periodMenuPosition.minWidth,
+              }}
+            >
+              {[
+                { value: 'month', label: 'This month' },
+                { value: '30d', label: 'Last 30 days' },
+                { value: 'year', label: 'This year' },
+                { value: 'all', label: 'All time' },
+                { value: 'custom', label: 'Custom' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="option"
+                  aria-selected={period === opt.value}
+                  className={`sales-status-option ${
+                    period === opt.value ? 'is-selected' : ''
+                  }`.trim()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setPeriod(opt.value as typeof period)
+                    setPeriodOpen(false)
+                    if (opt.value !== 'custom') {
+                      setCustomFrom('')
+                      setCustomTo('')
+                      setCalOpen(false)
+                    } else {
+                      setCalOpen(true)
+                    }
+                  }}
+                >
+                  <span>{opt.label}</span>
+                  {period === opt.value && (
+                    <Icon name="check" size="sm" className="sales-status-check" />
+                  )}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )}
+        </div>
+        {period === 'custom' && (
+          <>
+            <div
+              className={`sales-cal-wrap ${period === 'custom' ? 'sales-cal-mobile-full' : ''}`}
+              ref={calTriggerRef}
+            >
+              <button
+                type="button"
+                className="sales-cal-trigger"
+                aria-expanded={calOpen}
+                aria-haspopup="grid"
+                aria-label="Custom date range"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setCalOpen((p) => !p)
+                }}
+              >
+                <Icon name="cal" size="sm" className="sales-cal-icon" />
+                <span className="sales-cal-text">
+                  {customFrom && customTo ? `${customFrom} – ${customTo}` : <span className="placeholder">Select dates</span>}
+                </span>
+              </button>
+            </div>
+            <CalendarPopover
+              isOpen={calOpen}
+              onClose={() => setCalOpen(false)}
+              customFrom={customFrom}
+              customTo={customTo}
+              onRangeChange={(from, to) => {
+                setCustomFrom(from)
+                setCustomTo(to)
+              }}
+              triggerRef={calTriggerRef}
+            />
+          </>
         )}
       </div>
 
       {error && <p className="small" style={{ color: 'var(--danger, #b3261e)' }}>{error}</p>}
 
-      <div className="row between small muted">
+      <div className="row between small muted sales-history-summary">
         <span>
-          {rows.length} of {mine.length} order{mine.length === 1 ? '' : 's'}
+          {rows.length} of {displayMine.length} order{displayMine.length === 1 ? '' : 's'}
         </span>
-        <span className="tnum">{peso(total)} in this view</span>
+        <span className="tnum">
+          {peso(total)}
+          {status === 'all' ? ' · completed & active' : ' · in this view'}
+        </span>
       </div>
 
-      {rows.length === 0 ? (
-        <p className="small muted">No sales in this window. Widen the dates or clear the status.</p>
+      {isEmpty ? (
+        <p className="small muted sales-history-empty">
+          No orders yet. Once a buyer submits a meetup request, your sales history will appear here.
+        </p>
+      ) : isFilteredEmpty ? (
+        <p className="small muted sales-history-empty">
+          No sales in this window. Widen the dates or clear the status.
+        </p>
       ) : (
-        <div className="stack" style={{ gap: 8 }}>
+        <div className="sales-history-list">
+          <div className="sales-history-head">
+            <div className="col order">Order / Date</div>
+            <div className="col buyer">Buyer</div>
+            <div className="col items">Items</div>
+            <div className="col status">Status</div>
+            <div className="col total">Total</div>
+          </div>
           {rows.map((order) => (
-            <div key={order.reference} className="row between wrap small" style={{ gap: 8 }}>
-              <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
-                <b>{order.reference}</b> · {(order.created_at || '').slice(0, 10)} ·{' '}
-                {order.buyer_name} ·{' '}
+            <div key={order.reference} className="sales-history-row">
+              <div className="col order">
+                <b>{order.reference}</b>
+                <span style={{ display: 'block' }} className="tiny muted">
+                  {(order.created_at || '').slice(0, 10)}
+                </span>
+              </div>
+              <div className="col buyer">{order.buyer_name}</div>
+              <div className="col items">
                 {order.lines.map((l) => `${l.quantity} × ${l.title}`).join(', ')}
-              </span>
-              <span className="small muted">{order.status_display}</span>
-              <span className="tnum">{peso(Number(order.total_amount))}</span>
+              </div>
+              <div className="col status">
+                <span className={`pill ${statusTone(order.status)}`}>
+                  {order.status_display}
+                </span>
+              </div>
+              <div className="col total">
+                <b className="tnum">{peso(Number(order.total_amount))}</b>
+              </div>
             </div>
           ))}
         </div>

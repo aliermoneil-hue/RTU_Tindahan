@@ -227,7 +227,18 @@ def place_official_order(
             if not listing.is_official:
                 raise ValidationError("Only official items can be ordered here.")
             if variant is None:
-                raise ValidationError(f"Choose a size or type for {listing.title}.")
+                # A product with one size has nothing to choose, so the line may
+                # omit it and the only variant is used. A product with several
+                # must say which: silently taking the first one would hand a
+                # student a Small when they ordered a Large.
+                choices = list(
+                    listing.variants.filter(is_active=True).order_by("sort_order", "id")[:2]
+                )
+                if len(choices) != 1:
+                    raise ValidationError(
+                        f"Choose a size or type for {listing.title}."
+                    )
+                variant = choices[0]
             if quantity < 1:
                 raise ValidationError("Quantity must be at least 1.")
 

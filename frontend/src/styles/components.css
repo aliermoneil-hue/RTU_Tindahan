@@ -296,6 +296,7 @@ textarea.input {
   min-width: 210px;
   padding: 6px;
   z-index: 40;
+  color: var(--ink);
 }
 .menu .mi {
   display: flex;

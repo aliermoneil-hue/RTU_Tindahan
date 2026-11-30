@@ -43,7 +43,7 @@ const HELP_SECTIONS: HelpSection[] = [
         id: 'what-is-rtu-tindahan',
         title: 'What is RTU Tindahan?',
         summary:
-          'RTU Tindahan is the official campus marketplace and service hub for Rizal Technological University (Pasig Campus). It connects verified students, faculty, personnel, and the Business Affairs Office (BAO) Official RTU Store.',
+          'RTU Tindahan is the official campus marketplace and service hub for Rizal Technological University (Pasig Campus). It connects verified students, faculty, personnel, and the Business Affairs Unit (BAU) Official RTU Store.',
         steps: [
           'Browse Official RTU Store merchandise (blue top border), Student Seller items (yellow top border), and Student Services (red top border).',
           'Coordinate campus pickups or campus deliveries directly with fellow RTU members — there is no off-campus shipping or online checkout fee.',
@@ -223,10 +223,10 @@ const HELP_SECTIONS: HelpSection[] = [
         id: 'official-store-orders-and-pickup',
         title: 'How to place an Official RTU Store order and check ticket status',
         summary:
-          'Official RTU Store requests generate a BAO Ticket Reference and Queue Number tracked through a 6-step progress bar.',
+          'Official RTU Store requests generate a BAU Ticket Reference and Queue Number tracked through a 6-step progress bar.',
         steps: [
           'Select your size or variation on an Official RTU Store item and click Reserve for pickup or Add to request cart.',
-          'Submit your request to receive a Ticket Reference (e.g., BAO-2601) and Queue Number (e.g., Q-014).',
+          'Submit your request to receive a Ticket Reference (e.g., BAU-2601) and Queue Number (e.g., Q-014).',
           'Open BUY → My Orders to watch your 6-step progress bar: Request Received → Approved → Ready for Pickup → Payment Confirmed → Receipt Issued → Claimed.',
           'Bring your RTU Student ID and exact cash to the Pasig Campus Store window on your assigned pickup date.',
         ],
@@ -371,7 +371,7 @@ const FAQ_ITEMS: FaqEntry[] = [
     id: 'faq-8',
     category: 'Messaging & Safety',
     q: 'How do I report a problem or a suspicious listing?',
-    a: 'You can message RTU staff via the Official RTU Store inbox in Messages, flag community forum posts using the Report button, or visit the Business Affairs Office / Office of Student Affairs on campus.',
+    a: 'You can message RTU staff via the Official RTU Store inbox in Messages, flag community forum posts using the Report button, or visit the Business Affairs Unit / Office of Student Affairs on campus.',
   },
 ]
 

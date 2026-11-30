@@ -176,20 +176,971 @@
 }
 
 @media print {
+  @page {
+    size: portrait;
+    margin: 10mm;
+  }
+
+  /* Enable colored backgrounds/borders in print (status pills, card frame) */
+  * {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  /* Force light base colors even if Dark Mode is active */
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  /* Collapse sidebar space completely — hide sidebar and top navbar */
   .side,
   .top,
   .no-print,
   .toast,
   .menu-btn,
   .scrim,
-  .sitefoot {
+  .sitefoot,
+  .bao-actions,
+  .bao-stats,
+  .bao-stat,
+  .bao-tabs,
+  .bao-tab-dropdown,
+  .orders-tab-dropdown,
+  .bao-toolbar {
     display: none !important;
   }
+
+  /* Override the real outer layout container to span full width */
+  .app,
   .main {
+    display: block !important;
+    grid-template-columns: 1fr !important;
     margin: 0 !important;
     padding: 0 !important;
-  }
-  body {
+    width: 100% !important;
+    max-width: 100% !important;
     background: #fff !important;
+    min-height: auto !important;
+    height: auto !important;
+  }
+
+  /* Reset page content wrappers so header + table span full portrait width */
+  main.page,
+  .page-wrap,
+  .page-content-shell {
+    grid-column: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #fff !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Hide the table's Actions column (last column, marked no-print) */
+  .tbl th.no-print,
+  .tbl td.no-print {
+    display: none !important;
+  }
+
+  /* Crisp card frame around the printed table */
+  .card,
+  .filters-popover {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    padding: 8px !important;
+    background: #fff !important;
+  }
+
+  /* Make table wrappers overflow visible so nothing clips */
+  .scroll-x,
+  .card {
+    overflow: visible !important;
+    max-width: none !important;
+  }
+
+  /* Ensure page wrapper is the relative containing block for absolute bunting */
+  main.page {
+    position: relative !important;
+  }
+
+  /* Bunting banner: absolute top strip, never in normal flow, never pushes content down */
+  .page-banderitas-left,
+  .page-banderitas-right {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 70px !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    z-index: 0 !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Left corner bunting — tucked in top-left corner */
+  .page-banderitas-left {
+    left: 0 !important;
+    right: auto !important;
+    width: 130px !important;
+  }
+
+  /* Right corner bunting — tucked in top-right corner */
+  .page-banderitas-right {
+    left: auto !important;
+    right: 0 !important;
+    width: 130px !important;
+  }
+
+  .page-banderitas-left svg,
+  .page-banderitas-right svg {
+    width: 130px !important;
+    height: auto !important;
+    display: block !important;
+  }
+
+  /* Store orders header — sits above the bunting strip, starts near top of Page 1 */
+  .bao-header {
+    position: relative !important;
+    z-index: 1 !important;
+    padding-top: 18px !important;
+    margin-bottom: 12px !important;
+  }
+
+  /* Compact print typography */
+  .tbl {
+    width: 100% !important;
+    min-width: auto !important;
+    font-size: 8.5px !important;
+    line-height: 1.3 !important;
+    border-collapse: collapse !important;
+    word-break: normal !important;
+  }
+  .tbl th,
+  .tbl td {
+    padding: 5px 4px !important;
+    border: 1px solid #cbd5e1 !important;
+    font-size: 8.5px !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  .tbl th {
+    white-space: nowrap !important;
+    font-size: 7.5px !important;
+    background: #f8fafc !important;
+    color: #111 !important;
+    position: static !important;
+    top: auto !important;
+    z-index: auto !important;
+    border: 1px solid #cbd5e1 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.4px !important;
+    font-weight: 700 !important;
+  }
+
+  /* Keep key columns on single lines; let REQUESTED, STUDENT, ITEMS wrap naturally */
+  .tbl th:nth-child(1),
+  .tbl th:nth-child(5),
+  .tbl th:nth-child(6),
+  .tbl th:nth-child(7),
+  .tbl th:nth-child(8),
+  .tbl td:nth-child(1),
+  .tbl td:nth-child(5),
+  .tbl td:nth-child(6),
+  .tbl td:nth-child(7),
+  .tbl td:nth-child(8) {
+    white-space: nowrap !important;
+  }
+
+  /* ITEMS column: never split words mid-word across narrow lines */
+  .tbl td:nth-child(4),
+  .tbl th:nth-child(4) {
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+    white-space: normal !important;
+  }
+
+  /* Repeat headers on page 2+ and keep rows intact across page breaks */
+  thead {
+    display: table-header-group !important;
+  }
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Status pills stay colored and legible in print */
+  .pill,
+  .bao-stat .pill,
+  .popover-grid .pill {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* ==========================================================================
+   STORE ORDERS — HEADER & KPI BAR & TABS (refactored)
+   ========================================================================== */
+
+/* Header — align eyebrow, title, subtitle, action buttons */
+.bao-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.bao-header > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.bao-header h1 {
+  margin: 4px 0 2px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.bao-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Mobile header: stack, matching button heights */
+@media (max-width: 640px) {
+  .bao-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .bao-header > div:first-child {
+    flex: none;
+  }
+  .bao-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .bao-actions .btn {
+    width: 100%;
+    min-height: 40px;
+    border-radius: 10px;
+    box-sizing: border-box;
+    text-align: center;
+  }
+}
+
+/* ==========================================================================
+   KPI STATUS BAR — 6 cards
+   ========================================================================== */
+.bao-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.bao-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  min-width: 0;
+}
+.bao-stat:hover {
+  border-color: var(--blue);
+  transform: translateY(-1px);
+}
+.bao-stat.on {
+  border-color: var(--navy);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--navy);
+}
+:root[data-theme='dark'] .bao-stat.on {
+  border-color: var(--yellow);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--yellow);
+}
+.bao-stat .small.muted {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.bao-stat .tnum {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Tablet: 3 columns */
+@media (max-width: 1024px) {
+  .bao-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* Mobile: 2 columns */
+@media (max-width: 640px) {
+  .bao-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .bao-stat {
+    padding: 10px 8px;
+  }
+  .bao-stat .tnum {
+    font-size: 18px;
+  }
+}
+
+/* Extra tight at <= 360px */
+@media (max-width: 360px) {
+  .bao-stat {
+    padding: 8px 6px;
+  }
+  .bao-stat .small.muted {
+    font-size: 10.5px;
+  }
+  .bao-stat .tnum {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================================
+   STORE ORDERS — SCOPED 6-TAB BAR (does not leak to other pages)
+   ========================================================================== */
+/* Desktop: scoped .bao-tabs — soft track with pill segments */
+.bao-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.bao-tabs .bao-tab {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.bao-tabs .bao-tab:hover {
+  color: var(--ink);
+  background: rgba(26, 47, 87, 0.06);
+}
+.bao-tabs .bao-tab.on {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(26, 47, 87, 0.25);
+}
+.bao-tabs .bao-tab.on .muted,
+.bao-tabs .bao-tab.on .tnum {
+  color: rgba(255, 255, 255, 0.85);
+}
+:root[data-theme='dark'] .bao-tabs .bao-tab.on {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+:root[data-theme='dark'] .bao-tabs .bao-tab.on .muted,
+:root[data-theme='dark'] .bao-tabs .bao-tab.on .tnum {
+  color: var(--yellow-ink);
+}
+
+/* Mobile <= 768px: hide horizontal tab bar, show dropdown */
+@media (max-width: 768px) {
+  .bao-tabs {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   FILTERS & FIELDS — unified label + input styling
+   ========================================================================== */
+.bao-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.bao-filters .field:first-child {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+  display: block;
+}
+.field .input,
+.field select,
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field .input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(26, 47, 87, 0.14);
+}
+:root[data-theme='dark'] .field .input:focus,
+:root[data-theme='dark'] .field select:focus,
+:root[data-theme='dark'] .field textarea:focus {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.18);
+}
+.field input[type="date"] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] .field input[type="date"] {
+  color-scheme: dark;
+}
+
+/* Textarea overrides */
+.field textarea {
+  min-height: 88px;
+  line-height: 1.45;
+  resize: none;
+}
+.field textarea::placeholder {
+  color: var(--muted);
+}
+
+/* Tablet: 2 columns for filters */
+@media (max-width: 1024px) {
+  .bao-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile: 1 column */
+@media (max-width: 640px) {
+  .bao-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* ==========================================================================
+   CUSTOM CHECKBOX — app-wide rounded design
+   ========================================================================== */
+.bao-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.45;
+}
+.bao-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  flex: none;
+  margin: 0;
+  margin-top: 2px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.bao-checkbox:hover {
+  border-color: var(--navy);
+}
+.bao-checkbox:checked {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.bao-checkbox:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(45deg) scale(1);
+}
+.bao-checkbox:not(:checked)::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(45deg) scale(0);
+}
+.bao-checkbox:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(26, 47, 87, 0.25);
+}
+.bao-checkbox:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: var(--line);
+  background: var(--soft);
+}
+:root[data-theme='dark'] .bao-checkbox {
+  border-color: #4b5262;
+  background: #181a1f;
+}
+:root[data-theme='dark'] .bao-checkbox:hover {
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .bao-checkbox:checked {
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .bao-checkbox:checked::after {
+  border-color: var(--yellow-ink, #16171a);
+}
+:root[data-theme='dark'] .bao-checkbox:focus-visible {
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.28);
+}
+
+/* ==========================================================================
+   TABLES — scroll wrapper + cell padding + dark borders
+   ========================================================================== */
+.scroll-x {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  margin: 8px 0;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+.tbl th,
+.tbl td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tbl th {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: var(--soft);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.tbl td {
+  font-size: 13px;
+  color: var(--ink);
+}
+.tbl tr:last-child td {
+  border-bottom: 0;
+}
+.tbl tbody tr:hover {
+  background: var(--soft);
+}
+
+/* ==========================================================================
+   FACE TO FACE — item row stack on mobile
+   ========================================================================== */
+.f2f-item-row {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+@media (max-width: 640px) {
+  .f2f-item-row {
+    flex-direction: column;
+  }
+  .f2f-item-row .field {
+    min-width: 100% !important;
+    width: 100% !important;
+    flex: none !important;
+  }
+}
+
+/* ==========================================================================
+   CARD SPACING
+   ========================================================================== */
+.card.stack {
+  padding: 18px;
+  gap: 14px;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 640px) {
+  .card.stack {
+    padding: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .card.stack {
+    padding: 12px;
+  }
+}
+
+/* Force no horizontal overflow at 320px */
+@media (max-width: 360px) {
+  .tbl {
+    min-width: 100%;
+  }
+  .tbl td,
+  .tbl th {
+    font-size: 11.5px;
+    padding: 8px 10px;
+  }
+}
+
+/* ==========================================================================
+   STORE ORDERS — COMPACT TOOLBAR (search + filters + chips)
+   ========================================================================== */
+.bao-toolbar {
+  padding: 10px 14px;
+  gap: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Top row: search + Filters button + Export CSV / Print */
+.toolbar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10;
+  flex-wrap: wrap;
+}
+.toolbar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.toolbar-top .toolbar-search input {
+  padding-left: 36px;
+  flex: 1;
+  min-width: 0;
+}
+.toolbar-top .toolbar-actions {
+  display: flex;
+  gap: 8;
+  flex: none;
+  flex-wrap: wrap;
+}
+
+/* Filters button active state (navy) */
+.bao-toolbar .btn.sm.on {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+:root[data-theme='dark'] .bao-toolbar .btn.sm.on {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+  border-color: var(--yellow);
+}
+
+/* Count pill on Filters button */
+.bao-chip-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 10px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+:root[data-theme='dark'] .bao-chip-pill {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+/* Filters popover — floating panel anchored under the Filters button */
+.filters-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  width: min(400px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  background: var(--card);
+  z-index: 50;
+  padding: 12px;
+}
+:root[data-theme='dark'] .filters-popover {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+/* Mobile: full-width popover within the card/viewport */
+@media (max-width: 640px) {
+  .filters-popover {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+.popover-grid {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.popover-col,
+.popover-col-full {
+  width: 100%;
+  min-width: 0;
+}
+.popover-col-full {
+  grid-column: 1 / -1;
+}
+.popover-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.popover-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* Ensure all controls inside the popover never stretch it */
+.popover-grid .input,
+.popover-grid select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Bottom row: active chips + Clear all + count */
+.toolbar-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.toolbar-chips {
+  display: flex;
+  gap: 6;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.bao-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  flex: none;
+}
+.bao-chip .link.small {
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  color: var(--ink);
+  font-weight: 700;
+}
+.bao-chip .link.small:hover {
+  background: transparent;
+  color: var(--red);
+}
+:root[data-theme='dark'] .bao-chip {
+  border-color: var(--line);
+  background: #181a1f;
+  color: var(--ink);
+}
+:root[data-theme='dark'] .bao-chip .link.small:hover {
+  color: var(--yellow);
+}
+
+/* Mobile stacking */
+@media (max-width: 640px) {
+  .bao-toolbar {
+    padding: 10px 12px 8px;
+  }
+  .toolbar-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .toolbar-top .toolbar-search {
+    width: 100%;
+  }
+  .toolbar-top .toolbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .toolbar-top .toolbar-actions .btn {
+    width: 48%;
+  }
+  .toolbar-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .toolbar-chips {
+    width: 100%;
+  }
+  .toolbar-bottom .small.muted {
+    text-align: right;
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   STORE ORDERS — ROW ACTIONS OVERFLOW MENU (matches Incoming orders menu)
+   ========================================================================== */
+.bao-row-actions-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.bao-row-more {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+.bao-row-more:hover {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+.bao-row-more.active {
+  border-color: var(--navy);
+  color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(21, 55, 102, 0.14);
+}
+
+.bao-row-menu {
+  position: fixed;
+  z-index: 1050;
+  min-width: 170px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  overflow: hidden;
+  animation: baoRowMenuIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+:root[data-theme='dark'] .bao-row-menu {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.bao-row-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 8px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.bao-row-menu-item:hover {
+  background: var(--soft);
+}
+
+@keyframes baoRowMenuIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }

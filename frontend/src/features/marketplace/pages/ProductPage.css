@@ -97,6 +97,80 @@
   }
 }
 
+/* ==========================================================================
+   320px PRODUCT PAGE TIGHTENING
+   ========================================================================== */
+@media (max-width: 360px) {
+  /* CTA buttons: full width, smaller font so they never clip */
+  .cta-row .btn {
+    font-size: 13px !important;
+    min-height: 44px !important;
+    padding: 10px 12px !important;
+    min-width: 0 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Seller card actions: stack to 1 column at 320px if needed */
+  .seller-card-actions {
+    grid-template-columns: 1fr !important;
+    gap: 6px !important;
+  }
+  .seller-card-actions .btn {
+    font-size: 12.5px !important;
+    padding: 8px 10px !important;
+    min-width: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Seller name and sub-label truncate */
+  .seller-card-link b,
+  .seller-card-link .small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Gallery thumbnails at 320px */
+  .gal-th {
+    flex: 0 0 52px !important;
+    width: 52px !important;
+    height: 52px !important;
+  }
+  /* Lightbox mobile padding */
+  .lightbox-backdrop {
+    padding: 8px !important;
+  }
+  .lightbox-modal {
+    width: calc(100vw - 16px) !important;
+  }
+  .lightbox-header {
+    padding: 10px 12px !important;
+  }
+  .lightbox-title {
+    font-size: 13.5px !important;
+  }
+  .lightbox-nav {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 16px !important;
+  }
+  .lightbox-close {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 20px !important;
+  }
+  /* Info list rows wrap at 320px */
+  .info-list-row {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .info-list-right {
+    text-align: left !important;
+  }
+}
+
 .vopt:disabled {
   opacity: 0.5;
   text-decoration: line-through;
