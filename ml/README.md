@@ -49,10 +49,18 @@ retrain; `screening_model_v2.report.json` records the values that shipped.
 
 ## Retraining
 
-    python -m venv .venv
-    .venv/bin/pip install -r ml/requirements.txt     # Windows: .venv\Scripts\pip
-    .venv/bin/python ml/data/build_dataset_v2.py     # only if the source rows changed
-    .venv/bin/python ml/train_v2.py
+The backend's environment already carries scikit-learn and joblib, so training
+runs from it — no second virtualenv, and the artifact is produced by exactly the
+versions the server loads it with:
+
+    backend/.venv/bin/python ml/data/build_dataset_v2.py   # only if source rows changed
+    backend/.venv/bin/python ml/train_v2.py
+
+On the Windows dev box (`kallisto2`) use `ml/requirements.txt`, which adds pandas
+for the v1 scripts:`
+
+    python -m venv .venv && .venv\Scripts\pip install -r ml\requirements.txt
+    .venv\Scripts\python ml\train_v2.py
 
 `train_v2.py` writes the artifact over the file of the same name. The backend
 reloads it when the timestamp changes, so there is no restart and no redeploy:
