@@ -43,10 +43,22 @@
 
 /* --- canopy: wide hero/auth banner swag across the top --- */
 .banderitas--canopy {
-  top: 0;
+  top: 80px;
   left: 0;
   width: 100%;
   height: auto;
+}
+
+@media (max-width: 900px) {
+  .banderitas--canopy {
+    top: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  .banderitas--canopy {
+    top: 56px;
+  }
 }
 
 /* --- garland: full-width horizontal double-swag --- */

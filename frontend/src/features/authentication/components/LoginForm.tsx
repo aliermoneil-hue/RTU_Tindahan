@@ -66,7 +66,7 @@ export function LoginForm({
       return
     }
     if (!/^[^@\s]+@rtu\.edu\.ph$/.test(trimmed)) {
-      setEmailErr('Use your official RTU email, for example 0000-000000@rtu.edu.ph.')
+      setEmailErr('Use your official RTU email ending in @rtu.edu.ph.')
       return
     }
     if (!password) {
@@ -119,11 +119,11 @@ export function LoginForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card stack" style={{ width: '100%', maxWidth: '400px', gap: 14 }} noValidate>
-      <div>
+    <form className="login-card" onSubmit={handleSubmit} noValidate>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 4 }}>
         <h2 style={{ fontSize: 22 }}>Welcome to Tindahan</h2>
-        <p className="small muted" style={{ marginTop: 4 }}>
-          Sign in with the RTU account you verified. New here? Create your account first.
+        <p className="small muted" style={{ margin: 0 }}>
+          Sign in with your verified RTU account.
         </p>
       </div>
 
@@ -137,7 +137,7 @@ export function LoginForm({
           autoComplete="email"
           required
           className={`input ${emailErr ? 'border-red-500' : ''} ${locked ? 'lock-disabled' : ''}`}
-          placeholder="0000-000000@rtu.edu.ph"
+          placeholder="you@rtu.edu.ph"
           value={email}
           onChange={(e) => {
             setEmail(e.target.value)
@@ -199,12 +199,13 @@ export function LoginForm({
         isLoading={isLoading}
         className="block"
         disabled={locked}
+        style={{ marginTop: 4 }}
       >
         <Icon name="lock" size="sm" /> Sign in with RTU account
       </Button>
-      <p className="small muted" style={{ textAlign: 'center' }}>
+      <p className="small muted" style={{ textAlign: 'center', margin: 0, lineHeight: 1.45 }}>
         First time here?{' '}
-        <button type="button" className="link" onClick={() => navigate('register')}>
+        <button type="button" className="link" style={{ padding: 0, verticalAlign: 'baseline' }} onClick={() => navigate('register')}>
           Create and verify my RTU account
         </button>
       </p>

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Icon } from './Icon'
 import './SelectDropdown.css'
@@ -10,6 +11,7 @@ interface SelectDropdownProps {
   className?: string
   disabled?: boolean
   'aria-label'?: string
+  portal?: boolean
 }
 
 export function SelectDropdown({
@@ -20,19 +22,47 @@ export function SelectDropdown({
   className = '',
   disabled = false,
   'aria-label': ariaLabel,
+  portal = false,
 }: SelectDropdownProps) {
   const [open, setOpen] = useState(false)
   const [highlightIdx, setHighlightIdx] = useState(-1)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const [menuPos, setMenuPos] = useState<{
+    left: number
+    width: number
+    top: string
+    bottom: string
+    maxHeight: number
+  } | null>(null)
   const selectedIdx = options.findIndex((o) => o.value === value)
 
   const close = useCallback(() => {
     setOpen(false)
     setHighlightIdx(-1)
+    setMenuPos(null)
   }, [])
 
-  // Close on outside click or Escape
+  // Position the portaled menu from the trigger's bounding rect, flipping up
+  // when there isn't enough viewport space below.
+  const positionMenu = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const flipUp = spaceBelow < 220 && rect.top > spaceBelow
+    setMenuPos({
+      left: rect.left,
+      width: rect.width,
+      top: flipUp ? 'auto' : `${rect.bottom + 6}px`,
+      bottom: flipUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+      maxHeight: flipUp
+        ? Math.min(240, Math.max(40, rect.top - 16))
+        : Math.min(240, Math.max(40, window.innerHeight - rect.bottom - 16)),
+    })
+  }, [])
+
+  // Close on outside click, Escape, resize, or scroll (outside the menu).
   useEffect(() => {
     if (!open) return
     const handleClickOutside = (e: MouseEvent) => {
@@ -63,17 +93,36 @@ export function SelectDropdown({
         close()
       }
     }
+    const handleResize = () => {
+      if (portal) {
+        positionMenu()
+      } else {
+        close()
+      }
+    }
+    const handleScroll = () => {
+      if (portal) {
+        positionMenu()
+      } else {
+        close()
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside)
     document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', handleResize)
+    window.addEventListener('scroll', handleScroll, true)
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
       document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('scroll', handleScroll, true)
     }
-  }, [open, options, value, onChange, close, highlightIdx])
+  }, [open, options, value, onChange, close, highlightIdx, portal, positionMenu])
 
   const handleTriggerClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
     if (disabled) return
+    if (portal) positionMenu()
     setOpen((prev) => {
       const next = !prev
       if (next) setHighlightIdx(selectedIdx)
@@ -89,6 +138,52 @@ export function SelectDropdown({
   }
 
   const currentLabel = options.find((o) => o.value === value)?.label || value
+
+  const menu = (
+    <div
+      ref={menuRef}
+      className={`select-dropdown-menu ${open ? 'open' : ''}`.trim()}
+      role="listbox"
+      aria-label={ariaLabel}
+      aria-hidden={false}
+      style={
+        portal && menuPos
+          ? {
+              position: 'fixed',
+              zIndex: 2000,
+              right: 'auto',
+              left: menuPos.left,
+              width: menuPos.width,
+              minWidth: 0,
+              maxWidth: menuPos.width,
+              boxSizing: 'border-box',
+              top: menuPos.top,
+              bottom: menuPos.bottom,
+              maxHeight: menuPos.maxHeight,
+              overflowY: 'auto',
+            }
+          : undefined
+      }
+    >
+      {options.map((opt, idx) => (
+        <button
+          key={opt.value}
+          type="button"
+          role="option"
+          aria-selected={selectedIdx === idx}
+          className={`select-dropdown-opt ${
+            idx === highlightIdx ? 'highlight' : ''
+          }${selectedIdx === idx ? ' on' : ''}`.trim()}
+          onClick={() => handleOptionClick(opt)}
+        >
+          <span>{opt.label}</span>
+          {selectedIdx === idx && (
+            <Icon name="check" size="sm" className="select-dropdown-check" />
+          )}
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <div
@@ -114,33 +209,7 @@ export function SelectDropdown({
         />
       </button>
 
-      {open && (
-        <div
-          ref={menuRef}
-          className="select-dropdown-menu open"
-          role="listbox"
-          aria-label={ariaLabel}
-          aria-hidden={false}
-        >
-          {options.map((opt, idx) => (
-            <button
-              key={opt.value}
-              type="button"
-              role="option"
-              aria-selected={selectedIdx === idx}
-              className={`select-dropdown-opt ${
-                idx === highlightIdx ? 'highlight' : ''
-              }${selectedIdx === idx ? ' on' : ''}`.trim()}
-              onClick={() => handleOptionClick(opt)}
-            >
-              <span>{opt.label}</span>
-              {selectedIdx === idx && (
-                <Icon name="check" size="sm" className="select-dropdown-check" />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      {open && (portal ? createPortal(menu, document.body) : menu)}
     </div>
   )
 }

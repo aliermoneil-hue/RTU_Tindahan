@@ -4,11 +4,11 @@
    Right panel (light bg): step counter, form
    ========================================================================== */
 
-/* Left panel: navy background, white text */
+/* Left panel: navy background, white text (desktop) */
 .split.rev .l {
   background: var(--navy);
   color: #fff;
-  padding: 36px clamp(20px, 5vw, 64px);
+  padding: clamp(110px, 15vw, 250px) clamp(20px, 5vw, 64px);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -17,13 +17,23 @@
   position: relative;
 }
 
-/* Logo button in left panel */
+/* Logo button in left panel (desktop) */
 .split.rev .l .logo {
   align-self: center;
   margin-bottom: clamp(8px, 2vw, 16px);
 }
 
-/* Logo image in left panel */
+/* Auth left panel: canopy banderitas anchored at top edge, behind logo + content */
+.split.rev .l .banderitas--canopy {
+  position: absolute;
+  top: 0 !important;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Logo image in left panel (desktop) */
 .split.rev .l .logo-img {
   height: 72px;
   width: auto;
@@ -32,12 +42,12 @@
   display: block;
 }
 
-/* Eyebrow label above the headline */
+/* Eyebrow label above the headline (desktop) */
 .split.rev .l .eyebrow {
   color: var(--yellow);
 }
 
-/* Big headline on the left panel */
+/* Big headline on the left panel (desktop) */
 .split.rev .l h1 {
   font-size: clamp(28px, 5vw, 48px);
   line-height: 1.1;
@@ -47,7 +57,7 @@
   margin: 0;
 }
 
-/* Progress step indicators */
+/* Progress step indicators (desktop) */
 .split.rev .l .step-row {
   background: rgba(255, 255, 255, 0.06);
   border-radius: 10px;
@@ -73,7 +83,7 @@
   display: block;
 }
 
-/* Bottom note in left panel */
+/* Bottom note in left panel (desktop) */
 .split.rev .l .note.blue {
   background: rgba(255, 255, 255, 0.08);
   border-color: transparent;
@@ -91,7 +101,7 @@
   flex: 1;
 }
 
-/* Right panel: form area, light background */
+/* Right panel: form area, light background (desktop) */
 .split.rev .r {
   background: var(--bg);
   display: flex;
@@ -114,22 +124,6 @@
   font-size: 15px;
 }
 
-/* Mobile: stack panels vertically */
-@media (max-width: 768px) {
-  .split.rev {
-    grid-template-columns: 1fr;
-    min-height: auto;
-  }
-  .split.rev .l {
-    padding: 24px clamp(16px, 4vw, 48px);
-    gap: 16px;
-  }
-  .split.rev .r {
-    padding: clamp(60px, 15vh, 120px) clamp(16px, 4vw, 48px) 24px clamp(16px, 4vw, 48px);   /* top whitespace on phones */
-    min-height: 100vh;
-  }
-}
-
 /* Landscape phones: prevent vertical overflow */
 @media (max-height: 600px) and (orientation: landscape) {
   .split.rev {
@@ -143,5 +137,252 @@
   .split.rev .r {
     padding-top: clamp(12px, 2vh, 20px);
     padding-bottom: clamp(12px, 2vh, 20px);
+  }
+}
+
+/* ==========================================================================
+   VERIFY-PAGE DESKTOP (>= 960px): preserve split layout, no auto scroll
+   ========================================================================== */
+@media (min-width: 960px) {
+  .verify-page.split {
+    display: grid;
+    grid-template-columns: 0.8fr 1.2fr;
+    min-height: 100dvh;
+  }
+  .verify-page.split .l {
+    justify-content: flex-start;
+    padding: clamp(64px, 8vh, 88px) clamp(24px, 4vw, 56px) clamp(24px, 3vh, 36px);
+    gap: clamp(14px, 2vh, 20px);
+  }
+  .verify-page.split.rev .l .logo {
+    margin-bottom: 4px;
+  }
+  .verify-page.split.rev .l .logo-img {
+    height: clamp(50px, 6.5vh, 66px);
+  }
+  .verify-page.split.rev .l h1 {
+    font-size: clamp(26px, 2.8vw, 38px);
+    line-height: 1.12;
+  }
+  .verify-page.split.rev .l .verify-hero-desktop {
+    font-size: clamp(26px, 2.8vw, 38px);
+    line-height: 1.12;
+    font-weight: 800;
+    color: #fff;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  .verify-page.split.rev .l .verify-hero-mobile {
+    display: none;
+  }
+  .verify-page.split.rev .l .note.blue {
+    margin-top: auto;
+  }
+  .verify-page.split.rev .r {
+    background: var(--bg);
+    padding: clamp(24px, 3.5vh, 40px) clamp(24px, 4vw, 56px);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  .verify-page .verify-signin-prompt {
+    margin-top: 14px;
+    text-align: center;
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   VERIFY-PAGE MOBILE (<= 959px): compact navy banner + overlapping card
+   Matches mobile Login design.
+   Uses high-specificity .verify-page.split.rev selectors to override the
+   unscoped .split / .split.rev base rules in LoginPage.css.
+   ========================================================================== */
+@media (max-width: 959px) {
+  .verify-page.split.rev {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+    min-height: 100dvh;
+    height: auto;
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* Compact deep-navy header (identical to mobile Login brand panel) */
+  .verify-page.split.rev > .l {
+    width: 100%;
+    flex: 0 0 auto;
+    min-height: auto;
+    background: var(--navy);
+    color: #fff;
+    padding: 44px 20px 50px;
+    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .verify-page.split.rev > .l .banderitas--canopy {
+    position: absolute;
+    top: 0 !important;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .verify-page.split.rev > .l .logo {
+    align-self: center;
+    margin: 0 auto;
+    position: relative;
+    z-index: 2;
+  }
+
+  .verify-page.split.rev > .l .logo-img {
+    height: 46px;
+    width: auto;
+    z-index: 2;
+    display: block;
+  }
+
+  /* Mobile-only compact headline */
+  .verify-page.split.rev > .l .verify-hero-mobile {
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #fff;
+    margin: 0;
+    z-index: 2;
+    display: block;
+  }
+
+  /* Hide desktop-only elements on mobile */
+  .verify-page.split.rev > .l .eyebrow,
+  .verify-page.split.rev > .l .verify-hero-desktop,
+  .verify-page.split.rev > .l .step-row,
+  .verify-page.split.rev > .l .note.blue {
+    display: none !important;
+  }
+
+  /* Right panel: light bg, no giant top gap, form starts right above fold */
+  .verify-page.split.rev > .r {
+    width: 100%;
+    flex: 1 0 auto;
+    min-height: 0;
+    height: auto;
+    background: var(--bg);
+    padding: 0 16px max(28px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: visible;
+  }
+
+  /* Overlapping column holding step header + form + sign-in prompt */
+  .verify-page .verify-r-col {
+    width: 100%;
+    max-width: 420px;
+    margin: -28px auto 0;
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Unified overlapping rounded card matching mobile Login */
+  .verify-page .verify-card-shell {
+    width: 100%;
+    background: var(--card);
+    border-radius: 20px;
+    padding: 20px 18px;
+    box-shadow: 0 10px 28px rgba(14, 47, 90, 0.12);
+  }
+
+  /* Flatten inner .card boxes inside the shell on mobile */
+  .verify-page .verify-card-shell .card {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  /* Divider between About you and Sign-in details */
+  .verify-page .verify-card-shell .card + .card {
+    border-top: 1px solid var(--line) !important;
+    padding-top: 14px !important;
+    margin-top: 4px !important;
+  }
+
+  /* Program / Year level: 2-column row */
+  .verify-page .verify-card-shell .grid2 {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  /* Stack Program/Year full-width below 640px (fix truncation) */
+  @media (max-width: 640px) {
+    .verify-page .verify-card-shell .grid2:nth-of-type(2),
+    .verify-page .verify-card-shell .grid2:nth-of-type(3) {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* Compact field sizing matching mobile Login */
+  .verify-page .verify-card-shell .input,
+  .verify-page .verify-card-shell select.input {
+    height: 42px;
+  }
+
+  .verify-page .verify-card-shell .field label {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* Gold primary CTA button */
+  .verify-page .verify-card-shell .btn.yellow {
+    height: 44px;
+    border-radius: 12px !important;
+    width: 100% !important;
+  }
+
+  /* Hide the duplicate Step 1 h1 inside VerifyForm on mobile */
+  .verify-page .verify-card-shell .verify-hero-desktop {
+    display: none !important;
+  }
+
+  /* Sign-in prompt below the card */
+  .verify-page .verify-signin-prompt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 14px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .verify-page .verify-signin-prompt .link {
+    color: var(--blue);
+    font-weight: 600;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+  :root[data-theme='dark'] .verify-page .verify-signin-prompt .link {
+    color: var(--yellow);
   }
 }

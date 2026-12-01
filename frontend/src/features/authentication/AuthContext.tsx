@@ -23,8 +23,7 @@ import type { User } from '@/common/types'
 /** Where the sign-in screen reads the reason it was sent back (SE-05). */
 export const SESSION_NOTICE_KEY = 'rtu_session_notice'
 
-const STUDENT_EMAIL = /^\d{4}-\d{6}@rtu\.edu\.ph$/i
-const LOGIN_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
+const RTU_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
 
 /** What the sign-up screen collects before the code is sent. */
 export interface RegisterInput {
@@ -127,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // -----------------------------------------------------------------------
   const login = useCallback(async (email: string, password: string) => {
     const address = email.trim().toLowerCase()
-    if (!LOGIN_EMAIL.test(address)) {
-      throw new Error('Use your RTU email, like 2024-123456@rtu.edu.ph.')
+    if (!RTU_EMAIL.test(address)) {
+      throw new Error('Use your official RTU email ending in @rtu.edu.ph.')
     }
     if (!password) throw new Error('Enter your password.')
 
@@ -151,8 +150,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // -----------------------------------------------------------------------
   const register = useCallback(async (input: RegisterInput) => {
     const address = input.email.trim().toLowerCase()
-    if (!STUDENT_EMAIL.test(address)) {
-      throw new Error('Your RTU email must look like 2024-123456@rtu.edu.ph.')
+    if (!RTU_EMAIL.test(address)) {
+      throw new Error('Use your official RTU email ending in @rtu.edu.ph.')
     }
     if (!input.consent) {
       throw new Error('Accept the privacy notice to create your account.')

@@ -10,7 +10,6 @@ import {
   BAO_PILL,
   BAO_SOURCES,
   BAO_STATUSES,
-  baoAge,
   baoDate,
   baoDefaultEmailConfig,
   baoDownloadCsv,
@@ -70,57 +69,57 @@ export function StoreOrdersPage() {
   const filtersAnchorRef = useRef<HTMLDivElement>(null)
 
   // Admin Store orders row actions overflow menu (one row open at a time)
-  const [actionsOpenId, setActionsOpenId] = useState<string | null>(null)
-  const actionsAnchorRef = useRef<HTMLDivElement>(null)
   const actionsAnchorEl = useRef<HTMLButtonElement | null>(null)
-  const [actionsMenuPos, setActionsMenuPos] = useState<{ x: number; y: number } | null>(null)
+  const [actionsMenuState, setActionsMenuState] = useState<{
+    txnId: string | null
+    top: string
+    bottom: string
+    right: string
+  } | null>(null)
 
-  // Compute menu position from the anchor button's bounding rect
-  const computeMenuPos = () => {
-    const el = actionsAnchorEl.current
-    if (!el) return null
-    const rect = el.getBoundingClientRect()
-    return { x: rect.left, y: rect.bottom + 6 }
+  // Compute fixed-position menu coordinates from the clicked button's viewport rect.
+  // Horizontal: menu's right edge aligns with button's right edge, never clips off
+  // the right edge of the screen. Vertical: opens below the button, flipping upward
+  // if there isn't enough space below.
+  const computeMenuPos = (rect: DOMRect) => {
+    const right = Math.max(8, window.innerWidth - rect.right)
+    const flipUp = window.innerHeight - rect.bottom < 110
+    return {
+      top: flipUp ? 'auto' : `${rect.bottom + 6}px`,
+      bottom: flipUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+      right: `${right}px`,
+    }
   }
 
-  // Close row actions menu on click outside / Escape
+  // Close row actions menu on click outside / Escape / scroll / resize
   useEffect(() => {
-    if (actionsOpenId === null) return
+    if (actionsMenuState === null) return
     const onDocClick = (e: MouseEvent) => {
-      if (
-        actionsAnchorRef.current &&
-        !actionsAnchorRef.current.contains(e.target as Node)
-      ) {
-        setActionsOpenId(null)
-        setActionsMenuPos(null)
-      }
+      const target = e.target as Element
+      // Don't close if clicking the anchor button
+      if (actionsAnchorEl.current?.contains(target)) return
+      // Don't close if clicking inside the portaled menu
+      if (target.closest('.bao-row-menu')) return
+      setActionsMenuState(null)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setActionsOpenId(null)
-        setActionsMenuPos(null)
+        setActionsMenuState(null)
       }
     }
+    const onScroll = () => setActionsMenuState(null)
+    const onResize = () => setActionsMenuState(null)
     document.addEventListener('mousedown', onDocClick)
     document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [actionsOpenId])
-
-  // Close menu on scroll/resize so it never stays clipped inside a scrolled table
-  useEffect(() => {
-    if (actionsOpenId === null) return
-    const onScroll = () => setActionsOpenId(null)
-    const onResize = () => setActionsOpenId(null)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onResize)
     return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKey)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onResize)
     }
-  }, [actionsOpenId])
+  }, [actionsMenuState])
 
   // Close filters popover on click outside
   useEffect(() => {
@@ -145,6 +144,9 @@ export function StoreOrdersPage() {
   const [f2fVid, setF2fVid] = useState('')
   const [f2fQty, setF2fQty] = useState('1')
   const [f2fLast, setF2fLast] = useState<{ id: string; queue?: string | null } | null>(null)
+  const [showF2fExplanation, setShowF2fExplanation] = useState(false)
+  const [f2fFindStudent, setF2fFindStudent] = useState('')
+  const [f2fErrors, setF2fErrors] = useState<{ name: boolean; sid: boolean }>({ name: false, sid: false })
 
   // Compiled Order Sheet filter state
   const [shItem, setShItem] = useState('')
@@ -389,6 +391,7 @@ export function StoreOrdersPage() {
     const p = byId(l.pid)
     return acc + (p ? unitPrice(p, l.vid) * l.qty : 0)
   }, 0)
+  const f2fTotalQty = f2fLines.reduce((acc, l) => acc + l.qty, 0)
 
   // Compiled Order Sheet rows
   const sheetRows = (() => {
@@ -436,17 +439,14 @@ export function StoreOrdersPage() {
   })()
 
   const tabs: Array<
-    ['list' | 'overview' | 'f2f' | 'sheet' | 'email' | 'settings', string]
+    ['list' | 'f2f' | 'sheet' | 'email' | 'settings', string]
   > = [
     ['list', 'Tickets'],
-    ['overview', 'Overview'],
     ['f2f', 'Face to face'],
     ['sheet', 'Order sheet'],
     ['email', 'Email'],
     ['settings', 'Settings'],
   ]
-
-  const studentAccounts = db.accounts.filter((a) => a.role !== 'moderator')
 
   return (
     <>
@@ -879,7 +879,6 @@ export function StoreOrdersPage() {
                                 gap: 6,
                                 whiteSpace: 'nowrap',
                               }}
-                              ref={actionsAnchorRef}
                             >
                               {primaryNext && (
                                 <button
@@ -887,38 +886,52 @@ export function StoreOrdersPage() {
                                   className="btn sm"
                                   title={`Quick transition to ${primaryNext}`}
                                   onClick={() => {
-                                    setActionsOpenId(null)
+                                    setActionsMenuState(null)
                                     handleQuickNextStep(t, primaryNext)
                                   }}
                                 >
                                   {advanceLabel(primaryNext)}
                                 </button>
                               )}
-                              <div className="bao-row-actions-wrap" style={{ position: 'relative', display: 'inline-flex' }}>
+                              <div className="bao-row-actions-wrap" style={{ display: 'inline-flex' }}>
                                 <button
                                   ref={actionsAnchorEl}
                                   type="button"
-                                  className={`bao-row-more ${actionsOpenId === t.id ? 'active' : ''}`.trim()}
+                                  className={`bao-row-more ${actionsMenuState?.txnId === t.id ? 'active' : ''}`.trim()}
                                   aria-label="More actions"
-                                  aria-expanded={actionsOpenId === t.id}
+                                  aria-expanded={actionsMenuState?.txnId === t.id}
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    const pos = computeMenuPos()
-                                    if (pos) setActionsMenuPos(pos)
-                                    setActionsOpenId(actionsOpenId === t.id ? null : t.id)
+                                    const rect = e.currentTarget.getBoundingClientRect()
+                                    const pos = computeMenuPos(rect)
+                                    const isSame = actionsMenuState?.txnId === t.id
+                                    setActionsMenuState(
+                                      isSame
+                                        ? null
+                                        : { txnId: t.id, ...pos },
+                                    )
                                   }}
                                 >
                                   •••
                                 </button>
-                                {actionsOpenId === t.id && actionsMenuPos && (
+                                {actionsMenuState?.txnId === t.id && actionsMenuState && (
                                   createPortal(
-                                    <div className="bao-row-menu" style={{ left: actionsMenuPos.x, top: actionsMenuPos.y }}>
+                                    <div
+                                      className="bao-row-menu"
+                                      style={{
+                                        position: 'fixed',
+                                        zIndex: 2000,
+                                        right: actionsMenuState.right,
+                                        left: 'auto',
+                                        top: actionsMenuState.top,
+                                        bottom: actionsMenuState.bottom,
+                                      }}
+                                    >
                                       <button
                                         type="button"
                                         className="bao-row-menu-item"
                                         onClick={() => {
-                                          setActionsOpenId(null)
-                                          setActionsMenuPos(null)
+                                          setActionsMenuState(null)
                                           openModal({ kind: 'bao-ticket', txnId: t.id })
                                         }}
                                       >
@@ -930,8 +943,7 @@ export function StoreOrdersPage() {
                                           type="button"
                                           className="bao-row-menu-item"
                                           onClick={() => {
-                                            setActionsOpenId(null)
-                                            setActionsMenuPos(null)
+                                            setActionsMenuState(null)
                                             if (
                                               t.buyerEmail &&
                                               typeof window !== 'undefined'
@@ -984,55 +996,6 @@ export function StoreOrdersPage() {
         </>
       )}
 
-      {/* TAB 2: OVERVIEW */}
-      {baoTab === 'overview' && (
-        <div className="card stack">
-          <b>Oldest open requests</b>
-          {(() => {
-            const openList = officialTxns
-              .filter((t) =>
-                ['Request Received', 'Confirmed', 'On Hold'].includes(baoStatusOf(t)),
-              )
-              .sort((a, b) => String(a.created).localeCompare(String(b.created)))
-              .slice(0, 8)
-
-            if (!openList.length) {
-              return <p className="small muted">No open requests.</p>
-            }
-
-            return openList.map((t) => {
-              const st = baoStatusOf(t)
-              return (
-                <div
-                  key={t.id}
-                  className="row between wrap"
-                  style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <b className="small tnum">{ticketRef(t)}</b>
-                    {t.queue && <span className="tiny muted"> Queue {t.queue}</span>}
-                    <div className="tiny muted" style={{ overflowWrap: 'anywhere' }}>
-                      {t.buyerName} · {t.summary}
-                    </div>
-                  </div>
-                  <span className="row wrap" style={{ gap: 8 }}>
-                    <span className={`pill ${BAO_PILL[st] || ''}`}>{st}</span>
-                    <span className="tiny muted">waiting {baoAge(t.created)}</span>
-                    <button
-                      type="button"
-                      className="rowbtn"
-                      onClick={() => openModal({ kind: 'bao-ticket', txnId: t.id })}
-                    >
-                      Open
-                    </button>
-                  </span>
-                </div>
-              )
-            })
-          })()}
-        </div>
-      )}
-
       {/* TAB 3: FACE TO FACE QUICK ENTRY */}
       {baoTab === 'f2f' && (
         <>
@@ -1064,6 +1027,14 @@ export function StoreOrdersPage() {
             noValidate
             onSubmit={async (e) => {
               e.preventDefault()
+              const missingName = !f2fName.trim()
+              const missingSid = !f2fSid.trim()
+              const missingLines = !f2fLines.length
+              setF2fErrors({ name: missingName, sid: missingSid })
+              if (missingName || missingSid || missingLines) {
+                toast('Please fill in Student name, Student number, and add at least 1 item.')
+                return
+              }
               const res = await baoCreateFaceToFaceOrder({
                 name: f2fName,
                 sid: f2fSid,
@@ -1087,76 +1058,87 @@ export function StoreOrdersPage() {
               setF2fPid('')
               setF2fVid('')
               setF2fQty('1')
+              setF2fFindStudent('')
               toast(`Face to face entry ${res.txnId} saved.`)
             }}
           >
-            <div className="note blue">
+            {/* Compact info banner + expandable explanation toggle */}
+            <div className="note blue f2f-banner" style={{ gap: 8, alignItems: 'flex-start' }}>
               <Icon name="info" size="sm" />
-              <span className="small">
-                Use this for a student served at the counter. The stock goes down right away (a
-                &ldquo;Sold&rdquo; line in the ledger). The ordering window is not checked here.
-                The per-student limit is checked when the student is identified by student number
-                or email.
+              <span className="small" style={{ flex: 1, minWidth: 0 }}>
+                For a student served at the counter. Stock goes down right away.
+                {' '}
+                <button
+                  type="button"
+                  className="f2f-explain-toggle"
+                  onClick={() => setShowF2fExplanation(!showF2fExplanation)}
+                >
+                  {showF2fExplanation ? 'Hide details' : 'How limits and ordering windows work'}
+                </button>
               </span>
             </div>
+            {showF2fExplanation && (
+              <div className="note" style={{ marginTop: 8, fontSize: '12.5px' }}>
+                <span className="small muted">
+                  <b>Sold ledger line:</b> each face-to-face sale writes a &ldquo;Sold&rdquo; line to
+                  the stock ledger, so on-hand drops immediately.{' '}
+                  <b>Ordering window:</b> the store&rsquo;s ordering window is not checked here —
+                  counter sales can be entered any time.{' '}
+                  <b>Per-student limit:</b> when the student is identified by student number or
+                  email, their purchases count toward the per-student limit.
+                </span>
+              </div>
+            )}
 
-            <div className="card stack">
-              <div className="row between wrap">
-                <b>Student</b>
-                {studentAccounts.length > 0 && (
-                  <label className="row small" style={{ gap: 6 }}>
-                    <span className="tiny muted">Quick fill registered student:</span>
-                    <SelectDropdown
-                      value=""
-                      options={[
-                        { value: '', label: 'Choose student account (optional)...' },
-                        ...studentAccounts.map((a) => ({
-                          value: a.email,
-                          label: `${a.name} (${a.sid})`,
-                        })),
-                      ]}
-                      onChange={(email) => {
-                        const acct = studentAccounts.find((a) => a.email === email)
-                        if (acct) {
-                          setF2fName(acct.name)
-                          setF2fSid(acct.sid)
-                          setF2fEmail(acct.email)
-                        }
-                      }}
-                      aria-label="Quick fill student"
+            {/* 2-column desktop layout: Student card + Items card (left) | Summary card (right, sticky) */}
+            <div className="f2f-two-col">
+              {/* Left column — Student card + Items card stacked */}
+              <div className="stack">
+                {/* Student card */}
+                <div className="card stack">
+                  <b className="f2f-card-heading">Student</b>
+                  <div className="field">
+                  <label htmlFor="ff-find-student">Find registered student</label>
+                  <input
+                    className="input"
+                    id="ff-find-student"
+                    placeholder="Search by name or number (optional)"
+                    value={f2fFindStudent}
+                    onChange={(e) => setF2fFindStudent(e.target.value)}
+                  />
+                </div>
+                <div className="grid2">
+                  <div className="field">
+                    <label htmlFor="ff-name">Student name <span className="f2f-req">*</span></label>
+                    {f2fErrors.name && <span className="f2f-inline-error">Student name is required.</span>}
+                    <input
+                      className="input"
+                      id="ff-name"
+                      maxLength={80}
+                      value={f2fName}
+                      placeholder="Full name"
+                      required
+                      aria-required="true"
+                      onChange={(e) => setF2fName(e.target.value)}
                     />
-                  </label>
-                )}
-              </div>
-              <div className="grid2">
-                <div className="field">
-                  <label htmlFor="ff-name">Student name</label>
-                  <input
-                    className="input"
-                    id="ff-name"
-                    maxLength={80}
-                    value={f2fName}
-                    placeholder="Full name"
-                    onChange={(e) => setF2fName(e.target.value)}
-                  />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="ff-sid">Student number <span className="f2f-req">*</span></label>
+                    {f2fErrors.sid && <span className="f2f-inline-error">Student number is required.</span>}
+                    <input
+                      className="input"
+                      id="ff-sid"
+                      maxLength={20}
+                      value={f2fSid}
+                      placeholder="e.g. 2024-123456"
+                      required
+                      aria-required="true"
+                      onChange={(e) => setF2fSid(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <div className="field">
-                  <label htmlFor="ff-sid">Student number (optional)</label>
-                  <input
-                    className="input"
-                    id="ff-sid"
-                    maxLength={20}
-                    value={f2fSid}
-                    placeholder="e.g. 2024-123456"
-                    onChange={(e) => setF2fSid(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="grid2">
-                <div className="field">
-                  <label htmlFor="ff-email">
-                    RTU email (optional, links the entry to their account)
-                  </label>
+                  <label htmlFor="ff-email">RTU email (optional)</label>
                   <input
                     className="input"
                     id="ff-email"
@@ -1166,6 +1148,153 @@ export function StoreOrdersPage() {
                     placeholder="2024-123456@rtu.edu.ph"
                     onChange={(e) => setF2fEmail(e.target.value)}
                   />
+                  <span className="tiny muted">Links the entry to their account.</span>
+                </div>
+              </div>
+
+              {/* Right column — Items card */}
+              <div className="card stack">
+                <b className="f2f-card-heading">Items</b>
+
+                {/* Picker row — moved to top */}
+                <div className="f2f-item-row">
+                  <div className="field f2f-item-field">
+                    <label htmlFor="ff-pid">Item</label>
+                    <SelectDropdown
+                      id="ff-pid"
+                      value={f2fPid}
+                      options={[
+                        { value: '', label: 'Choose an item' },
+                        ...saleItems.map((x) => ({
+                          value: x.id,
+                          label: `${x.name} (${peso(x.price)})`,
+                        })),
+                      ]}
+                      onChange={(v) => {
+                        setF2fPid(v)
+                        setF2fVid('')
+                      }}
+                      aria-label="Face to face item"
+                      portal
+                    />
+                  </div>
+
+                  {f2fHasVars && selectedF2fProd?.vars && (
+                    <div className="field f2f-vid-field">
+                      <label htmlFor="ff-vid">{selectedF2fProd.vars.attrs[0].name}</label>
+                      <SelectDropdown
+                        id="ff-vid"
+                        value={f2fVid}
+                        options={[
+                          { value: '', label: 'Choose' },
+                          ...selectedF2fProd.vars.rows.map((r) => ({
+                            value: r.id,
+                            label: `${varLabel(selectedF2fProd, r)} (${Math.max(0, r.qty - f2fTaken(selectedF2fProd.id, r.id))} available)`,
+                          })),
+                        ]}
+                        onChange={(v) => setF2fVid(v)}
+                        aria-label="Face to face variation"
+                      />
+                    </div>
+                  )}
+
+                  <div className="field f2f-qty-field">
+                    <label htmlFor="ff-qty">Qty</label>
+                    <div className="f2f-stepper-pill">
+                      <button
+                        type="button"
+                        className="f2f-step-btn"
+                        onClick={() =>
+                          setF2fQty(String(Math.max(1, parseInt(f2fQty, 10) - 1)))
+                        }
+                      >
+                        −
+                      </button>
+                      <input
+                        className="input tnum"
+                        id="ff-qty"
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={f2fQty}
+                        onChange={(e) => setF2fQty(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="f2f-step-btn"
+                        onClick={() => setF2fQty(String(parseInt(f2fQty, 10) + 1))}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" className="f2f-add-btn" onClick={handleF2fAddLine}>
+                    Add
+                  </button>
+                </div>
+                {selectedF2fProd && (
+                  <span className="tiny muted">
+                    {f2fHasVars && f2fVid ? (
+                      <>
+                        {Math.max(0, stockOf(selectedF2fProd, f2fVid) - f2fTaken(selectedF2fProd.id, f2fVid))} available
+                      </>
+                    ) : !f2fHasVars ? (
+                      <>
+                        {Math.max(0, selectedF2fProd.left - f2fTaken(selectedF2fProd.id, ''))} available.
+                      </>
+                    ) : (
+                      <span>Choose a variation to see availability.</span>
+                    )}
+                  </span>
+                )}
+
+                {/* Subtle divider before items list */}
+                <div className="f2f-divider" />
+
+                {f2fLines.length ? (
+                  f2fLines.map((l, i) => {
+                    const p = byId(l.pid)
+                    const lineTitle = p ? vLineName(p, l.vid) : 'Removed item'
+                    const linePrice = p ? unitPrice(p, l.vid) * l.qty : 0
+                    return (
+                      <div
+                        key={`${l.pid}-${l.vid}-${i}`}
+                        className="row between small"
+                        style={{ borderBottom: '1px solid var(--line)', paddingBottom: 6 }}
+                      >
+                        <span style={{ overflowWrap: 'anywhere' }}>
+                          {lineTitle} × {l.qty}
+                        </span>
+                        <span className="row" style={{ gap: 10 }}>
+                          <b className="tnum">{peso(linePrice)}</b>
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            onClick={() =>
+                              setF2fLines((prev) => prev.filter((_, idx) => idx !== i))
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      </div>
+                    )
+                  })
+                ) : (
+                  <p className="small muted">No items yet. Choose an item and press Add.</p>
+                )}
+              </div>
+              </div>
+
+              <div className="f2f-summary card stack">
+                <b className="f2f-summary-heading">Summary</b>
+                <div className="f2f-summary-row">
+                  <span className="f2f-summary-label">Student</span>
+                  <span className="f2f-summary-value">{f2fName || '—'}</span>
+                </div>
+                <div className="f2f-summary-row">
+                  <span className="f2f-summary-label">Items</span>
+                  <span className="f2f-summary-value tnum">{f2fTotalQty}</span>
                 </div>
                 <div className="field">
                   <label htmlFor="ff-date">Date</label>
@@ -1178,129 +1307,33 @@ export function StoreOrdersPage() {
                     onChange={(e) => setF2fDate(e.target.value)}
                   />
                 </div>
-              </div>
-            </div>
-
-            <div className="card stack">
-              <div className="row between wrap">
-                <b>Items</b>
-                {f2fLines.length > 0 && (
-                  <span className="price tnum">Total: {peso(f2fTotal)}</span>
-                )}
-              </div>
-              {f2fLines.length ? (
-                f2fLines.map((l, i) => {
-                  const p = byId(l.pid)
-                  const lineTitle = p ? vLineName(p, l.vid) : 'Removed item'
-                  const linePrice = p ? unitPrice(p, l.vid) * l.qty : 0
-                  return (
-                    <div
-                      key={`${l.pid}-${l.vid}-${i}`}
-                      className="row between small"
-                      style={{ borderBottom: '1px solid var(--line)', paddingBottom: 6 }}
-                    >
-                      <span style={{ overflowWrap: 'anywhere' }}>
-                        {lineTitle} × {l.qty}
-                      </span>
-                      <span className="row" style={{ gap: 10 }}>
-                        <b className="tnum">{peso(linePrice)}</b>
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() =>
-                            setF2fLines((prev) => prev.filter((_, idx) => idx !== i))
-                          }
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    </div>
-                  )
-                })
-              ) : (
-                <p className="small muted">No items yet. Choose an item and press Add.</p>
-              )}
-
-              <div className="row wrap f2f-item-row" style={{ gap: 8 }}>
-                <div className="field" style={{ minWidth: 200, flex: 1 }}>
-                  <label htmlFor="ff-pid">Item</label>
-                  <SelectDropdown
-                    id="ff-pid"
-                    value={f2fPid}
-                    options={[
-                      { value: '', label: 'Choose an item' },
-                      ...saleItems.map((x) => ({
-                        value: x.id,
-                        label: `${x.name} (${peso(x.price)})`,
-                      })),
-                    ]}
-                    onChange={(v) => {
-                      setF2fPid(v)
-                      setF2fVid('')
-                    }}
-                    aria-label="Face to face item"
-                  />
-                </div>
-
-                {f2fHasVars && selectedF2fProd?.vars && (
-                  <div className="field">
-                    <label htmlFor="ff-vid">{selectedF2fProd.vars.attrs[0].name}</label>
-                    <SelectDropdown
-                      id="ff-vid"
-                      value={f2fVid}
-                      options={[
-                        { value: '', label: 'Choose' },
-                        ...selectedF2fProd.vars.rows.map((r) => ({
-                          value: r.id,
-                          label: `${varLabel(selectedF2fProd, r)} (${Math.max(0, r.qty - f2fTaken(selectedF2fProd.id, r.id))} available)`,
-                        })),
-                      ]}
-                      onChange={(v) => setF2fVid(v)}
-                      aria-label="Face to face variation"
-                    />
-                  </div>
-                )}
-
                 <div className="field">
-                  <label htmlFor="ff-qty">Quantity</label>
-                  <input
-                    className="input tnum"
-                    id="ff-qty"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={f2fQty}
-                    style={{ width: 100 }}
-                    onChange={(e) => setF2fQty(e.target.value)}
+                  <label htmlFor="ff-notes">Notes (optional)</label>
+                  <textarea
+                    className="input"
+                    id="ff-notes"
+                    rows={3}
+                    maxLength={200}
+                    value={f2fNotes}
+                    onChange={(e) => setF2fNotes(e.target.value)}
                   />
                 </div>
-                <button type="button" className="btn ghost" onClick={handleF2fAddLine}>
-                  Add
+                <div className="f2f-divider" />
+                <div className="f2f-total">
+                  <span className="f2f-total-label">Total</span>
+                  <span className="f2f-total-value">{peso(f2fTotal)}</span>
+                </div>
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={!f2fName.trim() || !f2fSid.trim() || !f2fLines.length}
+                >
+                  Save face to face entry
                 </button>
-              </div>
-              {selectedF2fProd && !f2fHasVars && (
-                <span className="tiny muted">
-                  {Math.max(0, selectedF2fProd.left - f2fTaken(selectedF2fProd.id, ''))} available.
+                <span className="f2f-entered-by">
+                  Entered by {currentAccount?.name || 'Staff'}
                 </span>
-              )}
-            </div>
-
-            <div className="field">
-              <label htmlFor="ff-notes">Notes (optional)</label>
-              <textarea
-                className="input"
-                id="ff-notes"
-                maxLength={200}
-                value={f2fNotes}
-                onChange={(e) => setF2fNotes(e.target.value)}
-              />
-            </div>
-
-            <div className="row between wrap">
-              <span className="small muted">Entered by {currentAccount?.name || 'Staff'}</span>
-              <button type="submit" className="btn" disabled={!f2fLines.length}>
-                Save face to face entry
-              </button>
+              </div>
             </div>
           </form>
         </>

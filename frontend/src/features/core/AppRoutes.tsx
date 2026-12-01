@@ -359,26 +359,6 @@ export function AppRoutes() {
     return () => window.cancelAnimationFrame(raf)
   }, [path])
 
-  // Mobile only: after signing in / creating an account from the landing page,
-  // stay at the top for 3 seconds, then scroll down with animation. The flag is
-  // set in sessionStorage by PubTop before navigation, so it survives the page
-  // change (PubTop unmounts on login/register).
-  useEffect(() => {
-    const isMobile = window.innerWidth <= 900
-    const shouldScroll = sessionStorage.getItem('rtu:scroll-after-login') === 'true'
-    const isAuthPage = path === 'login' || path === 'register' || path === 'forgot-password'
-
-    if (!isMobile || !shouldScroll || !isAuthPage) return
-
-    sessionStorage.removeItem('rtu:scroll-after-login')
-
-    const timer = setTimeout(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
-    }, 1000)
-
-    return () => clearTimeout(timer)
-  }, [path])
-
   return (
     <>
       <BrandLoader
