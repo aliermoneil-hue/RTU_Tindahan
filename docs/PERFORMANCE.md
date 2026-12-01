@@ -136,13 +136,72 @@ references, downloads them concurrently with a cold cache, and repeats. It print
 p50 / p95 / p99 of the full load, how many runs came in under three seconds, and
 the verdict in one line. `--append` writes the markdown table into this file.
 
-Baseline from the house fibre connection (10 runs, cold cache, 22 assets,
-772 KB), for comparison with whatever the campus produces:
+Baseline from the house fibre connection (cold cache, 22 requests), for comparison
+with whatever the phone produces:
 
 | | p50 | p95 | p99 | worst |
 | --- | --- | --- | --- | --- |
-| full page load | 0.56 s | 0.70 s | 0.70 s | 0.70 s |
-| first byte | 0.12 s | 0.25 s | 0.25 s | 0.25 s |
+| full page load | 0.54 s | 0.61 s | 0.61 s | 0.61 s |
+| first byte | 0.13 s | 0.14 s | 0.14 s | 0.14 s |
 
-10/10 runs inside 3 s. That is a good number on a *good* network; the campus
-figure is the one the requirement asks for, and it is the one to quote.
+Page weight **229 KB on the wire** (gzip; a browser's brotli would be a little
+smaller, so this is the conservative figure). An earlier version of this file said
+772 KB — that was the uncompressed total, which overstates what a phone downloads
+by a factor of three. Corrected, and the tool now counts bytes as they leave the
+server rather than after unzipping.
+
+That is a good number on a *good* network. The phone runs are the ones the
+requirement asks for.
+
+### What a weak signal does (emulated, labelled as such)
+
+`--limit-kbps 1500` holds every transfer to 1.5 Mbps — a bad 4G moment in a
+classroom, not a real network measurement:
+
+```
+run 1  3.05s   run 2  3.17s   run 3  3.82s
+full load   p50 3.17 s   p95 3.82 s        PF-01 (3 s, 95%): NOT MET
+```
+
+Which is the finding worth having early: at 1.5 Mbps the page sits *on* the
+three-second line, and p95 goes over it. The weight is concentrated —
+`index-*.js` alone is 141 KB of the 229 KB, `Button-*.js` 34 KB, CSS 21 KB — so
+trimming the entry chunk is the lever if the phone runs confirm it.
+
+Two safe candidates when it matters: split the vendor code (React, router,
+animation) into its own long-cached chunk so a deploy does not invalidate it, and
+drop any animation library the landing page no longer uses. Both need a visual
+pass afterwards, so they are a decision, not a patch.
+
+## The pilot network is mobile data
+
+There is no campus Wi-Fi. That changes what PF-01 means here rather than excusing
+it: `pilot campus network` is whatever a student inside the campus actually has,
+and the answer is a phone. The two carriers reported usable inside are SMART and
+TNT; the rest are unknown or slow on the evidence available.
+
+So the measurement is two runs, not three, and it is the one that matters:
+
+```bash
+# on SMART data — phone hotspot, laptop joined to it
+python3 scripts/page_timing.py --runs 20 --label "SMART, canteen, 11:40am" \
+    --append docs/PERFORMANCE.md --csv docs/reports/pf01-smart.csv
+
+# same on TNT
+python3 scripts/page_timing.py --runs 20 --label "TNT, canteen, 11:50am" \
+    --append docs/PERFORMANCE.md --csv docs/reports/pf01-tnt.csv
+```
+
+Take `sudo tailscale down` before each run: this laptop is on a tailnet, and
+measuring through a relay would time the relay.
+
+Two consequences worth stating in the defence, because they follow from the same
+fact:
+
+* **The page weight is the specification.** 229 KB over 22 requests is the whole
+  argument for keeping the SPA lazy-loaded; on a phone at a bad moment in the
+  canteen, at 1.5 Mbps, it is 3.0-3.8 s — measured above.
+* **The API is reached from a phone, not a laptop.** The funnel terminates TLS at
+  `kallisto-1.tail69492d.ts.net`; a mobile round trip to that endpoint is what the
+  screening and ordering paths pay, and the campus run measures it end to end
+  because every page load does both.

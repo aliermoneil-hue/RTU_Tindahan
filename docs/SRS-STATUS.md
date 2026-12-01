@@ -261,7 +261,7 @@ browser or the tests in this repository.
 
 | ID | Requirement (from the SRS) | SRS v1.3 | State here | Basis |
 | --- | --- | --- | --- | --- |
-| PF-01 | Normal pages shall load within 3 seconds for at least 95% of page loads, measured on the pilot campus network and on mobile data. | Not measured | Implemented | deployed page + bundle p95 0.78 s and API p95 0.63 s at 200 users, from a home connection rather than the pilot campus network; docs/PERFORMANCE.md |
+| PF-01 | Normal pages shall load within 3 seconds for at least 95% of page loads, measured on the pilot campus network and on mobile data. | Not measured | Implemented | deployed page p95 0.70 s and API p95 0.63 s from a home connection; the campus has no Wi-Fi, so the pilot network is mobile data (SMART and TNT are the carriers reported usable inside) and those runs are still to be taken: `scripts/page_timing.py`; docs/PERFORMANCE.md |
 | PF-02 | Marketplace search queries and filtered views shall return results within 3 seconds. | Not measured | Implemented, verified | search p95 0.65 s and every filtered view under 0.8 s at 200 online users |
 | PF-03 | AI screening shall normally finish within 30 seconds. While waiting, the user shall be told the content is pending. | Not yet | Implemented, verified | screening answered in ~1 s live; a member sees the item pending meanwhile |
 | PF-04 | The system shall support at least 200 users online at the same time. | Not measured | Implemented, verified | 200 concurrent users sustained, zero failures, p95 0.63 s online and 2.73 s in a burst |

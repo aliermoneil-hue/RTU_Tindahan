@@ -57,19 +57,37 @@ ASSET_HINTS = re.compile(
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (PF-01 page timing; RTU Tindahan capstone)",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    # urllib does not uncompress on its own, and Brotli would arrive as bytes we
-    # decode into nonsense, so ask for identity and handle gzip if it comes back
-    # anyway.
-    "Accept-Encoding": "identity",
+    # Ask for gzip: it is what the network actually carries, and measuring the
+    # uncompressed bytes would overstate the page by roughly 3x. Brotli is not
+    # requested because urllib cannot decode it; Vercel's gzip figure is a
+    # conservative stand-in for the brotli a browser would receive.
+    "Accept-Encoding": "gzip, deflate",
 }
 
 
-def fetch(url: str, timeout: float = 30.0) -> tuple[bytes, float]:
+def throttle(seconds: float, size: int, kbps: float | None) -> None:
+    """Hold the connection open long enough to match a link slower than this one.
+
+    Emulation, and labelled as such: a 1.5 Mbps profile is what a panel calls a
+    "bad signal in the canteen" case, and it is cheaper to measure here than to
+    find the canteen at its worst. The link, not the browser's parallelism, is the
+    bottleneck on such a connection, so the asset fetches are serialised when a
+    limit is set.
+    """
+    if not kbps:
+        return
+    expected = (size * 8) / (kbps * 1000)
+    if expected > seconds:
+        time.sleep(expected - seconds)
+
+
+def fetch(url: str, timeout: float = 30.0) -> tuple[bytes, float, int]:
     """One request, no reuse: a cold cache is the point."""
     request = urllib.request.Request(url, headers={"Cache-Control": "no-cache", **HEADERS})
     started = time.perf_counter()
     with urllib.request.urlopen(request, timeout=timeout) as response:
         body = response.read()
+        wire_bytes = len(body)  # what the link actually carried, before unzipping
         encoding = (response.headers.get("Content-Encoding") or "").lower()
     if encoding == "gzip":
         import gzip
@@ -79,12 +97,13 @@ def fetch(url: str, timeout: float = 30.0) -> tuple[bytes, float]:
         import zlib
 
         body = zlib.decompress(body)
-    return body, time.perf_counter() - started
+    return body, time.perf_counter() - started, wire_bytes
 
 
-def one_run(page: str, workers: int = 8) -> dict:
+def one_run(page: str, workers: int = 8, kbps: float | None = None) -> dict:
     """Load the page and its assets the way a browser would, and time it."""
-    body, html_seconds = fetch(page)
+    body, html_seconds, html_wire = fetch(page)
+    throttle(html_seconds, html_wire, kbps)
     html = body.decode("utf-8", "replace")
     base = urllib.parse.urljoin(page, ".")
 
@@ -101,15 +120,20 @@ def one_run(page: str, workers: int = 8) -> dict:
             if absolute not in assets:
                 assets.append(absolute)
 
+    if kbps:
+        # One at a time: on a 1.5 Mbps link the pipe is the bottleneck, not the
+        # browser's six connections.
+        workers = 1
     started = time.perf_counter()
     failed: list[str] = []
-    total_bytes = len(body)
+    total_bytes = html_wire
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fetch, asset): asset for asset in assets}
         for future in concurrent.futures.as_completed(futures):
             try:
-                payload, _ = future.result()
-                total_bytes += len(payload)
+                payload, seconds, wire = future.result()
+                throttle(seconds, wire, kbps)
+                total_bytes += wire
             except (urllib.error.URLError, TimeoutError, OSError):
                 failed.append(futures[future])
     assets_seconds = time.perf_counter() - started
@@ -140,18 +164,27 @@ def main() -> int:
     parser.add_argument("--target", type=float, default=3.0, help="PF-01's three seconds.")
     parser.add_argument("--append", help="Write the result as a markdown table into this file.")
     parser.add_argument("--csv", help="Write every run to this CSV (the appendix a panel may ask for).")
+    parser.add_argument(
+        "--limit-kbps",
+        type=float,
+        default=None,
+        help="EMULATED link speed, e.g. 1500 for 'a bad 4G moment'. Serialises "
+        "asset fetches and holds each transfer to that rate.",
+    )
     args = parser.parse_args()
 
     print(f"page   {args.url}")
     if args.label:
         print(f"where  {args.label}")
+    if args.limit_kbps:
+        print(f"link   EMULATED {args.limit_kbps:.0f} kbps (not a real network measurement)")
     print(f"runs   {args.runs} (cold cache each time)\n")
 
     loads, ttfb, runs, failures, sizes = [], [], 0, 0, []
     raw_runs: list[dict] = []
     for index in range(args.runs):
         try:
-            result = one_run(args.url)
+            result = one_run(args.url, kbps=args.limit_kbps)
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             print(f"  run {index + 1:2d}  FAILED  {error}")
             failures += 1
@@ -186,7 +219,7 @@ def main() -> int:
     print(f"{'full load':14}{p50:8.2f}{p95:8.2f}{p99:8.2f}{worst:8.2f}")
     print(f"{'first byte':14}{percentile(ttfb, 0.5):8.2f}{percentile(ttfb, 0.95):8.2f}"
           f"{percentile(ttfb, 0.99):8.2f}{max(ttfb):8.2f}")
-    print(f"\npage weight    {statistics.mean(sizes):.0f} KB on average")
+    print(f"\npage weight    {statistics.mean(sizes):.0f} KB on the wire on average")
     print(f"runs failed    {failures}")
     print(
         f"\nPF-01 ({args.target:.0f} s, 95% of loads): "
