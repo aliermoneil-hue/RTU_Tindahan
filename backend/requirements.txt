@@ -3,7 +3,7 @@ djangorestframework==3.18.3
 django-cors-headers==4.9.0
 python-dotenv==1.2.4
 psycopg[binary]==3.3.6
-Pillow==11.3.0
+Pillow==13.0.0
 gunicorn==27.0.1
 # The project's own screening model (LLM_PROVIDER=local). Pinned to the
 # versions that trained ml/artifacts/screening_model_v1.joblib: a scikit-learn

@@ -30,6 +30,7 @@ from rest_framework.decorators import (
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 
 from apps.accounts.models import User
@@ -379,6 +380,13 @@ class ListingViewSet(viewsets.ModelViewSet):
         if self.action in {"create", "update", "partial_update"}:
             return ListingWriteSerializer
         return ListingReadSerializer
+
+    def get_throttles(self):
+        """Writes are the expensive ones: each one screens its photos first."""
+        if self.action in {"create", "update", "partial_update"}:
+            self.throttle_scope = "listing-write"
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
 
     def get_permissions(self):
         if self.action in {"list", "retrieve"}:

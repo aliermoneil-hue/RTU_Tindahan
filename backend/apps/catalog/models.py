@@ -6,6 +6,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -342,6 +344,19 @@ class ListingPhoto(models.Model):
 
     def __str__(self):
         return f"Photo for {self.listing.title}"
+
+
+@receiver(post_delete, sender=ListingPhoto)
+def remove_photo_file(sender, instance, **kwargs):
+    """Delete the bytes when the row goes.
+
+    Photos are served straight from MEDIA_ROOT with a long public cache, so a
+    file left behind by a deleted listing stays readable at its old URL for as
+    long as anyone remembers it. Deleting the row should mean the picture is
+    gone, not just unlinked.
+    """
+    if instance.image:
+        instance.image.delete(save=False)
 
 
 class ListingVariant(models.Model):

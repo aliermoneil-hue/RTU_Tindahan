@@ -230,6 +230,11 @@ REST_FRAMEWORK = {
         "password-reset": os.getenv("THROTTLE_PASSWORD_RESET", "5/hour"),
         "login-status": os.getenv("THROTTLE_LOGIN_STATUS", "60/min"),
         "suspension-appeal": os.getenv("THROTTLE_SUSPENSION_APPEAL", "5/hour"),
+        # Every create/update runs OCR and the vision gate before it answers, so
+        # an unlimited loop of posts is a cheap CPU exhaustion. 60/hour is far
+        # above any student's real posting rate and far below useful for an
+        # attacker.
+        "listing-write": os.getenv("THROTTLE_LISTING_WRITE", "60/hour"),
     },
 }
 
