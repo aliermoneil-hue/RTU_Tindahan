@@ -113,3 +113,36 @@ one pragma.
 | `docs/performance/*.json` | the raw numbers behind every table here |
 | `~/.config/systemd/user/rtu-tindahan.service` | gunicorn, 3 workers × 4 threads |
 | `backend/config/sqlite_pragmas.py` | WAL, busy timeout, foreign keys |
+
+## Measuring PF-01 where PF-01 says to measure it
+
+PF-01 is not the API's latency and it is not the bundle size — it is "does a page
+open in three seconds, on the campus network, on mobile data". The two halves are
+measured; the page on those networks is not, and pretending otherwise would be the
+easiest thing in this report to catch out.
+
+`scripts/page_timing.py` closes it. Standard library only, so it runs anywhere:
+
+```bash
+# on the laptop, joined to the campus Wi-Fi
+python3 scripts/page_timing.py --runs 20 --label campus-wifi --append docs/PERFORMANCE.md
+
+# on mobile data (phone hotspot, or Termux on the phone itself)
+python3 scripts/page_timing.py --runs 10 --label mobile-data --append docs/PERFORMANCE.md
+```
+
+It fetches the page, discovers every script, stylesheet, font and image it
+references, downloads them concurrently with a cold cache, and repeats. It prints
+p50 / p95 / p99 of the full load, how many runs came in under three seconds, and
+the verdict in one line. `--append` writes the markdown table into this file.
+
+Baseline from the house fibre connection (10 runs, cold cache, 22 assets,
+772 KB), for comparison with whatever the campus produces:
+
+| | p50 | p95 | p99 | worst |
+| --- | --- | --- | --- | --- |
+| full page load | 0.56 s | 0.70 s | 0.70 s | 0.70 s |
+| first byte | 0.12 s | 0.25 s | 0.25 s | 0.25 s |
+
+10/10 runs inside 3 s. That is a good number on a *good* network; the campus
+figure is the one the requirement asks for, and it is the one to quote.
