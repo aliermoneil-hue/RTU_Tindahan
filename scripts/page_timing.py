@@ -139,6 +139,7 @@ def main() -> int:
     parser.add_argument("--label", default="", help="Where this was run, e.g. campus-wifi.")
     parser.add_argument("--target", type=float, default=3.0, help="PF-01's three seconds.")
     parser.add_argument("--append", help="Write the result as a markdown table into this file.")
+    parser.add_argument("--csv", help="Write every run to this CSV (the appendix a panel may ask for).")
     args = parser.parse_args()
 
     print(f"page   {args.url}")
@@ -147,6 +148,7 @@ def main() -> int:
     print(f"runs   {args.runs} (cold cache each time)\n")
 
     loads, ttfb, runs, failures, sizes = [], [], 0, 0, []
+    raw_runs: list[dict] = []
     for index in range(args.runs):
         try:
             result = one_run(args.url)
@@ -155,6 +157,9 @@ def main() -> int:
             failures += 1
             continue
         runs += 1
+        raw_runs.append({"run": index + 1, "html_s": round(result["ttfb"], 3),
+                         "load_s": round(result["load"], 3), "assets": result["assets"],
+                         "asset_failures": result["failures"], "kb": round(result["kb"], 1)})
         loads.append(result["load"])
         ttfb.append(result["ttfb"])
         sizes.append(result["kb"])
@@ -191,6 +196,15 @@ def main() -> int:
     if share < 0.95:
         print("  The p95 above is the number to quote either way: a requirement that")
         print("  misses is still evidence, and a panel prefers it to a claim.")
+
+    if args.csv:
+        import csv
+
+        with open(args.csv, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(raw_runs[0]))
+            writer.writeheader()
+            writer.writerows(raw_runs)
+        print(f"wrote every run to {args.csv}")
 
     if args.append:
         block = [
