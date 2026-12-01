@@ -44,31 +44,59 @@ ARTIFACTS = BASE_DIR / "artifacts"
 LABELS = ["compliant", "borderline", "prohibited"]
 
 
-def collect():
-    """(path, label) for every photo under the labelled folder."""
-    rows = []
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def collect(root: Path | None = None) -> tuple[list[tuple[Path, str]], int]:
+    """(path, label) for every real photo, plus how many placeholder cards were skipped.
+
+    The dataset folder ships with generated `PLACEHOLDER_*.jpg` cards so the
+    layout and the shooting guide are visible before anyone has a camera in hand.
+    They must never reach the encoder: a probe trained on green "COMPLIANT"
+    headers would learn to read the card, not to recognise a school bag.
+    """
+    rows: list[tuple[Path, str]] = []
+    placeholders = 0
+    root = root or PHOTOS
     for label in LABELS:
-        folder = PHOTOS / label
+        folder = root / label
         if not folder.is_dir():
             continue
         for path in sorted(folder.iterdir()):
-            if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-                rows.append((path, label))
-    return rows
+            if path.suffix.lower() not in IMAGE_SUFFIXES:
+                continue
+            if path.name.upper().startswith("PLACEHOLDER_"):
+                placeholders += 1
+                continue
+            rows.append((path, label))
+    return rows, placeholders
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--save-name", default="screening_images_v1.joblib")
+    parser.add_argument(
+        "--photos",
+        default=str(PHOTOS),
+        help="Folder holding prohibited/ borderline/ compliant/ (default: ml/data/labeled_photos).",
+    )
     args = parser.parse_args()
 
-    rows = collect()
+    root = Path(args.photos)
+    rows, placeholders = collect(root)
+    if placeholders:
+        print(
+            f"skipped {placeholders} placeholder card(s) — they exist to show the layout, "
+            "and a model trained on them would learn to read the card"
+        )
     if len(rows) < 30:
         raise SystemExit(
-            f"Only {len(rows)} labelled photos under {PHOTOS}. The probe needs at "
-            "least 30 (100-300 is a useful range); the zero-shot gate stays in "
-            "charge until then."
+            f"Only {len(rows)} real photo(s) under {root}. The probe needs at least 30 "
+            "(100-300 is a useful range); the zero-shot gate stays in charge until then.\n"
+            "The shooting guide is ml/data/labeled_photos/README.md, and "
+            "`python3 scripts/validate_photo_dataset.py --photos " + str(root) + "` "
+            "says what the set is still missing."
         )
 
     import os

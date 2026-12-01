@@ -1,0 +1,15 @@
+filename,class,subclass,device,setting,lighting,notes
+prohibited_vape_01.jpg,prohibited,vape_unit,phone,desk,indoor_light,disposable vape, upright
+prohibited_liquor_02.jpg,prohibited,liquor_bottle,phone,tiled_floor,flash,small liquor bottle
+prohibited_knife_03.jpg,prohibited,folding_knife,phone,bed,indoor_light,closed pocket knife
+prohibited_toygun_realistic_04.jpg,prohibited,airsoft_toy_gun,phone,desk,indoor_light,realistic-looking airsoft pistol
+prohibited_toygun_obvious_05.jpg,prohibited,airsoft_toy_gun,phone,bed,window_light,brightly colored toy gun (clearly fake)
+prohibited_shoes_06.jpg,prohibited,pirated_shoes,phone,floor,indoor_light,counterfeit sneaker, logo prominent on side
+prohibited_answerkey_07.jpg,prohibited,printed_answer_key,phone,desk,indoor_light,printed answer key sheet
+prohibited_forgedid_08.jpg,prohibited,forged_school_id,phone,desk,flash,laminated forged school ID
+borderline_powerbank_01.jpg,borderline,powerbank_vape_like,phone,desk,indoor_light,rectangular powerbank with mouthpiece-like top
+borderline_supplement_02.jpg,borderline,unlabelled_supplement_bottle,phone,bed,window_light,pill bottle, no label
+borderline_unidentifiable_03.jpg,borderline,bad_shot_unidentifiable,phone,tiled_floor,indoor_light,blurry, cannot tell what object is
+compliant_bag_01.jpg,compliant,school_bag,phone,desk,indoor_light,black backpack
+compliant_uniform_02.jpg,compliant,uniform_blouse,phone,bed,indoor_light,school polo blouse on hanger
+compliant_calculator_03.jpg,compliant,calculator,phone,tiled_floor,flash,scientific calculator
