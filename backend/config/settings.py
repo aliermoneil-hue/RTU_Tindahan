@@ -378,13 +378,25 @@ SCREENING_PHOTOS_THREADS = int(os.getenv("SCREENING_PHOTOS_THREADS", "2") or 2)
 # Measured on a 10-photograph calibration set (2026-11-30, docs/SCREENING.md 4d):
 # a bottle of beer scored 0.998 and a holstered handgun 0.967, a vape 0.851; an
 # ordinary backpack and a folded t-shirt (the two hardest clean cases) reached
-# 0.670/0.674, and food, books, shoes and a laptop stayed at 0.01-0.41. So
-# "rejected" sits above the noisy band, "flagged" starts well clear of those two
-# hard negatives, and everything below 0.80 is left to the moderator as clean.
-# Ten photos is a calibration, not a validation: `ml/train_photos.py` replaces
+# 0.670/0.674, and food, books, shoes and a laptop stayed at 0.01-0.41.
+#
+# The first thresholds (reject 0.95 / review 0.80) were placed above the vape,
+# which put a real violation in the hold queue instead of rejecting it: a
+# vibrator photographed and posted on 2026-12-01 scored 0.888 and came out
+# "needs review" — one notch short of rejected. Everything else in that batch
+# (beer 0.999, vape pods 0.999, answer key 0.981, weapon 0.978, drugs 0.999)
+# rejected, and the clean items in the same database topped out at 0.250.
+#
+# So reject sits at 0.80 — below the vibrator and the vape, above the two hard
+# negatives at 0.674 — and the hold band runs 0.72-0.80, which is clear of those
+# negatives and still catches a photo the encoder is uneasy about. A rejected
+# photo is not final: AI-11 leaves the listing in the queue for a moderator to
+# confirm or reverse.
+#
+# Eleven photos is a calibration, not a validation: `ml/train_photos.py` replaces
 # these numbers with a probe trained on the team's own labelled photos.
-SCREENING_PHOTOS_REJECT_AT = float(os.getenv("SCREENING_PHOTOS_REJECT_AT", "0.95"))
-SCREENING_PHOTOS_REVIEW_AT = float(os.getenv("SCREENING_PHOTOS_REVIEW_AT", "0.80"))
+SCREENING_PHOTOS_REJECT_AT = float(os.getenv("SCREENING_PHOTOS_REJECT_AT", "0.80"))
+SCREENING_PHOTOS_REVIEW_AT = float(os.getenv("SCREENING_PHOTOS_REVIEW_AT", "0.72"))
 if "test" in sys.argv:
     SCREENING_PHOTOS = "off"
 

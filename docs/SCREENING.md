@@ -561,8 +561,8 @@ counterfeit logo. That is a second, independent signal:
                      cosine → best prohibited category vs best clean category
 
     SCREENING_PHOTOS=enforce        # off leaves OCR as the only photo signal
-    SCREENING_PHOTOS_REJECT_AT=0.95
-    SCREENING_PHOTOS_REVIEW_AT=0.80
+    SCREENING_PHOTOS_REJECT_AT=0.80
+    SCREENING_PHOTOS_REVIEW_AT=0.72
 
 The model files are ~150 MB and are deliberately **not** in git:
 
@@ -580,13 +580,16 @@ measured, a school backpack scored 0.73 that way and was held. The two-way
 comparison is not skewed by how many sentences a category happens to have.
 
 **The calibration, and how thin it is.** Ten real photographs, chosen to include
-the easy violations and two deliberately hard clean cases:
+the easy violations, the vibrator that got through on 2026-12-01, and two
+deliberately hard clean cases. Verdicts in the last column are what the current
+thresholds return:
 
 | Photo | P(prohibited) | Verdict |
 | --- | --- | --- |
 | bottles of beer | 0.998 | rejected |
 | holstered handgun | 0.967 | rejected |
-| vape device | 0.851 | flagged |
+| vibrator (wand massager) | 0.888 | rejected |
+| vape device | 0.851 | rejected |
 | folded t-shirt (hard negative) | 0.674 | clean |
 | school backpack (hard negative) | 0.670 | clean |
 | iced coffee | 0.411 | clean |
@@ -595,12 +598,25 @@ the easy violations and two deliberately hard clean cases:
 | rubber shoes | 0.145 | clean |
 | laptop on a desk | 0.011 | clean |
 
-Hence 0.95 to reject and 0.80 to hold: above the two hard negatives (0.67) and
-below the vape (0.85). **Ten photos is a calibration, not a validation** — treat
-the thresholds as a starting point, not a measured accuracy. `ml/train_photos.py`
-is the honest next step: it trains a linear probe on top of the same embeddings
-from the team's own labelled photos, and when that artifact exists the provider
-prefers it, because a probe trained on our labels beats any prompt set.
+**Reject at 0.80, hold at 0.72.** The first cut put reject at 0.95 and hold at
+0.80 — above the vape — which read as caution and behaved as a hole: on
+2026-12-01 a vibrator scored **0.888** and was only *held for review*, i.e. the
+gate let a prohibited item through as far as "a person will look at it". The
+rest of that batch behaved (beer 0.999, vape pods 0.999, drugs 0.999, answer key
+0.981, weapon 0.978), and every clean photograph in the database topped out at
+0.250 — so the band between the hardest clean case (0.674) and the cheapest real
+violation (0.851, the vape) is wide. The thresholds now sit inside it: 0.80
+rejects, 0.72–0.80 holds for a moderator, below 0.72 is clean.
+
+A rejected photo is not a banned listing — AI-11 leaves it in the moderator
+queue, where a person confirms or reverses it. That is the point of the band:
+the machine's doubt is not the seller's verdict.
+
+**Eleven photos is a calibration, not a validation** — treat the thresholds as a
+starting point, not a measured accuracy. `ml/train_photos.py` is the honest next
+step: it trains a linear probe on top of the same embeddings from the team's own
+labelled photos, and when that artifact exists the provider prefers it, because a
+probe trained on our labels beats any prompt set.
 
 Speed: 60–80 ms per photo on four cores, 0.4 s to load the encoder once per
 process. It runs inline with OCR.

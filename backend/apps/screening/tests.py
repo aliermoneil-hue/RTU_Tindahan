@@ -745,6 +745,60 @@ class PhotoContentScreeningTests(TestCase):
         self.assertEqual(verdict.verdict, "clean", verdict.raw)
 
 
+class PhotoGateThresholdTests(SimpleTestCase):
+    """The photo thresholds pinned to the photographs actually measured.
+
+    Every number below is a real score: docs/SCREENING.md 4d for the ten-photo
+    calibration, and the batch posted on 2026-12-01 for the vibrator. The first
+    thresholds (reject 0.95 / review 0.80) sat above all of them except the
+    obvious ones, so a vibrator at 0.888 was only *held for review* instead of
+    being rejected. These cases fail if a future threshold edit reopens that gap,
+    and they also fail if an edit starts rejecting ordinary campus items.
+    """
+
+    def judge(self, probability):
+        from apps.screening import clip
+
+        with patch.object(clip, "available", return_value=True), patch.object(
+            clip, "probe_path", return_value=Path("/nonexistent/screening_images_v1.joblib")
+        ), patch.object(
+            clip,
+            "score",
+            return_value={
+                "p_prohibited": probability,
+                "top": [("adult", 0.26), ("vape", 0.254), ("weapon", 0.241)],
+                "margin": 0.0,
+            },
+        ):
+            return clip.screen(b"not read: score() is patched")
+
+    def test_the_vibrator_that_got_through_is_rejected(self):
+        # 0.888 on 2026-12-01: the listing came out "needs review", which the
+        # team read — correctly — as the gate letting a prohibited item through.
+        self.assertEqual(self.judge(0.888).verdict, "rejected")
+
+    def test_a_vape_at_0_851_is_rejected_too(self):
+        # The same miss on the older calibration: the vape was only flagged.
+        self.assertEqual(self.judge(0.851).verdict, "rejected")
+
+    def test_the_hard_negatives_stay_clean(self):
+        # A folded t-shirt and a school backpack: the two clean cases that sit
+        # highest, and the reason the thresholds cannot simply be lowered.
+        for probability in (0.674, 0.670):
+            with self.subTest(p=probability):
+                self.assertEqual(self.judge(probability).verdict, "clean")
+
+    def test_ordinary_items_stay_clean(self):
+        for probability in (0.411, 0.399, 0.250, 0.219, 0.145, 0.011):
+            with self.subTest(p=probability):
+                self.assertEqual(self.judge(probability).verdict, "clean")
+
+    def test_the_hold_band_sits_above_the_hard_negatives(self):
+        self.assertEqual(self.judge(0.72).verdict, "flagged")
+        self.assertEqual(self.judge(0.79).verdict, "flagged")
+        self.assertEqual(self.judge(0.71).verdict, "clean")
+
+
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)
 class ForumPostScreeningTests(TestCase):
     """AI-03 on the forum: a flagged post is held, never silently published."""
