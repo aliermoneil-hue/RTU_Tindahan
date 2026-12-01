@@ -157,6 +157,10 @@
 .note.blue {
   background: var(--soft);
   border-color: var(--line);
+  /* The chip paints its own light background, so it must not inherit the white
+     text of whichever dark panel it happens to sit in — that is how the
+     forgot-password note became white-on-white at 1.1:1. */
+  color: var(--ink);
 }
 .note.red {
   background: var(--red-bg);

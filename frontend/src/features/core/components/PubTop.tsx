@@ -137,17 +137,13 @@ const handleLogo = useCallback(() => {
 }, [])
 
 // Auth buttons: go to their proper pages.
-// On mobile, flag the next page to scroll down after 3 seconds (the timer
-// can't live in PubTop because this component unmounts on navigation).
-const handleAuth = useCallback((route: string) => {
+const handleAuth = useCallback(
+  (route: string) => {
     onNavigate?.(route)
-
-    if (isMobile && (route === 'login' || route === 'register')) {
-        sessionStorage.setItem('rtu:scroll-after-login', 'true')
-    }
-
     navigate(route)
-}, [isMobile, onNavigate])
+  },
+  [onNavigate],
+)
 
 // Nav tabs: highlight clicked tab and scroll to its section.
 // If not on the landing page, navigate there first and store the target
