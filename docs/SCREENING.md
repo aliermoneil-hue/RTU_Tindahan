@@ -344,6 +344,48 @@ Retraining with more rows is the fix for both, not a bigger prompt.
 
 ---
 
+## 3c. It learns from the queue (AI-15)
+
+The curated dataset is what the team could think of. The moderation queue is what
+the campus actually posts — and every decision a moderator makes is a labelled
+example nobody had to write by hand. Two commands turn that into a better model:
+
+```bash
+cd backend
+.venv/bin/python manage.py export_training_rows          # decisions → ml/data/harvested_from_queue.csv
+.venv/bin/python ../ml/retrain_from_queue.py             # dry run: compare, do not install
+.venv/bin/python ../ml/retrain_from_queue.py --promote   # install it if it passes
+```
+
+How a decision becomes a label — the person's answer, not the machine's:
+
+| verdict | decision | label |
+| --- | --- | --- |
+| clean | confirmed | compliant |
+| clean | reversed | non_compliant |
+| rejected | confirmed | non_compliant |
+| rejected | reversed | compliant |
+
+Held rows are skipped: `flagged` means "a human must look", and confirming a hold
+says nothing about which class the text belongs to. Texts already in the curated
+set or in the smoke set are dropped — training on the smoke rows would make the
+only honest number in this project meaningless.
+
+The retrain refits the shipping pipeline on curated + harvested rows and then
+refuses to promote on either of two grounds:
+
+* **accuracy on the smoke set may not drop by more than 1 point** — the smoke set
+  is the referee precisely because nobody has trained on it;
+* **prohibited items approved by mistake may not increase** — a model that gains
+  two points by letting one answer key through is worse for this product,
+  whatever the average says.
+
+Promotion copies the artifact and keeps the old one as `.joblib.prev`;
+`--restore` puts it back. The first run against real decisions is worth reading
+closely: six decisions were enough to *lower* smoke accuracy from 0.867 to 0.833
+(one of them was a moderator overruling a food listing), and the gate refused it.
+That refusal is the feature.
+
 ## 4. When the model cannot answer, and how a provider is added
 
 The screening path has no network dependency at all. That is a requirement of

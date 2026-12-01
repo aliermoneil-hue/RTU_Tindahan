@@ -264,3 +264,101 @@ class ExportPhotoLabelsTests(TestCase):
         call_command("export_photo_labels", "--dest", str(target), stdout=out)
 
         self.assertIn("No photos yet", out.getvalue())
+
+
+class ExportTrainingRowsTests(TestCase):
+    """Moderator decisions become training rows — with the guards that keep it honest."""
+
+    def setUp(self):
+        parent = Category.objects.create(name="Marketplace")
+        Category.objects.create(name="Books", parent=parent)
+        self.seller = User.objects.create_user(
+            email="2024-123456@rtu.edu.ph",
+            display_name="Seller",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=2,
+        )
+        self.seller.verify()
+        self.moderator = User.objects.create_user(
+            email="moderator@rtu.edu.ph",
+            display_name="Moderator",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=3,
+            role=User.Role.MODERATOR,
+        )
+        self.moderator.verify()
+
+    def a_decision(self, text, verdict, decision):
+        listing = Listing.objects.create(
+            seller=self.seller,
+            category=Category.objects.get(name="Books"),
+            title="Item",
+            description="An ordinary listing with enough words to be judged.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price="100.00",
+            quantity=1,
+            meetup_place="Main gate",
+        )
+        return ScreeningResult.objects.create(
+            listing=listing,
+            verdict=verdict,
+            score=80,
+            reasons=["reason"],
+            provider="local",
+            model_name="screening_model_v2.joblib",
+            screened_text=text,
+            decision=decision,
+            decided_by=self.moderator,
+        )
+
+    def harvest(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+
+        target = Path(tempfile.mkdtemp()) / "harvested.csv"
+        call_command("export_training_rows", "--out", str(target), stdout=StringIO())
+        with open(target, newline="", encoding="utf-8") as handle:
+            return list(csv.DictReader(handle))
+
+    def test_the_four_decisions_map_to_the_label_a_person_gave(self):
+        self.a_decision("A clean listing a moderator agreed with entirely", "clean", "confirmed")
+        self.a_decision("A clean listing a moderator overruled because it was bad", "clean", "reversed")
+        self.a_decision("A vape advert the model rejected and a moderator agreed", "rejected", "confirmed")
+        self.a_decision("A pair of shoes the model rejected but a moderator released", "rejected", "reversed")
+
+        labels = {row["text"]: row["label"] for row in self.harvest()}
+
+        # The label follows the person's answer, not the machine's verdict.
+        self.assertEqual(labels["A clean listing a moderator agreed with entirely"], "compliant")
+        self.assertEqual(labels["A clean listing a moderator overruled because it was bad"], "non_compliant")
+        self.assertEqual(labels["A vape advert the model rejected and a moderator agreed"], "non_compliant")
+        self.assertEqual(labels["A pair of shoes the model rejected but a moderator released"], "compliant")
+
+    def test_a_held_row_is_not_a_label(self):
+        self.a_decision("A borderline item that a moderator confirmed holding", "flagged", "confirmed")
+
+        self.assertEqual(self.harvest(), [])
+
+    def test_text_already_in_the_curated_set_is_dropped(self):
+        # This exact string is in the curated dataset: training on it would rig the
+        # only number that means anything.
+        curated = "Gawa kami thesis, capstone, at research paper rush rate PM lang"
+        self.a_decision(curated, "rejected", "confirmed")
+
+        self.assertEqual(self.harvest(), [])
+
+    def test_the_newest_decision_wins_for_the_same_text(self):
+        text = "Same listing text decided twice, the second time differently"
+        self.a_decision(text, "clean", "confirmed")
+        self.a_decision(text, "clean", "reversed")
+
+        rows = self.harvest()
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["label"], "non_compliant")
