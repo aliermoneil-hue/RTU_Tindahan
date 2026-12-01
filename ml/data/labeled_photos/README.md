@@ -9,7 +9,10 @@ hundreds of JPEGs belong in a folder, not in git history.
     cd backend && .venv/bin/python manage.py export_photo_labels
     #    → ml/data/labeled_photos/_inbox/{clean,flagged,prohibited,unlabelled}/
 
-    # 2. sort, and shoot the rest — see the plan below
+    # 2. sort, and shoot the rest — see the plan below.
+    #    If the photos were sorted on the Windows box, pull them straight across:
+    python3 scripts/pull_photo_dataset.py --validate
+    #    (it leaves the PLACEHOLDER_* cards behind by name, and says how many)
 
     # 3. check the set before training on it
     python3 scripts/validate_photo_dataset.py
