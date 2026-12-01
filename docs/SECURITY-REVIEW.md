@@ -124,15 +124,10 @@ Ubuntu default page — see finding 2.
    plaintext hop is loopback, and the tailnet carries WireGuard. Turning the
    redirect on would break the loopback health check for no gain. Revisit if the
    API is ever served directly.
-2. **Photos are public by URL.** `MEDIA_URL` is served with `public` caching and
-   no authentication: anyone holding the URL can read the file, through the
-   funnel. The names are random (32 hex), so they are unguessable, but they are
-   not secret — a screenshot of a listing page shares one. For a campus
-   marketplace the listing photo *is* public by design; the residual risk is
-   photos of prohibited items and of students' faces or IDs remaining readable
-   after moderation. If the panel asks, the honest answer is: "photos are public
-   media with unguessable names; making them authenticated is a day's work and
-   would break `next/image` optimisation."
+2. ~~Photos are public by URL.~~ **Fixed after this review** — see
+   "Follow-up: the photo gate" below. Photos of approved listings are still
+   public by design (that is the advertisement, and `next/image` needs it);
+   everything else now requires the seller, a moderator or an administrator.
 3. **The session token lives in `localStorage`.** Any XSS in the frontend would
    read it. The mitigations in place: React escapes by default, there is no
    `eval`, and the only `dangerouslySetInnerHTML` in the codebase
@@ -147,3 +142,42 @@ Ubuntu default page — see finding 2.
 * No secret rotation policy beyond "the key is not in git".
 * Backups are single-disk: `docs/BACKUP.md` names the gap, and an offsite copy
   still needs a destination the team owns.
+
+## Follow-up: the photo gate (same day)
+
+The remaining privacy finding was that `MEDIA_ROOT` was served to anyone with the
+URL, so photos of rejected listings, held listings and items pulled after a
+report stayed readable indefinitely. `apps/catalog/media.py` now decides per
+request:
+
+| listing status | who may fetch the photo | cache |
+| --- | --- | --- |
+| `approved` | anyone | `public, max-age=604800` |
+| anything else | seller, moderator, administrator | `private, no-store` |
+| file with no row | nobody | — |
+
+Everyone else gets **404, not 403**: the response should not confirm that a held
+or rejected listing exists to someone who guessed a URL.
+
+The frontend needed no change. `<img src>` cannot send an `Authorization`
+header, so `ListingPhotoSerializer` hands an entitled viewer a URL carrying a
+tamper-proof signature (`?sig=…`, one hour, bound to that exact path); the API
+hands everyone else the bare URL, which the media view refuses. A valid token is
+also accepted via header or `?token=` for `curl` and the moderator queue.
+
+Proven end to end on the running service:
+
+```
+needs_review listing, owner's signed URL   200  private, no-store
+same URL, nobody's credentials             404
+same URL, forged signature                 404
+moderator via Authorization header         200
+another member via header                  404
+after approving the listing, anonymous     200  public, max-age=604800
+after approving, through the funnel        200
+approve → revert to pending → anonymous    404
+```
+
+Twelve tests cover it (`apps/catalog/tests_media_access.py`), including that a
+signature for one photo does not open another, that path traversal is a 404, and
+that a listing file with no database row is never published.

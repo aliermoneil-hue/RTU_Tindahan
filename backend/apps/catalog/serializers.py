@@ -84,7 +84,20 @@ class ListingPhotoSerializer(serializers.ModelSerializer):
         # origin it loaded the page from, so the host's /media proxy serves and
         # caches them (a week) instead of every photo opening a second
         # connection to the backend and skipping the cache.
-        return obj.image.url
+        from apps.catalog.media import PUBLIC_STATUSES, may_see, signed_path
+
+        relative = obj.image.url
+        listing = obj.listing
+        if listing.moderation_status in PUBLIC_STATUSES:
+            return relative
+        # Not public yet (or never will be): the URL carries an expiring
+        # signature for viewers entitled to see it, and no signature for
+        # everyone else — the media view answers them 404.
+        request = self.context.get("request")
+        user = getattr(request, "user", None) if request else None
+        if user is not None and getattr(user, "is_authenticated", False) and may_see(listing, user):
+            return f"{relative}?sig={signed_path(obj.image.name)}"
+        return relative
 
 
 class ListingVariantSerializer(serializers.ModelSerializer):

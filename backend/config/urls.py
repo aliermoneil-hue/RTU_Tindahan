@@ -2,10 +2,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
-from django.views.decorators.cache import cache_control
-from django.views.static import serve as serve_media
 
 from config.views import api_root, health, stats
+
+from apps.catalog.media import serve_media  # noqa: E402  (media gate)
 
 urlpatterns = [
     path("", api_root, name="api-root"),
@@ -28,20 +28,13 @@ urlpatterns = [
     path("api/v1/", include("apps.audit.urls")),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-else:
-    # `static()` is a no-op when DEBUG is off, which would leave every uploaded
-    # listing photo as a 404 on the deployed site. The tunnel forwards /media/
-    # straight to this process, so serve it here rather than from a web server
-    # that is not in front of Django yet.
-    urlpatterns += [
-        re_path(
-            r"^media/(?P<path>.*)$",
-            # Listing photos travel Vercel -> tunnel -> this process on every
-            # request. Letting the browser keep them for a week removes that
-            # round trip on every visit after the first.
-            cache_control(public=True, max_age=60 * 60 * 24 * 7)(serve_media),
-            {"document_root": settings.MEDIA_ROOT},
-        )
-    ]
+# `static()` is a no-op when DEBUG is off, which would leave every uploaded
+# listing photo as a 404 on the deployed site. The tunnel forwards /media/
+# straight to this process, so it is served here — and, since it is served here,
+# this is also the only place that can decide who may look at what. See
+# apps/catalog/media.py: an approved listing's photo is public and cached for a
+# week (that is what makes `next/image` work), anything else needs the seller, a
+# moderator, or an administrator.
+urlpatterns += [
+    re_path(r"^media/(?P<path>.*)$", serve_media),
+]

@@ -1,0 +1,171 @@
+"""Who may look at a photograph.
+
+Listing photos are served straight from `MEDIA_ROOT` — there is no CDN and no web
+server in front of Django on the funnel — which means the URL was the only thing
+between a photograph and the internet. For an approved listing that is correct:
+the photo *is* the advertisement. For everything else it is wrong. A rejected ad,
+an item still waiting for a moderator, a listing pulled after a report: those
+photos are evidence, and evidence should not be readable by anyone who was ever
+shown the link.
+
+So the rule is short:
+
+* **approved listing** → public, cached for a week (unchanged behaviour, and the
+  reason `next/image` still works);
+* **anything else** → the requester must prove they are the seller, a moderator,
+  or an administrator, and the response is `private, no-store`.
+
+Credentials arrive either as the usual `Authorization: Token …` header (fetch,
+`curl`) or as `?token=…` on the URL, because an `<img src>` cannot send a header
+and the moderator queue has to render the picture somehow. A query-string token is
+a real trade-off: it lands in browser history and referrer headers. It is limited
+to this one endpoint, it grants nothing on its own (the view still checks the
+relationship), and the alternative — the queue showing only text — means a
+moderator judging a photograph they cannot see.
+"""
+
+from __future__ import annotations
+
+import mimetypes
+from pathlib import Path
+
+from django.conf import settings
+from django.core import signing
+from django.http import FileResponse, Http404
+from django.utils._os import safe_join
+from django.views.decorators.cache import cache_control
+from django.views.decorators.http import require_GET
+from rest_framework.authtoken.models import Token
+
+from apps.accounts.models import User
+from apps.catalog.models import ListingPhoto
+
+PUBLIC_STATUSES = {"approved"}
+
+# How long a signed photo link stays good. Long enough to read a page and scroll
+# back to it, short enough that a URL copied out of devtools stops working before
+# it is worth passing around.
+SIGNED_URL_MAX_AGE = 60 * 60
+SIGNING_SALT = "rtu-tindahan.media"
+
+
+def signed_path(path: str, max_age: int = SIGNED_URL_MAX_AGE) -> str:
+    """A tamper-proof, expiring handle for one photo path.
+
+    The serializer hands these to viewers who are allowed to see a photo that is
+    not public, so the frontend needs no change at all: `<img src>` keeps working
+    because the permission travels in the URL instead of in a header.
+    """
+    return signing.dumps({"p": path}, salt=SIGNING_SALT)
+
+
+def _signature_ok(path: str, value: str) -> bool:
+    try:
+        payload = signing.loads(value, salt=SIGNING_SALT, max_age=SIGNED_URL_MAX_AGE)
+    except signing.BadSignature:
+        return False
+    except signing.SignatureExpired:
+        return False
+    return isinstance(payload, dict) and payload.get("p") == path
+
+
+def _viewer(request):
+    """The user behind the request, from the header or from the query string."""
+    key = ""
+    header = request.META.get("HTTP_AUTHORIZATION", "")
+    if header.startswith("Token "):
+        key = header[6:].strip()
+    if not key:
+        key = (request.GET.get("token") or "").strip()
+    if not key:
+        return None
+    token = Token.objects.select_related("user").filter(key=key).first()
+    if token is None or not token.user.is_active:
+        return None
+    # AV-06: an expired token is no token. The API enforces this on requests; the
+    # media path has to enforce it too, or a stale link keeps working.
+    ttl_days = getattr(settings, "AUTH_TOKEN_TTL_DAYS", 0)
+    if ttl_days:
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.accounts.models import TokenActivity
+
+        seen = (
+            TokenActivity.objects.filter(token=token)
+            .values_list("last_seen", flat=True)
+            .first()
+        )
+        if seen and timezone.now() - seen > timedelta(days=ttl_days):
+            return None
+    return token.user
+
+
+def may_see(listing, user) -> bool:
+    if listing is None:
+        return False
+    if listing.moderation_status in PUBLIC_STATUSES:
+        return True
+    if user is None:
+        return False
+    if user.id == listing.seller_id:
+        return True
+    return user.role in {User.Role.MODERATOR, User.Role.ADMINISTRATOR} or user.is_staff
+
+
+@require_GET
+def serve_media(request, path):
+    """Serve `media/<path>`, gating listing photos on the listing's status."""
+    root = Path(settings.MEDIA_ROOT).resolve()
+    try:
+        target = Path(safe_join(str(root), path)).resolve()
+    except Exception:  # noqa: BLE001 - a traversal attempt is a 404, not a 500
+        raise Http404("Not found")
+    if root not in target.parents and target != root:
+        raise Http404("Not found")
+    if not target.is_file():
+        raise Http404("Not found")
+
+    # Only listing photos are gated. The forum directory and avatars keep their
+    # old behaviour until they have a rule of their own.
+    listing_photo = None
+    if path.startswith("listings/"):
+        listing_photo = (
+            ListingPhoto.objects.select_related("listing")
+            .filter(image=path)
+            .first()
+        )
+
+    if listing_photo is not None:
+        listing = listing_photo.listing
+        # A signature from the API (an <img src> cannot send a header), or a
+        # credential from the caller — either is enough, and both are checked
+        # against this exact path.
+        sig = (request.GET.get("sig") or "").strip()
+        allowed = _signature_ok(path, sig) if sig else False
+        if not allowed:
+            allowed = may_see(listing, _viewer(request))
+        if not allowed:
+            # 404 rather than 403: the API should not confirm that a held or
+            # rejected listing exists to someone holding a guessed URL.
+            raise Http404("Not found")
+        if listing.moderation_status in PUBLIC_STATUSES:
+            response = FileResponse(open(target, "rb"))
+            response["Cache-Control"] = "public, max-age=604800"
+        else:
+            response = FileResponse(open(target, "rb"))
+            response["Cache-Control"] = "private, no-store"
+    else:
+        # An orphan file with no row (or a non-listing path): no reason to
+        # publish it. Files are removed with their rows, so this is a leftover.
+        if path.startswith("listings/"):
+            raise Http404("Not found")
+        response = FileResponse(open(target, "rb"))
+        response["Cache-Control"] = "public, max-age=604800"
+
+    content_type, _ = mimetypes.guess_type(str(target))
+    if content_type:
+        response["Content-Type"] = content_type
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

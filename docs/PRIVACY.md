@@ -108,3 +108,17 @@ What this document cannot claim: a **review by the university's Data Protection
 Officer**. That is an organisational act, not a code change, and it has not
 happened. Until it does, this notice is the project's own statement of what it
 does, written to be checked against the code.
+
+## Who may see a photograph
+
+Listing photos are served by the application, not by a web server, so the
+application decides. An **approved** listing's photo is public and cached — it is
+the advertisement, and it is in a photograph's nature to be shown. A photo
+attached to a listing that is **pending screening, held for review, rejected, or
+withdrawn** is visible only to the seller, a moderator, and an administrator; the
+frontend receives a signed URL that expires in an hour, and everyone else is
+answered `404`, which does not confirm that the item exists.
+
+Deleting a listing deletes its photographs from disk. Nothing is retained for
+training after the row is gone, and the copies used to train the photo model live
+in a folder on this machine, not in the repository.
