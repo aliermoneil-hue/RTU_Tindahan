@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { navigate } from '@/common/router/router'
 import { Icon } from '@/common/components/Icon'
 import { VerifyForm } from '../components/VerifyForm'
@@ -14,14 +14,6 @@ const STEPS = [
 
 export function VerifyPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1)
-
-  // Always scroll down when entering the sign-up page
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
-    }, 1500)
-    return () => clearTimeout(timer)
-  }, [])
 
   const handleStep3Complete = () => {
     setStep(3)
@@ -66,31 +58,34 @@ export function VerifyPage() {
   })
 
   return (
-    <div className="split rev">
+    <div className="verify-page split rev">
       <div className="l" style={{ position: 'relative' }}>
         <Banderitas variant="canopy" opacity={0.88} />
         <button className="logo" type="button" onClick={goBack} style={{ position: 'relative', zIndex: 2 }}>
           <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
         </button>
+        <h1 className="verify-hero-mobile">Create your student account.</h1>
         <span className="eyebrow" style={{ position: 'relative', zIndex: 2 }}>JOIN YOUR CAMPUS</span>
-        <h1 style={{ position: 'relative', zIndex: 2 }}>Sign up with a code sent to your RTU email.</h1>
+        <h1 className="verify-hero-desktop" style={{ position: 'relative', zIndex: 2 }}>Sign up with a code sent to your RTU email.</h1>
         <div className="stack" style={{ gap: 8, position: 'relative', zIndex: 2 }}>{side}</div>
         <div className="note blue" style={{ position: 'relative', zIndex: 2 }}>
           <Icon name="lock" />
           <span>
-            Only students with an RTU student-number email can join. The code is sent to your RTU
+            Only RTU students and personnel with an @rtu.edu.ph email can join. The code is sent to your RTU
             email only.
           </span>
         </div>
       </div>
       <div className="r">
-        <div className="row between" style={{ marginBottom: 14, width: '100%' }}>
-          <span className="eyebrow">STEP {step} OF 3</span>
-          <span className="pill green">
-            <Icon name="lock" size="sm" /> Secure sign up
-          </span>
+        <div className="verify-r-col">
+          <VerifyForm onStep3Complete={handleStep3Complete} onStepChange={setStep} />
+          <div className="verify-signin-prompt">
+            Already have an account?{' '}
+            <button type="button" className="link" onClick={() => navigate('login')}>
+              Sign in
+            </button>
+          </div>
         </div>
-        <VerifyForm onStep3Complete={handleStep3Complete} onStepChange={setStep} />
       </div>
     </div>
   )

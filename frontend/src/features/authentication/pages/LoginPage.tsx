@@ -123,13 +123,11 @@ function LoginCarousel({ images }: { images: { src: string; alt: string }[] }) {
   )
 }
 
-/** The sign-in page. Matches the prototype layout: split panel with info on the left, form on the right. */
+/** The sign-in page. Split panel: brand on the left, auth form on the right. */
 export function LoginPage() {
   const { login } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
   // SE-05: if the app sent us here because the session ended, say so once.
-  // Read in a state initialiser but cleared in an effect: under StrictMode the
-  // initialiser runs twice, and clearing it there threw the sentence away.
   const [error, setError] = useState<string | null>(
     () => sessionStorage.getItem(SESSION_NOTICE_KEY),
   )
@@ -144,9 +142,6 @@ export function LoginPage() {
   const lockTimerRef = useRef<number>(0)
 
   // ---- Lockout / cooldown timer ----
-  // Remaining time is always computed from `until - Date.now()` so a throttled
-  // background tab does not drift. Changing the computer clock only changes the
-  // display; the server enforces the real block.
   const clearLockTimer = useCallback(() => {
     if (lockTimerRef.current) {
       window.clearInterval(lockTimerRef.current)
@@ -162,7 +157,6 @@ export function LoginPage() {
       setLock(null)
       setAttemptsLeft(null)
       setNextPenalty(null)
-      // Confirm with the server now that the lock should be gone.
       const savedEmail = sessionStorage.getItem(LAST_LOGIN_EMAIL_KEY)
       if (savedEmail) {
         void apiFetch<{ locked: boolean; code: string | null; retry_after: number }>('/auth/login-status/', {
@@ -170,10 +164,8 @@ export function LoginPage() {
           body: { email: savedEmail },
         }).then(({ locked, code, retry_after }) => {
           if (!locked) {
-            // Server says the lock is gone; the form is re-enabled.
             return
           }
-          // Server still locked: restore from its answer.
           setLock({ kind: code === 'login_restricted' ? 'restricted' : 'cooldown', until: Date.now() + retry_after * 1000 })
         })
       }
@@ -232,15 +224,12 @@ export function LoginPage() {
     setNextPenalty(null)
     try {
       await login(email, password)
-      // Successful login: AppRoutes detects the new user and redirects via redirectTo.
-      // BrandLoader is shown during that transition via isTransitioning in AuthContext.
       sessionStorage.removeItem(LAST_LOGIN_EMAIL_KEY)
       clearLockTimer()
       setLock(null)
     } catch (err) {
       if (err instanceof ApiRequestError) {
         if (err.retryAfter !== undefined) {
-          // A lock (cooldown or restriction) was imposed.
           setLock({ kind: err.code === 'login_restricted' ? 'restricted' : 'cooldown', until: Date.now() + err.retryAfter * 1000 })
           sessionStorage.setItem(LAST_LOGIN_EMAIL_KEY, email.trim().toLowerCase())
           lockTimerRef.current = window.setInterval(tickLock, 1000)
@@ -279,79 +268,73 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <div className="split">
-        {/* Left info panel (navy background, from prototype) */}
-        <div className="l" style={{ position: 'relative' }}>
+        {/* Left Brand Panel — deep navy */}
+        <div className="brand-panel l" style={{ position: 'relative' }}>
           <Banderitas variant="canopy" opacity={0.88} />
-          <button className="logo" type="button" onClick={() => navigate('/')} style={{ position: 'relative', zIndex: 2 }}>
+          <button className="logo lockup" type="button" onClick={() => navigate('/')} style={{ position: 'relative', zIndex: 2, alignSelf: 'center' }}>
             <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
           </button>
           <LoginCarousel images={CAROUSEL_IMAGES} />
           <div className="info-panel" style={{ position: 'relative', zIndex: 2 }}>
             <h1 className="hero-h">Your campus marketplace, made for everyday student life.</h1>
-            <p>
-              Buy merienda, find pre-loved books, book student services, and request official RTU items from verified students and personnel at Pasig Campus.
+            <h1 className="hero-h-mobile">Your campus marketplace.</h1>
+            <p className="subtitle">
+              Buy merienda, find pre-loved books, and request official RTU items from verified people at Pasig Campus.
             </p>
-            <div className="row wrap small" style={{ opacity: 0.9, gap: 16, justifyContent: 'center' }}>
+            <div className="trust-badges row wrap" style={{ gap: 16, alignItems: 'center' }}>
               <span className="row" style={{ gap: 6 }}>
                 <Icon name="shield" size="sm" /> Verified RTU accounts
               </span>
               <span className="row" style={{ gap: 6 }}>
-                <Icon name="pin" size="sm" /> Campus meetup only
+                <Icon name="pin" size="sm" /> Campus meetups only
               </span>
               <span className="row" style={{ gap: 6 }}>
                 <Icon name="bag" size="sm" /> Cash or e-wallet
               </span>
             </div>
-            <div className="note blue">
-              <Icon name="info" />
-              <span>
-                Access is restricted to verified RTU students and personnel. Never share your password or other sign-in details.
-              </span>
-            </div>
           </div>
         </div>
 
-        {/* Right form panel */}
-        <div className="r">
-          <div className="row between" style={{ width: '100%', maxWidth: '400px', marginBottom: 18 }}>
-            <button type="button" className="link" onClick={() => navigate('/verify')}>
-              Need help verifying?
-            </button>
-            <button type="button" className="link" onClick={handleGuidelines}>
-              View guidelines
-            </button>
+        {/* Right Auth Form Panel — soft background */}
+        <div className="auth-panel r">
+          <div className="login-r-col">
+            <LoginForm
+                onSubmit={handleLogin}
+                isLoading={isLoading}
+                error={error}
+                onForgotPassword={handleForgotPassword}
+                lock={lock}
+                attemptsLeft={attemptsLeft}
+                nextPenalty={nextPenalty}
+                defaultEmail={defaultEmail}
+                onEmailBlur={checkLockStatus}
+                remainingSeconds={remainingSeconds}
+            />
+            <div className="login-footer-links">
+              <span className="login-footer-pair">
+                <button type="button" className="link" onClick={() => navigate('forgot-password')}>
+                  Need help verifying?
+                </button>
+                <span className="login-link-dot" aria-hidden="true">·</span>
+                <button type="button" className="link" onClick={handleGuidelines}>
+                  Guidelines
+                </button>
+              </span>
+              <span className="login-link-dot login-link-dot--mid" aria-hidden="true">·</span>
+              <span className="login-footer-pair">
+                <button type="button" className="link" onClick={() => navigate('privacy')}>
+                  Privacy
+                </button>
+                <span className="login-link-dot" aria-hidden="true">·</span>
+                <button type="button" className="link" onClick={() => navigate('appeal?kind=account')}>
+                  Appeal a suspension
+                </button>
+              </span>
+            </div>
+            <p className="security-note small muted" style={{ textAlign: 'center' }}>
+              Never share your password. Access is limited to verified RTU students and staff.
+            </p>
           </div>
-
-          <p className="small muted" style={{ textAlign: 'center', marginTop: 8 }}>
-            <button type="button" className="link" onClick={() => navigate('privacy')}>
-              Privacy notice
-            </button>
-            {' '}— what Tindahan keeps, and why.
-          </p>
-          <LoginForm
-            onSubmit={handleLogin}
-            isLoading={isLoading}
-            error={error}
-            onForgotPassword={handleForgotPassword}
-            lock={lock}
-            attemptsLeft={attemptsLeft}
-            nextPenalty={nextPenalty}
-            defaultEmail={defaultEmail}
-            onEmailBlur={checkLockStatus}
-            remainingSeconds={remainingSeconds}
-          />
-
-          <p className="small muted" style={{ marginTop: 10, textAlign: 'center' }}>
-            Account suspended and you think it was a mistake?{' '}
-            <button
-              type="button"
-              className="link"
-              onClick={() => navigate('appeal?kind=account')}
-            >
-              Appeal the suspension
-            </button>{' '}
-            — no sign-in needed.
-          </p>
         </div>
       </div>
 

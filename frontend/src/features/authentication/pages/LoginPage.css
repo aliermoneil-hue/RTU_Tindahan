@@ -1,13 +1,28 @@
 /* ==========================================================================
-   LOGIN PAGE — split layout matching the prototype
+   LOGIN PAGE — split layout (desktop) + overlapping card (mobile)
+   Base split styles are unscoped so VerifyPage & ForgotPasswordPage inherit them.
+   Login-specific styles are scoped under .login-page below.
    ========================================================================== */
 
-/* Split container: left info panel + right form panel */
+/* ---- Base split container (shared by Login / Verify / Forgot password) ---- */
+.login-page {
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
+}
+
+/* Desktop: fill exactly one screen, no scroll */
+@media (min-width: 960px) and (min-height: 660px) {
+  .split {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
 }
 
 /* Create account page: reversed split with wider form panel */
@@ -15,75 +30,48 @@
   grid-template-columns: 0.8fr 1.2fr;
 }
 
-/* Left panel: navy background, white text */
-/* No side padding so the carousel spans edge-to-edge */
+/* Left brand panel — deep navy */
 .split .l {
   background: var(--navy);
   color: #fff;
-  padding: 36px 0 clamp(8px, 2vw, 16px) 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
   min-width: 0;
-  overflow-y: auto;
   position: relative;
 }
 
-/* Logo button in left panel */
-.split .l .logo {
-  align-self: center;
-  margin-bottom: clamp(8px, 2vw, 16px);
-}
-
-/* Bottom note: matches verify page note properties */
-.split .l .note.blue {
-  margin-top: auto;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: transparent;
-  color: #fff;
-  padding: 12px 14px;
-  border-radius: 11px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.split .l .note.blue span {
-  flex: 1;
-}
-
-/* Info panel below the carousel — boxed text content */
-.info-panel {
-  padding: clamp(20px, 5vw, 10px);
-  margin: 0 clamp(20px, 5vw, 64px) clamp(8px, 2vw, 16px) clamp(20px, 5vw, 64px);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  flex: 1;
-  min-height: 0;
-}
-
-/* Right panel: form, centered */
+/* Right auth form panel — soft background */
 .split .r {
-  padding: 36px clamp(16px, 4vw, 56px);
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   min-width: 0;
-  min-height: 100vh;            /* white panel covers the full screen */
-  overflow: hidden;
+  min-height: 100dvh;
 }
 
-/* Big headline on the left panel */
+/* Info panel: headline, subtitle, trust badges */
+.info-panel {
+  flex: 0 0 auto;
+  padding: 0;
+  margin: 0 clamp(24px, 4vw, 56px);
+  gap: clamp(10px, 1.5vh, 14px);
+  text-align: left;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Headline */
 .hero-h {
-  font-size: clamp(30px, 4.4vw, 52px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  font-size: clamp(26px, 2.8vw, 40px);
+  line-height: 1.1;
   font-weight: 800;
   color: #fff;
+  margin: 0;
+  letter-spacing: -0.02em;
 }
 
 /* Mobile: stack panels vertically */
@@ -92,69 +80,119 @@
     grid-template-columns: 1fr;
     min-height: auto;
   }
-  .split .l {
-    background: var(--navy);
-    color: #fff;
-    padding: clamp(16px, 3vh, 24px) 0 clamp(8px, 2vw, 16px) 0;
-    gap: 16px;
-  }
-  .split .r {
-    padding: clamp(60px, 15vh, 120px) clamp(16px, 4vw, 48px) clamp(16px, 3vh, 24px) clamp(16px, 4vw, 48px);   /* top whitespace on phones */
-  }
-  .info-panel {
-    margin: 0 clamp(16px, 4vw, 48px) clamp(8px, 2vw, 16px) clamp(16px, 4vw, 48px);
-    padding: 20px clamp(16px, 4vw, 48px);
-  }
-  .login-carousel {
-    margin-bottom: clamp(12px, 3vw, 24px);
-  }
 }
 
 /* ==========================================================================
-   LOGIN CAROUSEL — left panel only, auto-sliding, no controls
-   Seamless infinite loop driven by GSAP (see LoginCarousel in LoginPage.tsx).
-   Every card is centered here; GSAP slides, scales and fades each one so the
-   current card is large and its neighbours shrink away on either side.
-   Fully responsive — scales with any screen width
+   LOGIN-SPECIFIC STYLES (scoped under .login-page)
    ========================================================================== */
 
-/* Negative margins pull the carousel back to the panel edges, overriding side padding */
-.login-carousel {
-  position: relative;
-  width: 100%;
-  min-height: 180px;           /* shorter minimum for small phones */
-  height: clamp(180px, 40vw, 400px);
+/* Split container override: Login keeps centered right panel on desktop */
+.login-page .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
   overflow: hidden;
+}
+
+/* Desktop: fill exactly one screen, no scroll */
+@media (min-width: 960px) and (min-height: 660px) {
+  .login-page .split {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+}
+
+/* Mobile: single column, auto height */
+@media (max-width: 959px) {
+  .login-page .split {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100dvh;
+  }
+}
+
+/* ---------------------------------------------------------------
+   LEFT BRAND PANEL — deep navy
+   --------------------------------------------------------------- */
+.login-page .brand-panel {
+  background: var(--navy);
+  color: #fff;
+  padding: clamp(50px, 6.5vh, 72px) 0 clamp(24px, 3.5vh, 40px) 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: clamp(10px, 1.5vh, 16px);
+  min-width: 0;
+  overflow: hidden;
+  clip-path: inset(0);
+  position: relative;
+}
+
+.login-page .brand-panel .banderitas--canopy {
+  position: absolute;
+  top: 0 !important;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.login-page .brand-panel .logo {
+  align-self: center;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.login-page .brand-panel .logo-img {
+  height: clamp(44px, 6vh, 62px);
+  width: auto;
+  display: block;
+}
+
+/* Campus photo carousel */
+.login-page .login-carousel {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+  clip-path: inset(0);
+  height: clamp(270px, 42vh, 430px);
+  min-height: 260px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.login-carousel-track {
+.login-page .login-carousel-track {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 100%;
 }
 
-/* Cards are absolutely positioned inside the flex track, so they all start
-   centered; GSAP then drives xPercent / scale / opacity / filter / z-index. */
-.login-carousel-card {
+.login-page .login-carousel-card {
   position: absolute;
   flex-shrink: 0;
-  width: clamp(200px, 40vw, 420px);
-  height: clamp(140px, 28vw, 300px);
-  border-radius: clamp(10px, 2vw, 20px);
+  width: min(52%, clamp(290px, 46vh, 480px));
+  height: auto;
+  aspect-ratio: 1.2 / 1;
+  border-radius: clamp(14px, 1.6vw, 20px);
   overflow: hidden;
   border: 3px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.05);
-  opacity: 0; /* GSAP takes over as soon as the carousel mounts */
+  opacity: 0;
   will-change: transform, opacity;
 }
 
-.login-carousel-card img {
+.login-page .login-carousel-card img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -165,44 +203,284 @@
 
 /* Very small screens (phones portrait) */
 @media (max-width: 480px) {
-  .login-carousel {
-    min-height: 160px;
-    height: clamp(160px, 55vw, 260px);
-  }
-  .login-carousel-card {
-    width: clamp(140px, 70vw, 240px);
-    height: clamp(100px, 50vw, 170px);
+  .login-page .login-carousel-card {
+    width: clamp(180px, 70vw, 260px);
+    height: clamp(150px, 50vw, 210px);
+    border-radius: 14px;
   }
 }
 
 /* Small tablets */
 @media (min-width: 481px) and (max-width: 768px) {
-  .login-carousel-card {
-    width: clamp(180px, 55vw, 320px);
-    height: clamp(130px, 40vw, 240px);
+  .login-page .login-carousel-card {
+    width: clamp(220px, 55vw, 320px);
+    height: clamp(170px, 45vw, 250px);
+    border-radius: 16px;
   }
 }
 
-/* Larger screens */
+/* Larger screens — explicit override so carousel stays taller than cards */
 @media (min-width: 900px) {
-  .login-carousel-card {
-    width: clamp(280px, 42vw, 480px);
-    height: clamp(200px, 32vw, 380px);
+  .login-page .login-carousel-card {
+    width: min(52%, clamp(290px, 46vh, 480px));
+    height: auto;
+    aspect-ratio: 1.2 / 1;
+    border-radius: clamp(14px, 1.6vw, 20px);
   }
 }
 
 /* Landscape phones — give the carousel more vertical room */
 @media (max-height: 500px) and (orientation: landscape) {
-  .login-carousel {
-    height: clamp(140px, 35vh, 260px);
-    min-height: 140px;
+  .login-page .login-carousel {
+    height: clamp(180px, 40vh, 280px);
+    min-height: 180px;
   }
-  .login-carousel-card {
-    height: clamp(110px, 28vh, 200px);
+  .login-page .login-carousel-card {
+    height: clamp(150px, 32vh, 230px);
+    border-radius: 14px;
   }
 }
 
-/* Password toggle inside input field */
+/* Info panel */
+.login-page .info-panel {
+  flex: 0 0 auto;
+  padding: 0;
+  margin: 0 clamp(24px, 4vw, 56px);
+  gap: clamp(10px, 1.5vh, 14px);
+  text-align: left;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Headline */
+.login-page .hero-h {
+  font-size: clamp(26px, 2.8vw, 40px);
+  line-height: 1.1;
+  font-weight: 800;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+/* Mobile-only compact headline */
+.login-page .hero-h-mobile {
+  display: none;
+  font-size: clamp(20px, 6vw, 24px);
+  line-height: 1.1;
+  font-weight: 800;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+/* Subtitle */
+.login-page .subtitle {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Trust badges */
+.login-page .trust-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 16px;
+}
+.login-page .trust-badges .row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------
+   RIGHT AUTH FORM PANEL — soft background
+   --------------------------------------------------------------- */
+.login-page .split .r {
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px clamp(16px, 4vw, 48px);
+  min-height: 100dvh;
+  position: relative;
+}
+
+:root[data-theme='dark'] .login-page .split .r {
+  background: var(--bg);
+}
+
+/* Single centered column holding the card + links + security note */
+.login-page .login-r-col {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Login Card — single crisp card wrapping the form */
+.login-page .login-card {
+  padding: 28px;
+  border-radius: 18px;
+  width: 100%;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-page .login-card form {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/* Standardized field blocks inside the login card */
+.login-page .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Password / Forgot password row — baseline aligned, flush edges */
+.login-page .field > .row.between {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.login-page .field > .row.between label {
+  margin: 0;
+}
+.login-page .field > .row.between .link {
+  padding: 0;
+  line-height: inherit;
+}
+
+/* Standardized inputs — height 44px, consistent padding */
+.login-page .input {
+  height: 44px;
+  padding: 0 14px;
+}
+.login-page .input.pr-10 {
+  padding-right: 40px !important;
+}
+
+/* Eye toggle vertically centered, inset from right edge */
+.login-page .password-toggle {
+  right: 10px;
+}
+
+/* Gold primary CTA button */
+.login-page .btn.yellow {
+  background: var(--yellow) !important;
+  color: var(--yellow-ink) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  width: 100% !important;
+  height: 46px !important;
+  padding: 12px 20px !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+}
+.login-page .btn.yellow:not([disabled]):hover {
+  background: #e6a820 !important;
+}
+.login-page .btn.yellow[disabled] {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
+}
+
+/* Links */
+.login-page .link {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.login-page .link:hover {
+  color: var(--navy);
+  text-decoration: underline;
+}
+:root[data-theme='dark'] .login-page .link {
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .login-page .link:hover {
+  color: #f4b63a;
+}
+
+/* Remove pale-blue browser autofill tint on email & password inputs */
+.login-page .input:-webkit-autofill,
+.login-page .input:-webkit-autofill:hover,
+.login-page .input:-webkit-autofill:focus,
+.login-page .input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--card) inset !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Footer link pairs — dot-separated, centered row on desktop; stacked pairs on mobile */
+.login-page .login-footer-links {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: 100%;
+}
+.login-page .login-footer-pair {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.login-page .login-footer-links .link {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.login-page .login-link-dot {
+  display: inline-block;
+  color: var(--muted);
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Muted security caption — centered beneath the links */
+.login-page .security-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  max-width: 38ch;
+  margin-top: 10px;
+}
+
+/* Keep shared form/popup styles (used by LoginForm) */
 .password-input {
   position: relative;
   display: inline-block;
@@ -274,7 +552,6 @@
   color: var(--navy);
 }
 
-/* Dark theme: keep modal heading legible on dark card */
 :root[data-theme='dark'] .popup-box h3 {
   color: var(--ink);
 }
@@ -287,7 +564,6 @@
   width: auto;
 }
 
-/* Popup bullet list */
 .popup-list {
   margin: 0 0 16px 0;
   padding-left: 20px;
@@ -353,4 +629,151 @@
   opacity: 0.6;
   pointer-events: none;
   cursor: not-allowed;
+}
+
+/* Desktop (>= 960px): all 4 links on one dot-separated row, mid dot visible */
+@media (min-width: 960px) {
+  .login-page .login-link-dot--mid {
+    display: inline-flex;
+  }
+}
+
+/* Desktop (>= 960px): anchor left-panel stack closer to banderitas */
+@media (min-width: 960px) {
+  .login-page .split .l {
+    justify-content: flex-start;
+    padding: clamp(50px, 6.5vh, 72px) 0 clamp(24px, 3.5vh, 40px) 0;
+    gap: clamp(10px, 1.5vh, 16px);
+  }
+}
+
+/* ==========================================================================
+   MOBILE (<= 959px) — consolidated single block
+   Fluid dvh-based vertical balance so the login card sits centered on tall
+   phones without breaking short phones. Desktop (>= 960px) untouched.
+   ========================================================================== */
+@media (max-width: 959px) {
+  .login-page .split {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: hidden;
+  }
+
+  .login-page .split .brand-panel.l {
+    flex: 0 0 auto;
+    min-height: auto;
+    padding: clamp(42px, calc(16dvh - 64px), 96px) 20px clamp(48px, calc(16dvh - 54px), 104px);
+    gap: clamp(8px, 1.4dvh, 14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+  }
+
+  .login-page .split .brand-panel.l .logo-img {
+    height: clamp(44px, 6dvh, 58px);
+    width: auto;
+  }
+
+  .login-page .hero-h-mobile {
+    font-size: clamp(20px, 2.5dvh, 24px);
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  .login-page .split .auth-panel.r {
+    flex: 1 0 auto;
+    min-height: 0;
+    height: auto;
+    padding: 0 16px max(24px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    background: var(--bg);
+    overflow: visible;
+  }
+
+  .login-page .login-r-col {
+    width: 100%;
+    max-width: 400px;
+    margin: clamp(-44px, -4.5dvh, -26px) auto 0;
+    position: relative;
+    z-index: 3;
+    gap: clamp(12px, 2dvh, 20px);
+  }
+
+  .login-page .login-card {
+    width: 100%;
+    margin: 0;
+    border-radius: 20px;
+    padding: clamp(18px, 2.8dvh, 26px) clamp(18px, 4.5vw, 24px);
+    gap: clamp(11px, 1.7dvh, 16px);
+  }
+
+  .login-page .input {
+    height: clamp(40px, 5dvh, 46px);
+  }
+
+  .login-page .btn.yellow {
+    height: clamp(42px, 5.2dvh, 48px);
+  }
+
+  .login-page .security-note {
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  /* Hide carousel, subtitle, trust badges on mobile */
+  .login-page .login-carousel,
+  .login-page .subtitle,
+  .login-page .trust-badges {
+    display: none !important;
+  }
+
+  /* Hide desktop headline, show mobile headline */
+  .login-page .hero-h {
+    display: none;
+  }
+  .login-page .hero-h-mobile {
+    display: block;
+    font-size: clamp(20px, 2.5dvh, 24px);
+    font-weight: 800;
+    line-height: 1.2;
+    margin: 0;
+    color: #fff;
+  }
+
+  /* Footer: stack pairs vertically, dots visible inside pairs, hide mid dot */
+  .login-page .login-footer-links {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .login-page .login-footer-pair {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .login-page .login-link-dot {
+    display: inline-block;
+  }
+  .login-page .login-link-dot--mid {
+    display: none;
+  }
+
+  /* Compact inputs & gold CTA (override desktop heights) */
+  .login-page .input {
+    height: clamp(40px, 5dvh, 46px) !important;
+  }
+  .login-page .btn.yellow {
+    height: clamp(42px, 5.2dvh, 48px) !important;
+  }
 }

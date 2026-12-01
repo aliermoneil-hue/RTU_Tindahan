@@ -789,24 +789,6 @@
 }
 
 /* ==========================================================================
-   FACE TO FACE — item row stack on mobile
-   ========================================================================== */
-.f2f-item-row {
-  flex-wrap: wrap;
-  align-items: flex-end;
-}
-@media (max-width: 640px) {
-  .f2f-item-row {
-    flex-direction: column;
-  }
-  .f2f-item-row .field {
-    min-width: 100% !important;
-    width: 100% !important;
-    flex: none !important;
-  }
-}
-
-/* ==========================================================================
    CARD SPACING
    ========================================================================== */
 .card.stack {
@@ -1099,7 +1081,6 @@
 }
 
 .bao-row-menu {
-  position: fixed;
   z-index: 1050;
   min-width: 170px;
   padding: 6px;
@@ -1142,5 +1123,373 @@
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================================================
+   FACE TO FACE — 2-column desktop layout (Student card | Items card)
+   ========================================================================== */
+.f2f-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 360px);
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+}
+@media (max-width: 900px) {
+  .f2f-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   FACE TO FACE — Items picker row & Qty stepper
+   ========================================================================== */
+.f2f-item-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.f2f-item-field {
+  flex: 1;
+  min-width: 0;
+}
+.f2f-item-field .select-dropdown-trigger {
+  width: 100%;
+  justify-content: space-between;
+  min-width: 0;
+}
+/* Scrollable item dropdown menu inside the f2f Items card */
+.f2f-item-field .select-dropdown-menu {
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 40;
+}
+.f2f-vid-field {
+  flex-shrink: 0;
+}
+.f2f-qty-field {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* Hide browser number spinners on the Qty input */
+.f2f-qty-field input::-webkit-outer-spin-button,
+.f2f-qty-field input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.f2f-qty-field input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.f2f-stepper-pill {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  height: 40px;
+  background: var(--card);
+}
+.f2f-step-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink);
+}
+.f2f-step-btn:hover {
+  background: var(--soft);
+}
+.f2f-stepper-pill .input {
+  width: 40px;
+  border: 0;
+  text-align: center;
+  min-height: 32px;
+  padding: 0 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.f2f-stepper-pill .input:focus {
+  outline: none;
+}
+.f2f-add-btn {
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 16px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.f2f-add-btn:not([disabled]):hover {
+  background: var(--soft);
+  border-color: var(--navy);
+}
+.f2f-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Info banner: inline underlined text toggle next to banner text */
+.f2f-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8;
+}
+.f2f-explain-toggle {
+  background: transparent;
+  border: 0;
+  color: var(--blue);
+  text-decoration: underline;
+  font-size: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.f2f-explain-toggle:hover {
+  opacity: 0.85;
+}
+:root[data-theme='dark'] .f2f-explain-toggle {
+  color: var(--yellow);
+}
+
+/* Required field indicator */
+.f2f-req {
+  color: var(--red);
+  margin-left: 4px;
+  font-weight: 700;
+}
+
+/* Inline field error text */
+.f2f-inline-error {
+  color: var(--red);
+  font-size: 11.5px;
+  margin-top: 4px;
+}
+
+/* Card headings for Student / Items / Summary cards */
+.f2f-card-heading {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 10px;
+  letter-spacing: 0.02em;
+}
+
+/* ==========================================================================
+   FACE TO FACE — Summary card (sticky on desktop)
+   ========================================================================== */
+.f2f-summary {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+}
+
+.f2f-summary-heading {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 12px;
+  letter-spacing: 0.02em;
+}
+
+.f2f-summary-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 6px;
+  align-items: baseline;
+}
+
+.f2f-summary-label {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.f2f-summary-value {
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.f2f-divider {
+  height: 1px;
+  background: var(--line);
+  border: none;
+  margin: 14px 0;
+}
+
+.f2f-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.f2f-total-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.f2f-total-value {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.f2f-entered-by {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+/* Desktop: summary sticky, left column scrolls */
+@media (min-width: 901px) {
+  .f2f-two-col {
+    align-items: start;
+  }
+  .f2f-summary {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+/* 1440px: generous desktop layout */
+@media (max-width: 1440px) {
+  .f2f-two-col {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 360px);
+    gap: 16px;
+  }
+}
+
+/* 768px: tablet — stack, summary no longer sticky */
+@media (max-width: 768px) {
+  .f2f-two-col {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .f2f-summary {
+    position: static;
+    align-self: stretch;
+  }
+  .f2f-summary-heading {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+  .f2f-total-value {
+    font-size: 20px;
+  }
+}
+
+/* 375px: mobile — tight spacing */
+@media (max-width: 375px) {
+  .f2f-two-col {
+    gap: 10px;
+  }
+  .card.stack {
+    padding: 14px;
+    gap: 12px;
+  }
+  .f2f-summary-heading {
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .f2f-summary-row {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .f2f-divider {
+    margin: 10px 0;
+  }
+  .f2f-total-value {
+    font-size: 18px;
+  }
+  .f2f-item-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .f2f-item-row .f2f-item-field {
+    min-width: 100% !important;
+    width: 100% !important;
+    flex: none !important;
+  }
+  .f2f-item-row .f2f-qty-field {
+    min-width: 100% !important;
+    width: 100% !important;
+    flex: none !important;
+  }
+  .f2f-item-row .f2f-add-btn {
+    width: 100%;
+  }
+  .f2f-stepper-pill .input {
+    width: 60px;
+  }
+}
+
+/* 320px: extra tight — no horizontal overflow */
+@media (max-width: 320px) {
+  .f2f-two-col {
+    gap: 8px;
+  }
+  .card.stack {
+    padding: 12px;
+    gap: 10px;
+  }
+  .f2f-summary-heading {
+    font-size: 12.5px;
+    margin-bottom: 8px;
+  }
+  .f2f-summary-row {
+    font-size: 11.5px;
+  }
+  .f2f-total-value {
+    font-size: 17px;
+  }
+  .f2f-stepper-pill .input {
+    width: 50px;
+    min-height: 30px;
+  }
+  .f2f-step-btn {
+    min-width: 30px;
+    height: 30px;
+    font-size: 13px;
+  }
+  .field label {
+    font-size: 12px;
+  }
+  .field .input,
+  .field select,
+  .field textarea {
+    min-height: 40px;
+    font-size: 13px;
   }
 }

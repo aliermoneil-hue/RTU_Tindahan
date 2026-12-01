@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { navigate } from '@/common/router/router'
 import { apiFetch } from '@/common/api/client'
 import { Icon } from '@/common/components/Icon'
@@ -19,15 +19,7 @@ export function ForgotPasswordPage() {
   const [confirmErr, setConfirmErr] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  // Always scroll down when entering the forgot password page
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
-    }, 1500)
-    return () => clearTimeout(timer)
-  }, [])
-
-  const STUDENT_EMAIL = /^\d{4}-\d{6}@rtu\.edu\.ph$/i
+  const RTU_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
 
   // ------------------------------------------------------------------
   // Step 1: Send verification code to the inputted email
@@ -44,8 +36,8 @@ export function ForgotPasswordPage() {
       setEmailErr('Enter your RTU email address.')
       return
     }
-    if (!STUDENT_EMAIL.test(trimmed)) {
-      setEmailErr('Use your official RTU email, for example 0000-000000@rtu.edu.ph.')
+    if (!RTU_EMAIL.test(trimmed)) {
+      setEmailErr('Use your official RTU email ending in @rtu.edu.ph.')
       return
     }
 
@@ -128,7 +120,7 @@ export function ForgotPasswordPage() {
             <div className="info-panel">
               <h1 className="hero-h">Forgot your password?</h1>
               <p>
-                Enter your RTU student-number email and we will send a verification code to your
+                Enter your official @rtu.edu.ph email and we will send a verification code to your
                 inbox. Use the code to set a new password and regain access to your account.
               </p>
               <div className="row wrap small" style={{ opacity: 0.9, gap: 16, justifyContent: 'center', marginTop: 16 }}>
@@ -175,7 +167,7 @@ export function ForgotPasswordPage() {
                   autoComplete="email"
                   required
                   className={`input ${emailErr ? 'border-red-500' : ''}`}
-                  placeholder="0000-000000@rtu.edu.ph"
+                  placeholder="you@rtu.edu.ph"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value)

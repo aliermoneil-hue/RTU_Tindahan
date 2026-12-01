@@ -8,7 +8,7 @@ import { ScreeningNotice } from '@/common/components/ScreeningNotice'
 import { Button } from '@/common/components/Button'
 import { useAuth } from '../AuthContext'
 
-const RTU_EMAIL = /^\d{4}-\d{6}@rtu\.edu\.ph$/i
+const RTU_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
 
 const PROGRAMS = [
   'BS Information Technology',
@@ -272,19 +272,25 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
           handleSendCode(e)
         }
       }}
-      className="stack"
+      className="stack verify-card-shell"
       style={{ gap: 14, maxWidth: 560 }}
       noValidate
     >
+      {/* Step header row inside the unified card (mobile) */}
+      <div className="row between" style={{ marginBottom: 14, width: '100%' }}>
+        <span className="eyebrow">STEP {step} OF 3</span>
+        <span className="pill green">
+          <Icon name="lock" size="sm" /> Secure sign up
+        </span>
+      </div>
       {/* ============ STEP 1 ============ */}
       {step === 1 ? (
         <>
-          <h1 style={{ fontSize: 26, letterSpacing: '-0.02em', marginBottom: 4 }}>
+          <h1 className="verify-hero-desktop" style={{ fontSize: 26, letterSpacing: '-0.02em', marginBottom: 4 }}>
             Create your student account
           </h1>
           <p className="small muted" style={{ marginBottom: 16 }}>
-            Your RTU email is your student number, like 2024-123456@rtu.edu.ph. Next we will
-            send a 6-digit code to that same RTU email.
+            Your official @rtu.edu.ph email. Next we will send a 6-digit code to that same RTU email.
           </p>
           <div className="card stack" style={{ gap: 12 }}>
             <b>About you</b>
@@ -318,46 +324,48 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                 {lastErr && <p className="err" role="alert">{lastErr}</p>}
               </div>
             </div>
-            <div className="field">
-              <label htmlFor="v-prog">Program</label>
-              <select
-                className="input"
-                id="v-prog"
-                value={step1.prog}
-                onChange={(e) => {
-                  setStep1((prev) => ({ ...prev, prog: e.target.value }))
-                  setEmailErr(null)
-                }}
-              >
-                {PROGRAMS.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="v-year">Year level</label>
-              <select
-                className="input"
-                id="v-year"
-                value={step1.year}
-                onChange={(e) =>
-                  setStep1((prev) => ({ ...prev, year: Number(e.target.value) }))
-                }
-              >
-                {YEARS.map((label, index) => (
-                  <option key={label} value={index + 1}>
-                    {label} year
-                  </option>
-                ))}
-              </select>
+            <div className="grid2">
+              <div className="field">
+                <label htmlFor="v-prog">Program</label>
+                <select
+                  className="input"
+                  id="v-prog"
+                  value={step1.prog}
+                  onChange={(e) => {
+                    setStep1((prev) => ({ ...prev, prog: e.target.value }))
+                    setEmailErr(null)
+                  }}
+                >
+                  {PROGRAMS.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="v-year">Year level</label>
+                <select
+                  className="input"
+                  id="v-year"
+                  value={step1.year}
+                  onChange={(e) =>
+                    setStep1((prev) => ({ ...prev, year: Number(e.target.value) }))
+                  }
+                >
+                  {YEARS.map((label, index) => (
+                    <option key={label} value={index + 1}>
+                      {label} year
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
           <div className="card stack" style={{ gap: 12 }}>
             <b>Sign-in details</b>
             <div className="field">
-              <label htmlFor="v-email">RTU email (student number)</label>
+              <label htmlFor="v-email">RTU email address</label>
               <input
                 className={`input tnum ${emailErr ? 'border-red-500' : ''}`}
                 id="v-email"
@@ -365,13 +373,13 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                 inputMode="email"
                 autoComplete="username"
                 value={step1.email}
-                placeholder="0000-000000@rtu.edu.ph"
+                placeholder="you@rtu.edu.ph"
                 onChange={(e) => {
                   setStep1((prev) => ({ ...prev, email: e.target.value }))
                   setEmailErr(null)
                 }}
               />
-              <span className="tiny muted">Format: 4 digits, a dash, 6 digits, then @rtu.edu.ph</span>
+              <span className="tiny muted">Must end with @rtu.edu.ph</span>
               {emailErr && <p className="err" role="alert">{emailErr}</p>}
             </div>
             <div className="grid2">
@@ -459,7 +467,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
             </p>
           )}
           <div className="err" role="alert">{emailErr}</div>
-          <div className="row between wrap">
+          <div className="row between wrap" style={{ gap: 10 }}>
             <button
               type="button"
               className="btn ghost"
@@ -467,9 +475,9 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
             >
               <Icon name="back" size="sm" /> Back
             </button>
-            <span className="row">
-              <span className="small muted">Takes about 2 minutes</span>
-              <Button variant="yellow" size="lg" isLoading={isLoading} className="block">
+            <span className="row" style={{ alignItems: 'center', gap: 10 }}>
+              <span className="small muted" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>Takes about 2 minutes</span>
+              <Button variant="yellow" size="lg" isLoading={isLoading} style={{ width: 'auto', minWidth: '140px', paddingInline: '24px' }}>
                 Continue
               </Button>
             </span>

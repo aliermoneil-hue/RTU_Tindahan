@@ -2,6 +2,8 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import logoImg from '@/assets/logo-removebg-preview.png'
 import { navigate, useRoute } from '@/common/router/router'
 import { ThemeToggle } from '@/common/components/ThemeToggle'
+import { Icon } from '@/common/components/Icon'
+import { useTheme } from '@/common/hooks/useTheme'
 import './PubTop.css'
 
 export type PubTopSection = 'about' | 'insights' | 'help'
@@ -13,11 +15,14 @@ onNavigate?: (route: string) => void
 
 export function PubTop({ onSection, onNavigate }: PubTopProps = {}) {
 const { path } = useRoute()
+  const { preference, setPreference } = useTheme()
 // null = no tab highlighted (at top / hero / after clicking logo)
 const [activeSection, setActiveSection] = useState<PubTopSection | null>(null)
 const [dropdownOpen, setDropdownOpen] = useState(false)
 const [isMobile, setIsMobile] = useState(window.innerWidth <= 900)
 const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+const triggerRef = useRef<HTMLButtonElement>(null)
+const panelRef = useRef<HTMLDivElement>(null)
 // Prevents scroll spy from clearing the highlight right after a programmatic scroll
 const isProgrammatic = useRef(false)
 
@@ -97,15 +102,28 @@ useEffect(() => {
     if (!mobileMenuOpen) return
     const onDocClick = (e: MouseEvent) => {
     const target = e.target as Node
-    const btn = document.querySelector('.mobile-menu-btn')
-    const panel = document.querySelector('.mobile-menu-panel')
-    if (btn && !btn.contains(target) && panel && !panel.contains(target)) {
+    if (
+        triggerRef.current &&
+        !triggerRef.current.contains(target) &&
+        panelRef.current &&
+        !panelRef.current.contains(target)
+    ) {
         setMobileMenuOpen(false)
     }
     }
     window.addEventListener('click', onDocClick)
     return () => window.removeEventListener('click', onDocClick)
 }, [mobileMenuOpen])
+
+// Close mobile menu on Escape key
+useEffect(() => {
+    if (!mobileMenuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileMenuOpen])
 
 // Logo: scroll smoothly to top and clear the highlight
 const handleLogo = useCallback(() => {
@@ -254,6 +272,7 @@ return (
         <button
             type="button"
             className="mobile-menu-btn"
+            ref={triggerRef}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         >
@@ -281,82 +300,141 @@ return (
     </div>
 
     {isMobile && mobileMenuOpen && (
-        <div className="mobile-menu-panel">
-        <button
+        <div className="mobile-menu-panel" ref={panelRef}>
+          {/* Navigation section */}
+          <button
             type="button"
             className="mobile-menu-item"
             onClick={() => {
-            setMobileMenuOpen(false)
-            handleSection('about')
+              setMobileMenuOpen(false)
+              handleSection('about')
             }}
-        >
-            About Us
-        </button>
-        <button
+          >
+            <Icon name="info" size="sm" /> About Us
+          </button>
+          <button
             type="button"
             className="mobile-menu-item"
             onClick={() => {
-            setMobileMenuOpen(false)
-            handleSection('insights')
+              setMobileMenuOpen(false)
+              handleSection('insights')
             }}
-        >
-            Insights
-        </button>
-        <button
+          >
+            <Icon name="mega" size="sm" /> Insights
+          </button>
+          <button
             type="button"
             className="mobile-menu-item"
             onClick={() => {
-            setMobileMenuOpen(false)
-            handleSection('help')
+              setMobileMenuOpen(false)
+              handleSection('help')
             }}
-        >
-            Need Help?
-        </button>
-        <button
+          >
+            <Icon name="msg" size="sm" /> Need Help?
+          </button>
+          <button
             type="button"
             className="mobile-menu-item"
             onClick={() => {
-            setMobileMenuOpen(false)
-            navigate('student-sellers')
+              setMobileMenuOpen(false)
+              navigate('student-sellers')
             }}
-        >
-            Student Sellers
-        </button>
-        <button
+          >
+            <Icon name="user" size="sm" /> Student Sellers
+          </button>
+          <button
             type="button"
             className="mobile-menu-item"
             onClick={() => {
-            setMobileMenuOpen(false)
-            navigate('store')
+              setMobileMenuOpen(false)
+              navigate('store')
             }}
-        >
-            Official RTU Store
-        </button>
-        <div style={{ padding: '8px 16px', borderTop: '1px solid var(--line)', marginTop: 8, fontSize: 11, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Account
+          >
+            <Icon name="store" size="sm" /> Official RTU Store
+          </button>
+
+          {/* Divider + Account */}
+          <hr className="mobile-menu-divider" />
+          <button
+            type="button"
+            className="mobile-menu-item"
+            onClick={() => {
+              setMobileMenuOpen(false)
+              handleAuth('login')
+            }}
+          >
+            <Icon name="lock" size="sm" /> Sign in
+          </button>
+          <button
+            type="button"
+            className="mobile-menu-item"
+            onClick={() => {
+              setMobileMenuOpen(false)
+              handleAuth('register')
+            }}
+          >
+            <Icon name="user" size="sm" /> Create account
+          </button>
+
+          {/* Divider + Appearance */}
+          <hr className="mobile-menu-divider" />
+          <div className="mobile-menu-appearance">
+            <span className="mobile-menu-appearance-label">Appearance</span>
+            <div
+              className="mobile-menu-theme-segmented"
+              role="radiogroup"
+              aria-label="Appearance"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={preference === 'system'}
+                aria-label="System theme"
+                title="System theme"
+                className={`mobile-menu-theme-btn ${preference === 'system' ? 'active' : ''}`.trim()}
+                onClick={() => setPreference('system')}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x={2} y={7} width={20} height={12} rx={1} />
+                  <path d="M12 19v3" />
+                  <path d="M10 22h4" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={preference === 'light'}
+                aria-label="Light theme"
+                title="Light theme"
+                className={`mobile-menu-theme-btn ${preference === 'light' ? 'active' : ''}`.trim()}
+                onClick={() => setPreference('light')}
+              >
+                <Icon name="sun" size="sm" />
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={preference === 'dark'}
+                aria-label="Dark theme"
+                title="Dark theme"
+                className={`mobile-menu-theme-btn ${preference === 'dark' ? 'active' : ''}`.trim()}
+                onClick={() => setPreference('dark')}
+              >
+                <Icon name="moon" size="sm" />
+              </button>
+            </div>
+          </div>
         </div>
-        <button
-            type="button"
-            className="mobile-menu-item"
-            onClick={() => {
-            setMobileMenuOpen(false)
-            handleAuth('login')
-            }}
-        >
-            Sign in
-        </button>
-        <button
-            type="button"
-            className="mobile-menu-item"
-            onClick={() => {
-            setMobileMenuOpen(false)
-            handleAuth('register')
-            }}
-        >
-            Create account
-        </button>
-        </div>
-    )}
+      )}
     </header>
     )
 }
