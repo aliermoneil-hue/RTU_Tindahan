@@ -65,7 +65,7 @@ PREFIX = {
 # where the evidence is worth naming, appear here.
 DECIDED = {
     # --- performance and usability, measured ---------------------------------
-    "PF-01": ("implemented", "deployed page p95 0.70 s and API p95 0.63 s from a home connection; the campus has no Wi-Fi, so the pilot network is mobile data (SMART and TNT are the carriers reported usable inside) and those runs are still to be taken: `scripts/page_timing.py`; docs/PERFORMANCE.md"),
+    "PF-01": ("implemented", "the campus run exists as of 2026-12-02 (SMART, inside the campus, 13:40, ten cold loads): p50 2.30 s, p95 5.85 s, eight of ten inside three seconds \u2014 80% against a 95% bar, so not met at peak, while the same script on a home connection gives p50 0.54 s on the same assets, which puts the gap in the network and the hour. The page has since gone from ~553 KB to ~341 KB of shell plus width-limited photos (2026-12-02, fa6a021..8b8512d), so those figures describe a build that no longer exists: re-run on SMART and TNT before quoting PF-01. `scripts/page_timing.py`; docs/PERFORMANCE.md"),
     "PF-02": ("verified", "search p95 0.65 s and every filtered view under 0.8 s at 200 online users"),
     "PF-03": ("verified", "screening answers in about a second, and held content says so while it waits"),
     "PF-04": ("verified", "200 concurrent users sustained, zero failures, p95 0.63 s online and 2.73 s in a burst"),
