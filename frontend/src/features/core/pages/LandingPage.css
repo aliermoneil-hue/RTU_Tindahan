@@ -534,9 +534,7 @@
 .ld-cta {
   background: var(--navy);
   color: #fff;
-  padding-block: clamp(26px, 4vw, 44px);
-  padding-bottom: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-block: clamp(32px, 4vw, 48px);
 }
 
 .ld-cta-in {

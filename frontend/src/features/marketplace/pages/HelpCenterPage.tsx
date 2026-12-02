@@ -1079,9 +1079,9 @@ export function HelpCenterPage() {
                   </div>
                 )}
 
-                {currentSection.actions?.length && (
+                {currentSection.actions && currentSection.actions.length > 0 && (
                   <div className="hc-shortcuts" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-                    {currentSection.actions
+                    {currentSection.actions!
                       .filter((a) => !(a.staffOnly && !isStaffUser))
                       .map((action) => (
                         <button

@@ -49,6 +49,7 @@ import { ApiRequestError, apiFetch, getToken } from '@/common/api/client'
 import {
   API_ID_PREFIX,
   createListing,
+  fetchDecidedListings,
   fetchListings,
   fetchMyListings,
   mergeApiCatalogue,
@@ -640,6 +641,9 @@ interface TindahanContextValue {
   /** The signed-in member's own listings, any moderation state. */
   myListings: ApiListing[]
   refreshMyListings: () => Promise<void>
+  /** Approved or rejected listings a moderator has already decided on. */
+  decidedListings: ApiListing[]
+  refreshDecidedListings: () => Promise<void>
   /** Server-side requests: what I bought and what I sold. */
   apiOrders: ApiOrder[]
   refreshOrders: () => Promise<void>
@@ -1235,6 +1239,28 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Approved or rejected student listings for the Decided tab. Rows the
+  // screening rejected that nobody has confirmed or reversed yet stay in
+  // Waiting, so they are filtered out here and do not appear in both tabs.
+  const [decidedListings, setDecidedListings] = useState<ApiListing[]>([])
+  const refreshDecidedListings = useCallback(async () => {
+    if (!getToken() || !canModerate) return
+    try {
+      const rows = await fetchDecidedListings()
+      const filtered = rows.filter(
+        (dto) =>
+          !(
+            dto.moderation_status === 'rejected' &&
+            dto.screening?.verdict === 'rejected' &&
+            !dto.screening?.decision
+          ),
+      )
+      setDecidedListings(filtered)
+    } catch {
+      /* backend offline: leave the decided list as it was */
+    }
+  }, [canModerate])
+
   // -----------------------------------------------------------------------
   // Load the published catalogue from Django once per page load.
   //
@@ -1253,6 +1279,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         await Promise.allSettled([
           refreshListings(),
           refreshPendingListings(),
+          refreshDecidedListings(),
           refreshMyListings(),
           refreshOrders(),
           refreshConversations(),
@@ -1278,6 +1305,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     [
       refreshListings,
       refreshPendingListings,
+      refreshDecidedListings,
       refreshMyListings,
       refreshOrders,
       setOrderPaymentMethod,
@@ -1385,6 +1413,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       if (!signedIn) return
       void refreshMyListings()
       if (staff) void refreshPendingListings()
+      if (staff) void refreshDecidedListings()
     }, 30000)
     timers.push(forum, catalogue)
 
@@ -1417,6 +1446,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       void refreshMyTickets()
       if (staff) {
         void refreshPendingListings()
+        void refreshDecidedListings()
         void refreshStore()
       }
     }
@@ -1436,6 +1466,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     refreshNotifications,
     refreshOrders,
     refreshPendingListings,
+    refreshDecidedListings,
     refreshMyTickets,
     refreshStore,
     user,
@@ -1475,7 +1506,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           method: 'POST',
           body: decision === 'reject' ? { reason } : {},
         })
-        await Promise.all([refreshPendingListings(), refreshListings()])
+        await Promise.all([refreshPendingListings(), refreshDecidedListings(), refreshListings()])
         toast(
           decision === 'approve'
             ? 'Listing approved and published.'
@@ -9213,6 +9244,8 @@ const value = useMemo<TindahanContextValue>(
       pendingListings,
       myListings,
       refreshMyListings,
+      decidedListings,
+      refreshDecidedListings,
       apiOrders,
       refreshOrders,
       setOrderPaymentMethod,
@@ -9389,6 +9422,8 @@ const value = useMemo<TindahanContextValue>(
       pendingListings,
       myListings,
       refreshMyListings,
+      decidedListings,
+      refreshDecidedListings,
       apiOrders,
       refreshOrders,
       setOrderPaymentMethod,

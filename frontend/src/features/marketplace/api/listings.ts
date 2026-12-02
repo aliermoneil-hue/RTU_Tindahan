@@ -72,6 +72,8 @@ export interface ApiListing {
   created_at: string
   seller_name: string
   seller_email: string
+  rejection_reason?: string
+  published_at?: string | null
   photos: ApiPhoto[]
   variants: ApiVariant[]
   /** Staff responses only: what the screening said, and how sure it was. */
@@ -255,6 +257,23 @@ export async function fetchListings(maxPages = 5): Promise<ApiListing[]> {
 }
 
 /**
+ * Approved or rejected student listings for the Decided tab. Official Store
+ * items are excluded so only student submissions that a moderator decided on
+ * appear here.
+ */
+export async function fetchDecidedListings(maxPages = 5): Promise<ApiListing[]> {
+  const collected: ApiListing[] = []
+  let path: string | null = '/listings/?status=approved,rejected&official=false&ordering=newest'
+
+  for (let page = 0; page < maxPages && path; page += 1) {
+    const data: ApiPage<ApiListing> = await apiFetch<ApiPage<ApiListing>>(path)
+    collected.push(...(data.results ?? []))
+    path = data.next ? pathFromNextUrl(data.next) : null
+  }
+  return collected
+}
+
+/**
  * The signed-in member's own listings, whatever their moderation state.
  *
  * The bare `/listings/` call is the marketplace and returns published items
@@ -408,6 +427,45 @@ export async function createListing(input: NewListingInput): Promise<ApiListing>
   })
 
   return apiUpload<ApiListing>('/listings/', form)
+}
+
+/**
+ * Patch a listing the caller owns (title, price, quantity, status, etc.).
+ * Returns the updated listing. The caller should call refreshListings() and
+ * refreshMyListings() after a successful edit.
+ */
+export async function updateListing(
+  slug: string,
+  patch: Partial<
+    Pick<
+      ApiListing,
+      | 'title'
+      | 'description'
+      | 'category'
+      | 'listing_type'
+      | 'condition'
+      | 'price'
+      | 'quantity'
+      | 'meetup_place'
+      | 'fulfillment'
+      | 'availability_status'
+    >
+  >,
+): Promise<ApiListing> {
+  return apiFetch<ApiListing>(`/listings/${encodeURIComponent(slug)}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+}
+
+/**
+ * Delete a listing the caller owns. The caller should call
+ * refreshListings() and refreshMyListings() afterward.
+ */
+export async function deleteListing(slug: string): Promise<void> {
+  await apiFetch<void>(`/listings/${encodeURIComponent(slug)}/`, {
+    method: 'DELETE',
+  })
 }
 
 // ---------------------------------------------------------------------------
