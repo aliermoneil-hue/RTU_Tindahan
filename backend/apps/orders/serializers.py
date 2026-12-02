@@ -81,7 +81,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
     def _contact_for_other_party(self, obj, party):
         """OT-07: a phone number is shown to the other party only while the order
-        is Accepted.
+        is Accepted or Ready for Meet-up.
 
         Before a seller answers there is no meet-up to arrange, so the number
         would be handed out for nothing; after the sale it has no business
@@ -92,7 +92,7 @@ class OrderSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if not (user and user.is_authenticated):
             return None
-        if obj.status != Order.Status.ACCEPTED:
+        if obj.status not in {Order.Status.ACCEPTED, Order.Status.READY}:
             return None
         if party is None or user.id == party.id:
             return None

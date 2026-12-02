@@ -653,7 +653,7 @@ interface TindahanContextValue {
   /** Seller side: accept, decline or complete. Buyer side: cancel. */
   actOnOrder: (
     reference: string,
-    status: 'accepted' | 'declined' | 'completed' | 'cancelled',
+    status: 'accepted' | 'ready' | 'declined' | 'completed' | 'cancelled',
   ) => Promise<boolean>
   /** OT-10: this side confirms the meet-up; the order completes when both have. */
   confirmHandover: (reference: string) => Promise<boolean>
@@ -9160,12 +9160,20 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const actOnOrder = useCallback(
     async (
       reference: string,
-      status: 'accepted' | 'declined' | 'completed' | 'cancelled',
+      status: 'accepted' | 'ready' | 'declined' | 'completed' | 'cancelled',
     ): Promise<boolean> => {
       try {
         await transitionApiOrder(reference, status)
         await refreshOrders()
-        toast(`Order ${reference} is now ${status}.`)
+        // Say it the way the screen says it: "ready" alone reads like an error.
+        const said: Record<string, string> = {
+          accepted: 'accepted',
+          ready: 'ready for meet-up',
+          declined: 'declined',
+          completed: 'completed',
+          cancelled: 'cancelled',
+        }
+        toast(`Order ${reference} is now ${said[status] ?? status}.`)
         return true
       } catch (err) {
         toast(

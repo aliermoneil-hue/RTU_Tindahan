@@ -8,8 +8,13 @@ class Order(models.Model):
     """One buyer's request to one seller, for one or more of their listings."""
 
     class Status(models.TextChoices):
+        # OT-03: Pending, Accepted, Ready for Meet-up, Completed, Declined,
+        # Cancelled. "Ready" is the step between agreeing and meeting: the
+        # seller has packed or set the item aside and the two have fixed a place
+        # and a time, which is a different thing to "I will sell it to you".
         REQUESTED = "requested", "Requested"
         ACCEPTED = "accepted", "Accepted"
+        READY = "ready", "Ready for meet-up"
         DECLINED = "declined", "Declined"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
@@ -57,6 +62,12 @@ class Order(models.Model):
     meetup_time = models.CharField(max_length=40, blank=True)
     note = models.TextField(blank=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+    # The unit leaves the listing when the seller accepts, not when the two
+    # confirm the handover. Without this a seller could accept the same last
+    # laptop for three buyers and only find out at the meet-up. Stamped so a
+    # cancellation puts it back exactly once, and so an order accepted before
+    # this rule existed still completes without decrementing twice.
+    stock_held_at = models.DateTimeField(null=True, blank=True)
     # OT-12: when this request stops waiting for an answer. Set at creation from
     # ORDER_REQUEST_TTL_HOURS; null means the clock is switched off.
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
@@ -83,7 +94,7 @@ class Order(models.Model):
         None means either nobody has confirmed yet on an order that is not at the
         handover stage, or both have and it is completed.
         """
-        if self.status != self.Status.ACCEPTED:
+        if self.status not in {self.Status.ACCEPTED, self.Status.READY}:
             return None
         if self.seller_confirmed_at and not self.buyer_confirmed_at:
             return "buyer"
@@ -100,7 +111,16 @@ class Order(models.Model):
 
     @property
     def is_open(self):
-        return self.status in {self.Status.REQUESTED, self.Status.ACCEPTED}
+        return self.status in {
+            self.Status.REQUESTED,
+            self.Status.ACCEPTED,
+            self.Status.READY,
+        }
+
+    @property
+    def stock_held(self) -> bool:
+        """True while this order is holding units out of its listings."""
+        return self.stock_held_at is not None
 
 
 class OrderLine(models.Model):

@@ -129,7 +129,7 @@ export interface OrderRecord {
   id: string
   title: string
   total: number
-  status: 'Awaiting seller' | 'Meetup set' | 'Completed' | 'Cancelled'
+  status: 'Awaiting seller' | 'Meetup set' | 'Ready for meet-up' | 'Completed' | 'Cancelled'
   tab: 'Active' | 'Completed' | 'Cancelled'
   seller: string
   when: string

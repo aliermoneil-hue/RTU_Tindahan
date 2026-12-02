@@ -684,6 +684,29 @@ useEffect(() => {
                 </button>
               </>
             ) : order.status === 'accepted' ? (
+              <div className="row wrap" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    void actOnOrder(order.reference, 'ready')
+                  }}
+                >
+                  Ready for meet-up
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    setOpenMenuId(null)
+                    void actOnOrder(order.reference, 'completed')
+                  }}
+                >
+                  Mark completed
+                </button>
+              </div>
+            ) : order.status === 'ready' ? (
               <button
                 type="button"
                 className="btn sm"
@@ -1050,7 +1073,7 @@ useEffect(() => {
                         className={`pill ${
                           order.status === 'requested'
                             ? 'yellow'
-                            : order.status === 'accepted'
+                            : order.status === 'accepted' || order.status === 'ready'
                               ? 'green'
                               : order.status === 'completed'
                                 ? 'navy'
@@ -1080,6 +1103,15 @@ useEffect(() => {
                       {order.status === 'accepted' && (
                         <button
                           type="button"
+                          className="btn ghost sm"
+                          onClick={() => void actOnOrder(order.reference, 'ready')}
+                        >
+                          Ready for meet-up
+                        </button>
+                      )}
+                      {(order.status === 'accepted' || order.status === 'ready') && (
+                        <button
+                          type="button"
                           className={`btn sm ${order.awaiting_confirmation === 'seller' ? '' : 'ghost'}`.trim()}
                           onClick={() => void actOnOrder(order.reference, 'completed')}
                         >
@@ -1088,7 +1120,7 @@ useEffect(() => {
                             : 'I handed the item over'}
                         </button>
                       )}
-                      {order.status === 'accepted' && order.awaiting_confirmation === 'buyer' && (
+                      {order.status === 'ready' && order.awaiting_confirmation === 'buyer' && (
                         <span className="pill">Waiting for the buyer to confirm</span>
                       )}
                     </div>
@@ -2459,7 +2491,9 @@ function SalesHistoryCard({
   orders: ApiOrder[]
   sellerEmail: string
 }) {
-  const [status, setStatus] = useState<'all' | 'requested' | 'accepted' | 'completed' | 'cancelled' | 'declined'>('all')
+  const [status, setStatus] = useState<
+    'all' | 'requested' | 'accepted' | 'ready' | 'completed' | 'cancelled' | 'declined'
+  >('all')
   const [statusOpen, setStatusOpen] = useState(false)
   const statusRef = useRef<HTMLDivElement>(null)
   const statusMenuRef = useRef<HTMLDivElement>(null)
@@ -2797,6 +2831,7 @@ function SalesHistoryCard({
     switch (st) {
       case 'requested': return 'yellow'
       case 'accepted': return 'green'
+      case 'ready': return 'green'
       case 'completed': return 'navy'
       case 'cancelled':
       case 'declined': return 'red'
@@ -2840,7 +2875,7 @@ function SalesHistoryCard({
             }}
           >
             <span className="sales-status-label">
-              {status === 'all' ? 'All' : status === 'requested' ? 'Requested' : status === 'accepted' ? 'Accepted' : status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : 'Declined'}
+              {status === 'all' ? 'All' : status === 'requested' ? 'Requested' : status === 'accepted' ? 'Accepted' : status === 'ready' ? 'Ready for meet-up' : status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : 'Declined'}
             </span>
             <Icon name="chev" size="sm" className={`sales-status-chev ${statusOpen ? 'open' : ''}`.trim()} />
           </button>
@@ -2860,6 +2895,7 @@ function SalesHistoryCard({
               {[
                 { value: 'all', label: 'All' },
                 { value: 'requested', label: 'Requested' },
+                { value: 'ready', label: 'Ready for meet-up' },
                 { value: 'accepted', label: 'Accepted' },
                 { value: 'completed', label: 'Completed' },
                 { value: 'cancelled', label: 'Cancelled' },

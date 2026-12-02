@@ -778,9 +778,11 @@ class TwoSidedCompletionTests(APITestCase):
         self.assertEqual(self.order.status, Order.Status.ACCEPTED)
         self.assertIsNotNone(self.order.seller_confirmed_at)
         self.assertIsNone(self.order.buyer_confirmed_at)
-        # No stock has moved: nothing was sold yet.
+        # The unit left the listing when the seller accepted (OT-03/OT-04), and
+        # nothing is sold yet: `sold_count` moves only when both confirm.
         self.listing.refresh_from_db()
-        self.assertEqual(self.listing.quantity, 3)
+        self.assertEqual(self.listing.quantity, 2)
+        self.assertEqual(self.listing.sold_count, 0)
 
     def test_the_buyer_alone_leaves_it_accepted(self):
         self.accept()

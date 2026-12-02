@@ -261,7 +261,7 @@ export function OrdersPage() {
                     className={`pill ${
                       order.status === 'requested'
                         ? 'yellow'
-                        : order.status === 'accepted'
+                        : order.status === 'accepted' || order.status === 'ready'
                           ? 'green'
                           : order.status === 'completed'
                             ? 'navy'
@@ -293,7 +293,7 @@ export function OrdersPage() {
                     <a
                       className="pill green"
                       href={`tel:${order.seller_contact}`}
-                      title="Shared while the order is accepted"
+                      title="Shared while the order is open"
                     >
                       {order.seller_contact}
                     </a>
@@ -310,15 +310,17 @@ export function OrdersPage() {
                   >
                     Message
                   </button>
-                  {order.status === 'accepted' && order.awaiting_confirmation === 'buyer' && (
+                  {(order.status === 'accepted' || order.status === 'ready') &&
+                    order.awaiting_confirmation === 'buyer' && (
                     <span className="pill yellow">
                       The seller says you met — confirm to finish
                     </span>
                   )}
-                  {order.status === 'accepted' && order.awaiting_confirmation === 'seller' && (
+                  {(order.status === 'accepted' || order.status === 'ready') &&
+                    order.awaiting_confirmation === 'seller' && (
                     <span className="pill">Waiting for the seller to confirm</span>
                   )}
-                  {order.status === 'accepted' && (
+                  {(order.status === 'accepted' || order.status === 'ready') && (
                     <button
                       type="button"
                       className={`btn sm ${order.awaiting_confirmation === 'buyer' ? '' : 'ghost'}`.trim()}

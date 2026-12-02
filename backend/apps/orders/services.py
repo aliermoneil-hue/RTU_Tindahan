@@ -20,13 +20,59 @@ from .models import Order, OrderLine
 # separated so a seller can never play the buyer and vice versa.
 SELLER_TRANSITIONS = {
     Order.Status.REQUESTED: {Order.Status.ACCEPTED, Order.Status.DECLINED},
-    Order.Status.ACCEPTED: {Order.Status.COMPLETED},
+    Order.Status.ACCEPTED: {Order.Status.READY, Order.Status.COMPLETED},
+    Order.Status.READY: {Order.Status.COMPLETED},
 }
 BUYER_TRANSITIONS = {
     Order.Status.REQUESTED: {Order.Status.CANCELLED},
     Order.Status.ACCEPTED: {Order.Status.CANCELLED},
+    Order.Status.READY: {Order.Status.CANCELLED},
 }
-SELLER_ACTIONS = {Order.Status.ACCEPTED, Order.Status.DECLINED, Order.Status.COMPLETED}
+SELLER_ACTIONS = {
+    Order.Status.ACCEPTED,
+    Order.Status.READY,
+    Order.Status.DECLINED,
+    Order.Status.COMPLETED,
+}
+
+
+def _hold_stock(order, now):
+    """Take the units out of their listings when the seller accepts.
+
+    Accepting used to promise nothing: the stock only left the listing when both
+    sides confirmed the handover, so a seller with one laptop could accept three
+    buyers and only discover the problem at the meet-up. The quantity moves now,
+    at the moment the promise is made, and `stock_held_at` records that it did.
+
+    Raises when the units are gone — a second acceptance of the last one is a
+    refusal the seller can act on (decline, or apologise), not a silent oversell.
+    """
+    for line in order.lines.select_related("listing"):
+        listing = Listing.objects.select_for_update().get(pk=line.listing_id)
+        if listing.quantity < line.quantity:
+            raise ValidationError(
+                f"Only {listing.quantity} of {listing.title} left, so this "
+                f"order cannot be accepted."
+            )
+        listing.quantity -= line.quantity
+        if listing.quantity == 0:
+            listing.availability_status = Listing.AvailabilityStatus.SOLD
+        listing.save(update_fields=["quantity", "availability_status"])
+    order.stock_held_at = now
+
+
+def _release_stock(order):
+    """Put held units back — on a decline, or a cancel after acceptance."""
+    for line in order.lines.select_related("listing"):
+        listing = Listing.objects.select_for_update().get(pk=line.listing_id)
+        listing.quantity = (listing.quantity or 0) + line.quantity
+        if (
+            listing.availability_status == Listing.AvailabilityStatus.SOLD
+            and listing.quantity > 0
+        ):
+            listing.availability_status = Listing.AvailabilityStatus.AVAILABLE
+        listing.save(update_fields=["quantity", "availability_status"])
+    order.stock_held_at = None
 
 
 def _next_reference(day):
@@ -237,7 +283,7 @@ def confirm_handover(order, *, by):
         raise ValidationError("This is not your order.")
     if order.status == Order.Status.COMPLETED:
         raise ValidationError("This order is already completed.")
-    if order.status != Order.Status.ACCEPTED:
+    if order.status not in {Order.Status.ACCEPTED, Order.Status.READY}:
         raise ValidationError("Confirm the handover after the request is accepted.")
 
     with transaction.atomic():
@@ -251,10 +297,13 @@ def confirm_handover(order, *, by):
 
         both = bool(locked.seller_confirmed_at and locked.buyer_confirmed_at)
         if both:
-            # The sale is real: the stock leaves the listing, once.
+            # The sale is real. The quantity normally left the listing when the
+            # seller accepted; an order accepted before that rule existed still
+            # has it, so take it here — but never twice.
             for line in locked.lines.select_related("listing"):
                 listing = Listing.objects.select_for_update().get(pk=line.listing_id)
-                listing.quantity = max(0, listing.quantity - line.quantity)
+                if not locked.stock_held:
+                    listing.quantity = max(0, listing.quantity - line.quantity)
                 listing.sold_count = (listing.sold_count or 0) + line.quantity
                 if listing.quantity == 0:
                     listing.availability_status = Listing.AvailabilityStatus.SOLD
@@ -339,21 +388,20 @@ def change_order_status(order, new_status, *, by):
 
     with transaction.atomic():
         locked = Order.objects.select_for_update().get(pk=order.pk)
-        if new_status == Order.Status.COMPLETED:
-            # The sale is real now: the stock leaves the listing.
-            for line in locked.lines.select_related("listing"):
-                listing = Listing.objects.select_for_update().get(pk=line.listing_id)
-                listing.quantity = max(0, listing.quantity - line.quantity)
-                listing.sold_count = (listing.sold_count or 0) + line.quantity
-                if listing.quantity == 0:
-                    listing.availability_status = Listing.AvailabilityStatus.SOLD
-                listing.save(
-                    update_fields=["quantity", "sold_count", "availability_status"]
-                )
+        now = timezone.now()
+        # Completing never reaches this block: it is confirm_handover's business,
+        # because it takes both sides.
+        if new_status == Order.Status.ACCEPTED and not locked.stock_held:
+            # The promise is made now, so the units leave the listing now.
+            _hold_stock(locked, now)
+        elif new_status in {Order.Status.DECLINED, Order.Status.CANCELLED} and locked.stock_held:
+            _release_stock(locked)
         locked.status = new_status
-        if new_status in {Order.Status.ACCEPTED, Order.Status.DECLINED, Order.Status.COMPLETED}:
-            locked.decided_at = timezone.now()
-        locked.save(update_fields=["status", "decided_at", "updated_at"])
+        if new_status in {Order.Status.ACCEPTED, Order.Status.DECLINED}:
+            locked.decided_at = now
+        locked.save(
+            update_fields=["status", "decided_at", "updated_at", "stock_held_at"]
+        )
 
     if is_seller:
         notify(

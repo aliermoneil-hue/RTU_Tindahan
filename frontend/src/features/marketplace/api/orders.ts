@@ -25,6 +25,7 @@ export interface ApiOrderLine {
 export type ApiOrderStatus =
   | 'requested'
   | 'accepted'
+  | 'ready'
   | 'declined'
   | 'completed'
   | 'cancelled'
@@ -35,7 +36,7 @@ export interface ApiOrder {
   buyer: number
   buyer_name: string
   buyer_email: string
-  /** OT-07: present only while the order is Accepted, and only for the other party. */
+  /** OT-07: present only while the order is Accepted or Ready for Meet-up, and only for the other party. */
   buyer_contact: string | null
   seller: number
   seller_name: string
@@ -142,13 +143,15 @@ export function orderStatusFromApi(row: ApiOrder): {
   tab: OrderRecord['tab']
 } {
   const status: OrderRecord['status'] =
-    row.status === 'accepted'
-      ? 'Meetup set'
-      : row.status === 'completed'
-        ? 'Completed'
-        : row.status === 'requested'
-          ? 'Awaiting seller'
-          : 'Cancelled'
+    row.status === 'ready'
+      ? 'Ready for meet-up'
+      : row.status === 'accepted'
+        ? 'Meetup set'
+        : row.status === 'completed'
+          ? 'Completed'
+          : row.status === 'requested'
+            ? 'Awaiting seller'
+            : 'Cancelled'
   const tab: OrderRecord['tab'] =
     row.status === 'completed'
       ? 'Completed'
