@@ -13,7 +13,7 @@
   overflow: hidden;
   will-change: transform, opacity;
   /* Starts fully opaque so it covers the screen immediately when BrandLoader
-     mounts — no white flash between pre-splash and loader. */
+     mounts - no white flash between pre-splash and loader. */
   opacity: 1;
 }
 
@@ -79,7 +79,7 @@
 /* Mobile: hide the low garland (stage takes most vertical space),
    scale the top/bottom garlands so flags stay readable.
    GSAP animates .bl-bunting (translateY/opacity) via inline styles,
-   so scale lives on the inner .bl-bunting-scale div — no conflict. */
+   so scale lives on the inner .bl-bunting-scale div - no conflict. */
 @media (max-width: 640px) {
   .brand-loader-overlay .bl-bunting--low {
     display: none;

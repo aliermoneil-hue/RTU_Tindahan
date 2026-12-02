@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CALENDAR POPOVER — shared date-range picker (Sales + Sales history cards)
+   CALENDAR POPOVER - shared date-range picker (Sales + Sales history cards)
    Rendered via createPortal to document.body with position: fixed so no
    parent card, container, or footer can clip it. Positioned dynamically by
    the component based on available viewport space.
@@ -47,7 +47,7 @@
 }
 
 /* ---------- Calendar popover (positioned via inline style = fixed) ---------- */
-/* Rendered via createPortal to document.body — target this class directly,
+/* Rendered via createPortal to document.body - target this class directly,
    never scoped inside .card / .sales-card / .sales-history-card. */
 .sales-cal-popover {
   position: fixed;
@@ -374,6 +374,11 @@
   font-weight: 700;
   border-radius: 8px;
   position: relative;
+}
+:root[data-theme='dark'] .sales-cal-day.is-start,
+:root[data-theme='dark'] .sales-cal-day.is-end {
+  background: var(--yellow);
+  color: var(--yellow-ink);
 }
 .sales-cal-day.is-start.is-end {
   border-radius: 8px;

@@ -93,7 +93,7 @@ export function BrowsePage() {
           (p.svcType || '') +
           ' ' +
           // BD-01: the seller's own description is searchable too. Without it
-          // "blue" never matched an item listed as "Upuan — Kulay blue at
+          // "blue" never matched an item listed as "Upuan - Kulay blue at
           // orange", which read as the search bar being broken.
           (p.desc || '') +
           ' ' +
@@ -632,7 +632,7 @@ export function BrowsePage() {
             </div>
           </div>
 
-      {/* Seller type tabs — single non-wrapping row on mobile */}
+      {/* Seller type tabs - single non-wrapping row on mobile */}
       <div
         className={`tabs mobile-seller-tabs`}
         role="tablist"
@@ -715,7 +715,7 @@ export function BrowsePage() {
 
       {/* Main two-column browse layout */}
       <div className="bgrid">
-        {/* Inline filter sidebar — hidden on mobile (< 768px), use bottom sheet instead */}
+        {/* Inline filter sidebar - hidden on mobile (< 768px), use bottom sheet instead */}
         <aside className="card stack">
             <b>Category</b>
             {allCats.map((c) => {
@@ -972,7 +972,7 @@ export function BrowsePage() {
         </div>
       </div>
 
-      {/* Mobile bottom sheet filter drawer — portaled, always mounted on mobile */}
+      {/* Mobile bottom sheet filter drawer - portaled, always mounted on mobile */}
       {isMobile && (
         <>
           {createPortal(

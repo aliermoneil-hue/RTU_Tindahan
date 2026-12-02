@@ -3,7 +3,7 @@ import { apiFetch, getToken, setToken } from '@/common/api/client'
 import type { User } from '@/common/types'
 
 /**
- * AUTH CONTEXT — the Django backend is the source of truth
+ * AUTH CONTEXT - the Django backend is the source of truth
  * ------------------------------------------------------------
  * Replaced the prototype's offline authentication. Now:
  *

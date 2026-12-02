@@ -34,7 +34,7 @@ export function PrivacyPage() {
         <Section title="What we never do with it">
           No advertising, no tracking, no selling. The only outside service is the screening step:
           when you post a listing or a forum post, its <b>text</b> is sent to a language model to
-          check it against the posting guideline — no email, no name, no number, no photo. If the
+          check it against the posting guideline, no email, no name, no number, no photo. If the
           model is down, a local rules check answers and nothing leaves the server.
         </Section>
 
@@ -47,7 +47,7 @@ export function PrivacyPage() {
 
         <Section title="How long we keep it">
           Finished orders and their reviews: two years, then purged on a schedule. Read
-          notifications: 90 days. Requests that are still open are never purged — a live obligation
+          notifications: 90 days. Requests that are still open are never purged, a live obligation
           is not housekeeping. Sign-ins end after 30 minutes of no activity or 14 days.
         </Section>
 
@@ -56,8 +56,8 @@ export function PrivacyPage() {
           if you have no listings or store tickets it is removed; if other people rely on your
           history, the account is deactivated and your name, email, contact number and photo are
           scrubbed, so nobody keeps your data but the record stays honest. To object to how your data
-          is used, or to complain, contact the capstone's data protection contact — the project
-          adviser — or the National Privacy Commission.
+          is used, or to complain, contact the capstone's data protection contact, the project
+          adviser, or the National Privacy Commission.
         </Section>
 
         <p className="small muted" style={{ margin: 0 }}>

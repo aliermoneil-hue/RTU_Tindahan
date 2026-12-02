@@ -125,7 +125,7 @@ export function AppLayout({ user, activePath, children }: AppLayoutProps) {
         onMenuClick={() => setIsMobileMenuOpen((prev) => !prev)}
         onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
       />
-      {/* Mobile-only click-outside backdrop — renders only when drawer is open (< 768px) */}
+      {/* Mobile-only click-outside backdrop - renders only when drawer is open (< 768px) */}
       {isMobileMenuOpen && (
         <div
           className="mobile-backdrop"

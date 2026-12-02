@@ -197,7 +197,7 @@
 }
 
 /* ==========================================================================
-   INCOMING ORDERS — unified card + segmented Open / Past toggle
+   INCOMING ORDERS - unified card + segmented Open / Past toggle
    ========================================================================== */
 .shop-req-card {
   display: flex;
@@ -747,7 +747,7 @@
 }
 
 /* ==========================================================================
-   PRODUCT LIST — clean 6-column grid (Official RTU Store products & Your listings)
+   PRODUCT LIST - clean 6-column grid (Official RTU Store products & Your listings)
    ========================================================================== */
 .shop-prod-card {
   display: flex;
@@ -1294,7 +1294,7 @@
   padding: 0 16px;
 }
 
-/* Filter row: 3-column grid — Status left, period bar center, Select dates right */
+/* Filter row: 3-column grid - Status left, period bar center, Select dates right */
 .sales-history-filters {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

@@ -10,7 +10,7 @@
   box-sizing: border-box;
 }
 
-/* Top clearance for guest Product Detail pages only — clears the sticky
+/* Top clearance for guest Product Detail pages only - clears the sticky
    PubTop navbar + scalloped awning strip so breadcrumbs are fully visible.
    Skips when .pdp-shell is inside AppLayout's .page-content-shell (logged-in
    view), which handles its own offset via --header-offset. */
@@ -37,7 +37,7 @@
   margin-bottom: 14px;
 }
 
-/* Go back button — compact pill style */
+/* Go back button - compact pill style */
 .back-btn {
   display: inline-flex;
   align-items: center;

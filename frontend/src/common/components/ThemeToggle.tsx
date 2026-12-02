@@ -30,7 +30,7 @@ const OPTIONS: { id: ThemeOptId; title: string; subtitle: string }[] = [
 ]
 
 /**
- * THEME TOGGLE — Appearance popover
+ * THEME TOGGLE - Appearance popover
  * Trigger button shows the current preference icon; clicking opens a popover
  * with System / Light / Dark options. Closes on selection, outside click, or Escape.
  */

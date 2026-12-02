@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { apiDownload, ApiRequestError } from '@/common/api/client'
 import { fetchOutbox, outboxExportPath, type ApiOutboxMessage } from '../../api/store'
+import { useTindahan } from '../../context/TindahanContext'
+import './AdminSubpages.css'
 
 /**
  * EM-06: the Official Store's outbox, as the office reads it.
  *
- * Every row here is a message the system *prepared*, never one it sent — EM-05
+ * Every row here is a message the system *prepared*, never one it sent - EM-05
  * keeps the sending switch off until the IT Office decides. That is why the
  * screen says "prepared" rather than "sent", and why there is no resend button:
  * this is a record to read, preview and hand to whoever needs it as a file.
  */
 export function OutboxPage() {
+  const { isStaffUser } = useTindahan()
+
   const [rows, setRows] = useState<ApiOutboxMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -75,69 +80,98 @@ export function OutboxPage() {
     return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
   }
 
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div className="card stack" style={{ gap: 6 }}>
-        <div className="row between wrap">
-          <div>
-            <b>Email outbox</b>
-            <p className="small muted" style={{ margin: 0 }}>
-              Messages the store prepared for students and for the office. Nothing here has been
-              sent — sending stays switched off until the IT Office decides, so this is the record
-              of what would go out.
-            </p>
-          </div>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => void download()}>
-            <Icon name="dl" size="sm" /> {busy ? 'Preparing…' : 'Download JSON'}
-          </button>
-        </div>
+  if (!isStaffUser) {
+    return (
+      <div className="card stack">
+        <b>This page is for RTU staff accounts only.</b>
+      </div>
+    )
+  }
 
-        <div className="row wrap" style={{ gap: 10 }}>
-          <label className="small" style={{ gap: 4 }}>
-            Audience
-            <select
-              className="input"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as typeof kind)}
-            >
-              <option value="all">Everyone</option>
-              <option value="student">Students</option>
-              <option value="staff">Office staff</option>
-            </select>
-          </label>
-          <label className="small" style={{ gap: 4 }}>
-            State
-            <select
-              className="input"
-              value={state}
-              onChange={(e) => setState(e.target.value as typeof state)}
-            >
-              <option value="all">Both</option>
-              <option value="prepared">Prepared</option>
-              <option value="skipped">Skipped</option>
-            </select>
-          </label>
-          <span className="pill">{rows.length} message{rows.length === 1 ? '' : 's'}</span>
+  return (
+    <div className="adm-subpage">
+      <div className="adm-sub-head">
+        <div>
+          <span className="eyebrow">STAFF · EMAIL OUTBOX</span>
+          <h1>Email outbox</h1>
+          <p className="small muted">
+            Messages the store prepared for students and for the office. Nothing here has been
+            sent - sending stays switched off until the IT Office decides, so this is the record
+            of what would go out.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn sm"
+          disabled={busy}
+          onClick={() => void download()}
+        >
+          <Icon name="dl" size="sm" /> {busy ? 'Preparing…' : 'Download JSON'}
+        </button>
+      </div>
+
+      {error && (
+        <p className="adm-sub-alert" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="card adm-outbox-filters">
+        <div className="field">
+          <label htmlFor="adm-outbox-kind">Audience</label>
+          <SelectDropdown
+            id="adm-outbox-kind"
+            value={kind}
+            options={[
+              { label: 'Everyone', value: 'all' },
+              { label: 'Students', value: 'student' },
+              { label: 'Office staff', value: 'staff' },
+            ]}
+            onChange={(val) => setKind(val as typeof kind)}
+            aria-label="Outbox audience filter"
+            portal
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="adm-outbox-state">State</label>
+          <SelectDropdown
+            id="adm-outbox-state"
+            value={state}
+            options={[
+              { label: 'Both', value: 'all' },
+              { label: 'Prepared', value: 'prepared' },
+              { label: 'Skipped', value: 'skipped' },
+            ]}
+            onChange={(val) => setState(val as typeof state)}
+            aria-label="Outbox state filter"
+            portal
+          />
+        </div>
+        <div className="adm-outbox-count">
+          <span className="adm-outbox-badge tnum">
+            {rows.length} message{rows.length === 1 ? '' : 's'}
+          </span>
           {loading && <span className="tiny muted">Loading…</span>}
         </div>
-
-        {error && (
-          <p className="small" role="alert" style={{ color: 'var(--red)', margin: 0 }}>
-            {error}
-          </p>
-        )}
       </div>
 
       <div className="stack" style={{ gap: 8 }}>
         {rows.map((m) => {
           const open = openId === m.id
           return (
-            <div key={m.id} className="card stack" style={{ gap: 8 }}>
+            <div key={m.id} className="adm-sub-item-card" style={{ gap: 8 }}>
               <button
                 type="button"
                 className="row between wrap"
                 aria-expanded={open}
-                style={{ background: 'none', border: 0, textAlign: 'left', cursor: 'pointer', gap: 8 }}
+                style={{
+                  background: 'none',
+                  border: 0,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  gap: 8,
+                  width: '100%',
+                }}
                 onClick={() => setOpenId(open ? null : m.id)}
               >
                 <span className="stack" style={{ gap: 2, minWidth: 0 }}>
@@ -161,27 +195,17 @@ export function OutboxPage() {
                     <span className="tiny muted">To:</span>
                     {m.recipients.length ? (
                       m.recipients.map((r) => (
-                        <span key={r} className="pill">
-                          {r}
-                        </span>
+                        <span key={r} className="pill">{r}</span>
                       ))
                     ) : (
-                      <span className="pill yellow">No address — skipped</span>
+                      <span className="pill yellow">No address - skipped</span>
                     )}
                   </div>
-                  <pre
-                    className="small"
-                    style={{
-                      whiteSpace: 'pre-wrap',
-                      margin: 0,
-                      padding: 12,
-                      background: 'var(--soft)',
-                      borderRadius: 8,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {m.body}
-                  </pre>
+                  <div className="adm-sub-quote">
+                    <pre className="small" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                      {m.body}
+                    </pre>
+                  </div>
                   {m.note && <p className="tiny muted" style={{ margin: 0 }}>{m.note}</p>}
                   <p className="tiny muted" style={{ margin: 0 }}>
                     Prepared, not sent. The sending switch is off by design (EM-05).
@@ -193,9 +217,10 @@ export function OutboxPage() {
         })}
 
         {!loading && !rows.length && (
-          <div className="card stack">
-            <p className="small muted" style={{ margin: 0 }}>
-              Nothing in the outbox yet. It fills as tickets change status and as stock runs low.
+          <div className="adm-sub-empty">
+            <b>Nothing in the outbox yet.</b>
+            <p className="small muted">
+              It fills as tickets change status and as stock runs low.
             </p>
           </div>
         )}

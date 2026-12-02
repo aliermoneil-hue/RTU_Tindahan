@@ -4,7 +4,7 @@ import { Banderitas } from "@/common/components/Banderitas"
 import "./BrandLoader.css";
 
 /**
- * TUNING CONFIG — Adjust all BrandLoader timings from this single object.
+ * TUNING CONFIG - Adjust all BrandLoader timings from this single object.
  * All durations are in seconds; thresholds are in milliseconds.
  */
 export const LOADER_TIMING = {
@@ -114,12 +114,12 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
   const buildCompletedRef = useRef<boolean>(false);
   const exitStartedRef = useRef<boolean>(false);
   const isLoadingRef = useRef<boolean>(isLoading);
-  /** Recorded the moment shouldRender becomes true — used to compute elapsed load time. */
+  /** Recorded the moment shouldRender becomes true - used to compute elapsed load time. */
   const loadStartMsRef = useRef<number>(0);
   /** True on the very first render. On initial mount with isLoading=true we skip
    * the anti-flicker delay so the brand loader always shows on a fresh page load. */
   const initialMountRef = useRef(true);
-  /** Prop refs — updated via effects so the build effect (which depends only on
+  /** Prop refs - updated via effects so the build effect (which depends only on
    * shouldRender) always reads the latest props without re-running. */
   const variantRef = useRef<BrandLoaderVariant>(variant);
   const onExitedRef = useRef<(() => void) | undefined>(onExited);
@@ -144,7 +144,7 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
   }, [timeScale]);
 
   // 1. Anti-flicker gate: don't mount overlay if loading finishes in < 150ms.
-  // On initial mount with isLoading=true we show immediately — a full page reload
+  // On initial mount with isLoading=true we show immediately - a full page reload
   // should always play the brand intro. When `immediate` is true (login flow) we
   // also bypass the delay so fast logins don't delay or skip the animation.
   // Subsequent loading states (route changes, data refetches) still get the
@@ -297,7 +297,7 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
   useLayoutEffect(() => {
     if (!shouldRender || !overlayRef.current) return;
 
-    // Resolve variant once for this run — never re-resolve on prop changes.
+    // Resolve variant once for this run - never re-resolve on prop changes.
     const currentVariant =
       variantRef.current !== "auto"
         ? variantRef.current
@@ -621,7 +621,7 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
       } else if (buildTlRef.current) {
         accelerateToFinish(buildTlRef.current);
       } else {
-        // No timeline exists — force the exit immediately so we never
+        // No timeline exists - force the exit immediately so we never
         // leave the user staring at a blank navy overlay.
         runExit(adaptiveExitSecRef.current);
       }

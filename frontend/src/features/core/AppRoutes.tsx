@@ -74,12 +74,20 @@ import adminBaoStockIco from '@/assets/icons/admin-baostock.ico'
 import adminTransactionsIco from '@/assets/icons/admin-transactions.ico'
 import adminForumReportsIco from '@/assets/icons/admin-forum-reports.ico'
 import adminStaffIco from '@/assets/icons/admin-staff.ico'
+import adminAppealsIco from '@/assets/icons/admin-appeals.ico'
+import adminMessageReportsIco from '@/assets/icons/admin-message-reports.ico'
+import adminOutboxIco from '@/assets/icons/admin-outbox.ico'
+import adminCategoriesIco from '@/assets/icons/admin-categories.ico'
+import adminScreeningRulesIco from '@/assets/icons/admin-screening-rules.ico'
 import topbarMessagesIco from '@/assets/icons/topbar-messages.ico'
 import topbarCartIco from '@/assets/icons/topbar-cart.ico'
 import topbarFavoritesIco from '@/assets/icons/topbar-favorites.ico'
 import topbarProfileIco from '@/assets/icons/topbar-profile.ico'
 import signInIco from '@/assets/icons/sign-in.ico'
 import signUpIco from '@/assets/icons/sign-up.ico'
+import communityPrivacyIco from '@/assets/icons/community-privacy.ico'
+import communityAppealIco from '@/assets/icons/community-appeal.ico'
+import communityReportIco from '@/assets/icons/community-report.ico'
 
 /** Maps each signed-in route path to its .ico favicon. */
 const PAGE_FAVICONS: Record<string, string> = {
@@ -99,6 +107,11 @@ const PAGE_FAVICONS: Record<string, string> = {
   baostock: adminBaoStockIco,
   transactions: adminTransactionsIco,
   'forum-reports': adminForumReportsIco,
+  appeals: adminAppealsIco,
+  'message-reports': adminMessageReportsIco,
+  outbox: adminOutboxIco,
+  categories: adminCategoriesIco,
+  'screening-rules': adminScreeningRulesIco,
   staff: adminStaffIco,
   messages: topbarMessagesIco,
   cart: topbarCartIco,
@@ -107,6 +120,9 @@ const PAGE_FAVICONS: Record<string, string> = {
   login: signInIco,
   register: signUpIco,
   'forgot-password': signInIco,
+  privacy: communityPrivacyIco,
+  appeal: communityAppealIco,
+  report: communityReportIco,
 }
 
 /** Held only while a page's chunk downloads; the layout above is already up. */
@@ -137,7 +153,7 @@ const FAVICON_ALIASES: Record<string, string> = {
   confirm: 'orders',
   'help-center': 'help',
   verify: 'register',
-
+  'msgreports': 'message-reports',
 }
 
 function renderActiveRoute(path: string, user: { email: string; role: string } | null) {
@@ -252,6 +268,9 @@ function renderActiveRoute(path: string, user: { email: string; role: string } |
         <PrivacyPage />
       </div>
     )
+  }
+  if (path === 'appeal') {
+    return <AppealPage />
   }
   // Lian's guest product view: a visitor may open a listing read-only, and the
   // API answers the detail call without a token for a published row.
@@ -374,7 +393,7 @@ export function AppRoutes() {
             <AppLayout user={user} activePath={activePage}>
               <Suspense fallback={<PageLoading />}>{renderActiveRoute(path, user)}</Suspense>
             </AppLayout>
-          ) : path === 'login' || path === 'register' || path === 'verify' || path === 'forgot-password' ? (
+          ) : path === 'login' || path === 'register' || path === 'verify' || path === 'forgot-password' || path === 'appeal' ? (
             <Suspense fallback={<PageLoading />}>{renderActiveRoute(path, user)}</Suspense>
           ) : (
             <PublicLayout>

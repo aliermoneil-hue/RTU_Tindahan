@@ -66,7 +66,6 @@ const FAQ: { q: string; a: string }[] = [
 ]
 
 export function LandingPage() {
-  const [popup, setPopup] = useState<'guidelines' | 'policy' | null>(null)
   const [lockedPopup, setLockedPopup] = useState<{ route: string; title: string } | null>(null)
 
   // Close the locked-tile pop-up on Escape
@@ -93,7 +92,7 @@ export function LandingPage() {
         if (!cancelled) setStats(data)
       } catch (err) {
         // Log instead of silently hiding so a mis-wired URL or CORS issue is
-        // visible in DevTools rather than showing "—" / 0.
+        // visible in DevTools rather than showing "-" / 0.
         console.error('[LandingPage] Failed to fetch public stats:', err)
       } finally {
         if (!cancelled) setStatsLoading(false)
@@ -288,7 +287,7 @@ export function LandingPage() {
               <span className="ld-ic"><Icon name="tag" /></span>
               <div>
                 <div className="tnum ld-num" aria-label="Listings on sale now">
-                  {statsLoading ? '—' : String(stats?.listings_on_sale ?? allOnSale.length)}
+                  {statsLoading ? '-' : String(stats?.listings_on_sale ?? allOnSale.length)}
                 </div>
                 <span className="small muted">listings on sale now</span>
               </div>
@@ -297,7 +296,7 @@ export function LandingPage() {
               <span className="ld-ic"><Icon name="check" /></span>
               <div>
                 <div className="tnum ld-num" aria-label="Completed campus pickups">
-                  {statsLoading ? '—' : String(stats?.completed_pickups ?? 0)}
+                  {statsLoading ? '-' : String(stats?.completed_pickups ?? 0)}
                 </div>
                 <span className="small muted">completed campus pickups</span>
               </div>
@@ -396,10 +395,10 @@ export function LandingPage() {
               <button className="btn ghost" onClick={() => navigate('register')}>
                 <Icon name="key" size="sm" /> Need help verifying?
               </button>
-              <button className="btn ghost" onClick={() => setPopup('guidelines')}>
+              <button className="btn ghost" onClick={() => navigate('help?section=guidelines')}>
                 <Icon name="note" size="sm" /> Community guidelines
               </button>
-              <button className="btn ghost" onClick={() => setPopup('policy')}>
+              <button className="btn ghost" onClick={() => navigate('help?section=guidelines')}>
                 <Icon name="flag" size="sm" /> Prohibited items policy
               </button>
               <p className="tiny muted">After you sign in, you can message sellers and the Official RTU Store from Messages.</p>
@@ -421,45 +420,6 @@ export function LandingPage() {
           </div>
         </div>
       </section>
-
-      {/* ---------- POPUP: GUIDELINES / POLICY (same style as Sign in to continue) ---------- */}
-      {popup && (
-        <div className="popup-overlay" onClick={() => setPopup(null)}>
-          <div className="popup-box" onClick={(e) => e.stopPropagation()}>
-            <div className="row" style={{ gap: 8, marginBottom: 16 }}>
-              <Icon name={popup === 'guidelines' ? 'note' : 'flag'} size="sm" />
-              <span style={{ fontWeight: 600, color: 'var(--ink)' }}>
-                {popup === 'guidelines' ? 'Community Guidelines' : 'Prohibited Items Policy'}
-              </span>
-            </div>
-            <ul className="small muted" style={{ lineHeight: 1.55, marginBottom: 20, paddingLeft: 20 }}>
-              {popup === 'guidelines' ? (
-                <>
-                  <li>Be honest about what you sell, including its condition.</li>
-                  <li>Meet only at visible spots inside Pasig Campus.</li>
-                  <li>Pay in person. RTU Tindahan never handles money or delivery.</li>
-                  <li>No exam answers, vaping products, medicines, resale tickets or weapons.</li>
-                  <li>Treat every student and staff member with respect.</li>
-                </>
-              ) : (
-                <>
-                  <li>Exam answers, test papers and similar material</li>
-                  <li>Medicines, supplements and regulated health products</li>
-                  <li>Vaping products and tobacco</li>
-                  <li>Tickets sold above face value</li>
-                  <li>Weapons and dangerous items</li>
-                  <li>Anything that cannot be handed over safely on campus</li>
-                </>
-              )}
-            </ul>
-            <div style={{ display: 'flex', flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" onClick={() => setPopup(null)}>
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ---------- POPUP: SIGN IN TO CONTINUE (locked tiles) ---------- */}
       {lockedPopup && (

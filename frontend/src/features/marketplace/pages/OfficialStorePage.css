@@ -11,7 +11,7 @@
 }
 
 /* ==========================================================================
-   OFFICIAL RTU STORE — mobile category dropdown (shares .orders-tab-dropdown styles from prototype.css)
+   OFFICIAL RTU STORE - mobile category dropdown (shares .orders-tab-dropdown styles from prototype.css)
    Desktop (> 768px): pill tabs unchanged; mobile dropdown hidden.
    Mobile (<= 768px): pill tabs hidden; custom dropdown shown full-width.
    ========================================================================== */
@@ -33,7 +33,7 @@
 }
 
 /* ==========================================================================
-   OFFICIAL RTU STORE — mobile 2-column product grid (matches BrowsePage)
+   OFFICIAL RTU STORE - mobile 2-column product grid (matches BrowsePage)
    Desktop (> 768px) untouched; prototype.css .pgrid keeps auto-fill columns.
    Uses !important to beat global prototype.css .pgrid rules.
    ========================================================================== */

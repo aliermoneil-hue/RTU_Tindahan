@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VERIFY / REGISTER PAGE — three-step sign up, split layout matching prototype
+   VERIFY / REGISTER PAGE - three-step sign up, split layout matching prototype
    Left panel (navy): logo, headline, progress steps, note
    Right panel (light bg): step counter, form
    ========================================================================== */
@@ -8,12 +8,13 @@
 .split.rev .l {
   background: var(--navy);
   color: #fff;
-  padding: clamp(110px, 15vw, 250px) clamp(20px, 5vw, 64px);
+  padding: clamp(50px, 6.5vh, 72px) clamp(24px, 4vw, 56px) clamp(24px, 3.5vh, 40px);
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
   overflow: hidden;
+  clip-path: inset(0);
   position: relative;
 }
 
@@ -35,9 +36,9 @@
 
 /* Logo image in left panel (desktop) */
 .split.rev .l .logo-img {
-  height: 72px;
+  height: clamp(68px, 9vh, 88px);
   width: auto;
-  border-radius: 8px;
+  max-height: none;
   flex: none;
   display: block;
 }
@@ -151,14 +152,16 @@
   }
   .verify-page.split .l {
     justify-content: flex-start;
-    padding: clamp(64px, 8vh, 88px) clamp(24px, 4vw, 56px) clamp(24px, 3vh, 36px);
+    padding: clamp(50px, 6.5vh, 72px) clamp(24px, 4vw, 56px) clamp(24px, 3.5vh, 40px);
     gap: clamp(14px, 2vh, 20px);
   }
   .verify-page.split.rev .l .logo {
     margin-bottom: 4px;
   }
   .verify-page.split.rev .l .logo-img {
-    height: clamp(50px, 6.5vh, 66px);
+    height: clamp(68px, 9vh, 88px);
+    width: auto;
+    max-height: none;
   }
   .verify-page.split.rev .l h1 {
     font-size: clamp(26px, 2.8vw, 38px);
@@ -188,9 +191,35 @@
     align-items: center;
   }
   .verify-page .verify-signin-prompt {
-    margin-top: 14px;
-    text-align: center;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 16px;
     width: 100%;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+    text-align: center;
+  }
+  .verify-page .verify-signin-prompt .link {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--blue);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  .verify-page .verify-signin-prompt .link:hover {
+    text-decoration: underline;
+  }
+  :root[data-theme='dark'] .verify-page .verify-signin-prompt .link {
+    color: var(--yellow);
+  }
+  :root[data-theme='dark'] .verify-page .verify-signin-prompt .link:hover {
+    color: #f4b63a;
   }
 }
 
@@ -218,7 +247,7 @@
     min-height: auto;
     background: var(--navy);
     color: #fff;
-    padding: 44px 20px 50px;
+    padding: clamp(36px, 5vh, 56px) 20px 50px;
     gap: 10px;
     display: flex;
     flex-direction: column;
@@ -246,8 +275,9 @@
   }
 
   .verify-page.split.rev > .l .logo-img {
-    height: 46px;
+    height: clamp(54px, 7.5dvh, 70px);
     width: auto;
+    max-height: none;
     z-index: 2;
     display: block;
   }
@@ -364,25 +394,34 @@
   /* Sign-in prompt below the card */
   .verify-page .verify-signin-prompt {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: center;
     gap: 6px;
     width: 100%;
-    margin-top: 14px;
+    margin-top: 16px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
     text-align: center;
-    font-size: 14px;
-    color: var(--ink);
   }
 
   .verify-page .verify-signin-prompt .link {
-    color: var(--blue);
+    font-size: 13px;
     font-weight: 600;
-    padding: 0;
+    line-height: 1.4;
+    color: var(--blue);
     background: none;
-    border: none;
+    border: 0;
+    padding: 0;
     cursor: pointer;
+  }
+  .verify-page .verify-signin-prompt .link:hover {
+    text-decoration: underline;
   }
   :root[data-theme='dark'] .verify-page .verify-signin-prompt .link {
     color: var(--yellow);
+  }
+  :root[data-theme='dark'] .verify-page .verify-signin-prompt .link:hover {
+    color: #f4b63a;
   }
 }

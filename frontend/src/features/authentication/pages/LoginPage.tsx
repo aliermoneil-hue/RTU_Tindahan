@@ -137,7 +137,6 @@ export function LoginPage() {
   const [lock, setLock] = useState<{ kind: 'cooldown' | 'restricted'; until: number } | null>(null)
   const [attemptsLeft, setAttemptsLeft] = useState<number | null>(null)
   const [nextPenalty, setNextPenalty] = useState<string | null>(null)
-  const [popup, setPopup] = useState<'guidelines' | 'policy' | null>(null)
   const loginStartRef = useRef<number>(0)
   const lockTimerRef = useRef<number>(0)
 
@@ -258,7 +257,7 @@ export function LoginPage() {
   }
 
   const handleGuidelines = () => {
-    setPopup('guidelines')
+    navigate('help?section=guidelines')
   }
 
   // Remaining seconds for the active lock (0 when none).
@@ -268,7 +267,7 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <div className="split">
-        {/* Left Brand Panel — deep navy */}
+        {/* Left Brand Panel - deep navy */}
         <div className="brand-panel l" style={{ position: 'relative' }}>
           <Banderitas variant="canopy" opacity={0.88} />
           <button className="logo lockup" type="button" onClick={() => navigate('/')} style={{ position: 'relative', zIndex: 2, alignSelf: 'center' }}>
@@ -295,7 +294,7 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Right Auth Form Panel — soft background */}
+        {/* Right Auth Form Panel - soft background */}
         <div className="auth-panel r">
           <div className="login-r-col">
             <LoginForm
@@ -312,7 +311,7 @@ export function LoginPage() {
             />
             <div className="login-footer-links">
               <span className="login-footer-pair">
-                <button type="button" className="link" onClick={() => navigate('forgot-password')}>
+                <button type="button" className="link" onClick={() => navigate('register')}>
                   Need help verifying?
                 </button>
                 <span className="login-link-dot" aria-hidden="true">·</span>
@@ -338,29 +337,6 @@ export function LoginPage() {
         </div>
       </div>
 
-      {/* Popup: Community Guidelines — same as LandingPage */}
-      {popup === 'guidelines' && (
-        <div className="popup-overlay" onClick={() => setPopup(null)}>
-          <div className="popup-box" onClick={(e) => e.stopPropagation()}>
-            <div className="row" style={{ gap: 8, marginBottom: 16 }}>
-              <Icon name="note" size="sm" />
-              <span style={{ fontWeight: 600, color: 'var(--ink)' }}>Community Guidelines</span>
-            </div>
-            <ul className="small muted" style={{ lineHeight: 1.55, marginBottom: 20, paddingLeft: 20 }}>
-              <li>Be honest about what you sell, including its condition.</li>
-              <li>Meet only at visible spots inside Pasig Campus.</li>
-              <li>Pay in person. RTU Tindahan never handles money or delivery.</li>
-              <li>No exam answers, vaping products, medicines, resale tickets or weapons.</li>
-              <li>Treat every student and staff member with respect.</li>
-            </ul>
-            <div style={{ display: 'flex', flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" onClick={() => setPopup(null)}>
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-/* HERO SLIDESHOW — live top-selling products (was prototype .car, .car-slide, .car-cap) */
+/* HERO SLIDESHOW - live top-selling products (was prototype .car, .car-slide, .car-cap) */
 .car {
   position: relative;
   border-radius: 20px;
@@ -223,7 +223,7 @@
   color: var(--muted);
 }
 
-/* Slide colours (gradients) — removed; real product photos provide the colour */
+/* Slide colours (gradients) - removed; real product photos provide the colour */
 
 /* Mobile */
 @media (max-width: 640px) {

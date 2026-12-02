@@ -88,7 +88,7 @@ export function JsonBackupCard({ isAdmin }: { isAdmin: boolean }) {
       <div>
         <b>JSON backup, import and reset (PX-06)</b>
         <p className="small muted" style={{ margin: 0 }}>
-          The content as one JSON file — listings, threads, orders, reviews, tickets and
+          The content as one JSON file, listings, threads, orders, reviews, tickets and
           settings. Accounts are named in it so a restored listing keeps its seller, but no
           password travels in this file; credentials live in the database backup above.
         </p>

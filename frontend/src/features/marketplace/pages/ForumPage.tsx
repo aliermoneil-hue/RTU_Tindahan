@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
+import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { REACTS, TOPICS, ago, peso, priceLabel, stamp } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
@@ -261,7 +262,7 @@ export function ForumPage() {
         </button>
       </div>
 
-      {/* "Create post" popup modal / bottom sheet — portaled to document.body */}
+      {/* "Create post" popup modal / bottom sheet - portaled to document.body */}
       {createPostOpen && createPortal(
           <div
             className="create-post-modal"
@@ -274,7 +275,7 @@ export function ForumPage() {
               className="create-post-shell"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Drag handle pill — visible only on mobile <= 768px */}
+              {/* Drag handle pill - visible only on mobile <= 768px */}
               <div className="forum-sheet-handle" aria-hidden="true" />
 
               {/* Fixed header */}
@@ -372,11 +373,11 @@ export function ForumPage() {
                     <div className="row wrap small" style={{ gap: 10 }}>
                       <label className="small" style={{ gap: 4 }}>
                         Selling on
-                        <input
+                        <DatePicker
                           className="input"
-                          type="date"
                           value={eventDate}
-                          onChange={(e) => setEventDate(e.target.value)}
+                          onChange={(v) => setEventDate(v)}
+                          aria-label="Selling date"
                         />
                       </label>
                       <label className="small" style={{ gap: 4 }}>

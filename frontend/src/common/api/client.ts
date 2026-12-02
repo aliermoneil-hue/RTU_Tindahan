@@ -100,7 +100,7 @@ async function parse<T>(response: Response): Promise<T> {
         ? ((data as { code: string }).code)
         : undefined
 
-    // SE-05: the session ended while it was open — idle for half an hour, or the
+    // SE-05: the session ended while it was open - idle for half an hour, or the
     // token aged out. The stored token will never work again, so it goes now and
     // the app is told, rather than every later request failing one at a time.
     if (response.status === 401 && (code === 'session_idle' || code === 'token_expired')) {
@@ -175,7 +175,7 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; filename:
 }
 
 /**
- * POST multipart/form-data — used for anything carrying a file, such as a
+ * POST multipart/form-data - used for anything carrying a file, such as a
  * listing with photos. The browser sets the Content-Type (with its boundary),
  * so this must not set it by hand.
  */

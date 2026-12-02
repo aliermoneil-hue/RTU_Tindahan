@@ -18,6 +18,7 @@ export function StaffToolsPage() {
     openModal,
     setDraft,
     setListStep,
+    pendingListings,
   } = useTindahan()
 
   const [annTitle, setAnnTitle] = useState('')
@@ -32,7 +33,7 @@ export function StaffToolsPage() {
   }
 
   const members = db.accounts.filter((a) => a.role !== 'moderator')
-  const waiting = db.flags.filter((f) => f.state === 'open').length
+  const waiting = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
   const storeReq = db.txn.filter(
     (t) =>
       t.type === 'official' &&
@@ -242,7 +243,7 @@ export function StaffToolsPage() {
           >
             <b>Reset this browser's copy</b>
             <p className="small">
-              Deletes the demo snapshot saved in this browser only — it does not touch the
+              Deletes the demo snapshot saved in this browser only - it does not touch the
               server. The server-side reset is in the card above.
             </p>
             <button

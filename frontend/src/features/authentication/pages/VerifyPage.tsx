@@ -80,7 +80,7 @@ export function VerifyPage() {
         <div className="verify-r-col">
           <VerifyForm onStep3Complete={handleStep3Complete} onStepChange={setStep} />
           <div className="verify-signin-prompt">
-            Already have an account?{' '}
+            <span>Already have an account?</span>
             <button type="button" className="link" onClick={() => navigate('login')}>
               Sign in
             </button>

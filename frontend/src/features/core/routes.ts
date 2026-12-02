@@ -48,26 +48,26 @@ export const APP_PAGES: PageInfo[] = [
     about: 'Website user manual, pickup/delivery rules, policies, and frequently asked questions.' },
   { path: 'moderation', title: 'Listing approval', icon: 'shield', section: 'ADMIN', backend: 'available',
     about: 'Staff review of new listings.' },
-  { path: 'users', title: 'Users and audit', icon: 'user', section: 'ADMIN', backend: 'available',
-    about: 'Account management and the audit log.' },
-  { path: 'baoorders', title: 'Store orders', icon: 'bag', section: 'ADMIN', backend: 'available',
-    about: 'BAU Official RTU Store tickets, face-to-face entry, order sheet, and email outbox.' },
-  { path: 'baostock', title: 'Store inventory', icon: 'tag', section: 'ADMIN', backend: 'available',
-    about: 'BAU Official RTU Store stock ledger, item types, windows/limits, and daily count.' },
-  { path: 'transactions', title: 'Transactions', icon: 'bag', section: 'ADMIN', backend: 'available',
-    about: 'Completed pickups and CSV export.' },
   { path: 'forum-reports', title: 'Forum Reports', icon: 'flag', section: 'ADMIN', backend: 'available',
     about: 'Reported forum posts.' },
-  { path: 'outbox', title: 'Email outbox', icon: 'msg', section: 'ADMIN', backend: 'available',
-    about: 'The store messages the system prepared, to preview and export. Office Staff only.' },
-  { path: 'categories', title: 'Categories', icon: 'tag', section: 'ADMIN', backend: 'available',
-    about: 'The marketplace categories a seller picks from. Administrator only.' },
-  { path: 'screening-rules', title: 'Screening rules', icon: 'shield', section: 'ADMIN', backend: 'available',
-    about: 'The phrases the automatic check looks for; an administrator keeps them current.' },
   { path: 'message-reports', title: 'Message reports', icon: 'chat', section: 'ADMIN', backend: 'available',
     about: 'Reported conversations: only the reported message is shown to a moderator.' },
   { path: 'appeals', title: 'Appeals', icon: 'flag', section: 'ADMIN', backend: 'available',
     about: 'Appeals against a rejected listing, a removed post or comment, or a suspended account.' },
+  { path: 'baoorders', title: 'Store orders', icon: 'bag', section: 'ADMIN', backend: 'available',
+    about: 'BAU Official RTU Store tickets, face-to-face entry, order sheet, and email outbox.' },
+  { path: 'baostock', title: 'Store inventory', icon: 'tag', section: 'ADMIN', backend: 'available',
+    about: 'BAU Official RTU Store stock ledger, item types, windows/limits, and daily count.' },
+  { path: 'outbox', title: 'Email outbox', icon: 'msg', section: 'ADMIN', backend: 'available',
+    about: 'The store messages the system prepared, to preview and export. Office Staff only.' },
+  { path: 'transactions', title: 'Transactions', icon: 'bag', section: 'ADMIN', backend: 'available',
+    about: 'Completed pickups and CSV export.' },
+  { path: 'users', title: 'Users and audit', icon: 'user', section: 'ADMIN', backend: 'available',
+    about: 'Account management and the audit log.' },
+  { path: 'categories', title: 'Categories', icon: 'tag', section: 'ADMIN', backend: 'available',
+    about: 'The marketplace categories a seller picks from. Administrator only.' },
+  { path: 'screening-rules', title: 'Screening rules', icon: 'shield', section: 'ADMIN', backend: 'available',
+    about: 'The phrases the automatic check looks for; an administrator keeps them current.' },
   { path: 'staff', title: 'Staff tools', icon: 'edit', section: 'ADMIN', backend: 'available',
     about: 'Backup, restore and other staff utilities.' },
   // Pages reached from the top bar (not in the sidebar):
@@ -89,5 +89,5 @@ export function findPage(path: string): PageInfo | undefined {
 
 /** Staff roles see the ADMIN group in the sidebar (same rule as the prototype's moderator). */
 export function canSeeAdmin(role: Role): boolean {
-  return role === 'moderator' || role === 'administrator'
+  return role === 'office_staff' || role === 'moderator' || role === 'administrator'
 }

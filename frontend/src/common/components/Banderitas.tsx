@@ -18,9 +18,9 @@ interface BanderitasProps {
   compact?: boolean
 }
 
-/** Brand colors for dark (navy) surfaces — cream flag pops on dark. */
+/** Brand colors for dark (navy) surfaces - cream flag pops on dark. */
 const DARK_SURFACE_COLORS = ['#f4b63a', '#c84b4b', '#2563eb', '#fffaf0']
-/** Brand colors for light/white surfaces — navy flag replaces cream so no white-on-white. */
+/** Brand colors for light/white surfaces - navy flag replaces cream so no white-on-white. */
 const LIGHT_SURFACE_COLORS = ['#f4b63a', '#c84b4b', '#2563eb', '#1a2f57']
 
 /** Irregular header strands: 1400px tile rendered twice for a 2800px repeat.

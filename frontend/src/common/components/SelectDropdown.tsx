@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react'
 import { Icon } from './Icon'
 import './SelectDropdown.css'
 
@@ -28,6 +28,7 @@ export function SelectDropdown({
   const [highlightIdx, setHighlightIdx] = useState(-1)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const [menuPos, setMenuPos] = useState<{
     left: number
     width: number
@@ -52,13 +53,11 @@ export function SelectDropdown({
     const spaceBelow = window.innerHeight - rect.bottom
     const flipUp = spaceBelow < 220 && rect.top > spaceBelow
     setMenuPos({
-      left: rect.left,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
       width: rect.width,
       top: flipUp ? 'auto' : `${rect.bottom + 6}px`,
       bottom: flipUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
-      maxHeight: flipUp
-        ? Math.min(240, Math.max(40, rect.top - 16))
-        : Math.min(240, Math.max(40, window.innerHeight - rect.bottom - 16)),
+      maxHeight: 260,
     })
   }, [])
 
@@ -66,11 +65,10 @@ export function SelectDropdown({
   useEffect(() => {
     if (!open) return
     const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node
       if (
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node) &&
-        menuRef.current &&
-        !menuRef.current.contains(e.target as Node)
+        !wrapRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
       ) {
         close()
       }
@@ -100,9 +98,12 @@ export function SelectDropdown({
         close()
       }
     }
-    const handleScroll = () => {
+    const handleScroll = (e: Event) => {
       if (portal) {
-        positionMenu()
+        if (menuRef.current && menuRef.current.contains(e.target as Node)) {
+          return
+        }
+        close()
       } else {
         close()
       }
@@ -118,6 +119,15 @@ export function SelectDropdown({
       window.removeEventListener('scroll', handleScroll, true)
     }
   }, [open, options, value, onChange, close, highlightIdx, portal, positionMenu])
+
+  // Position portaled menu synchronously before first paint (no (0,0) flash).
+  useLayoutEffect(() => {
+    if (!open || !portal) return
+    positionMenu()
+    return () => {
+      setMenuPos(null)
+    }
+  }, [open, portal, positionMenu])
 
   const handleTriggerClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
@@ -142,26 +152,37 @@ export function SelectDropdown({
   const menu = (
     <div
       ref={menuRef}
-      className={`select-dropdown-menu ${open ? 'open' : ''}`.trim()}
+      className={`select-dropdown-menu ${portal ? 'select-dropdown-menu--portal' : ''} ${open ? 'open' : ''}`.trim()}
       role="listbox"
       aria-label={ariaLabel}
       aria-hidden={false}
       style={
-        portal && menuPos
-          ? {
-              position: 'fixed',
-              zIndex: 2000,
-              right: 'auto',
-              left: menuPos.left,
-              width: menuPos.width,
-              minWidth: 0,
-              maxWidth: menuPos.width,
-              boxSizing: 'border-box',
-              top: menuPos.top,
-              bottom: menuPos.bottom,
-              maxHeight: menuPos.maxHeight,
-              overflowY: 'auto',
-            }
+        portal
+          ? menuPos
+            ? {
+                position: 'fixed',
+                zIndex: 1200,
+                right: 'auto',
+                left: menuPos.left,
+                width: menuPos.width,
+                minWidth: 0,
+                maxWidth: menuPos.width,
+                boxSizing: 'border-box',
+                top: menuPos.top,
+                bottom: menuPos.bottom,
+                maxHeight: menuPos.maxHeight,
+                overflowY: 'auto',
+                visibility: 'visible',
+              }
+            : {
+                position: 'fixed',
+                zIndex: 1200,
+                right: 'auto',
+                left: -9999,
+                top: -9999,
+                visibility: 'hidden',
+                pointerEvents: 'none',
+              }
           : undefined
       }
     >
@@ -187,6 +208,7 @@ export function SelectDropdown({
 
   return (
     <div
+      ref={wrapRef}
       className={`select-dropdown-wrap ${className}`}
       style={{ position: 'relative', minWidth: 0 }}
     >

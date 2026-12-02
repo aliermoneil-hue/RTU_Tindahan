@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { ApiRequestError } from '@/common/api/client'
 import {
   createCategory,
@@ -8,17 +9,21 @@ import {
   updateCategory,
   type ApiCategory,
 } from '../../api/listings'
+import { useTindahan } from '../../context/TindahanContext'
+import './AdminSubpages.css'
 
 /**
  * AD-03 and MN-02: the marketplace's categories, managed from the panel.
  *
  * The screen is administrator-only because the endpoint is: every write here is
  * refused for a moderator, a member or a visitor, and the server is the one
- * saying no. A category that still holds listings cannot be deleted — the API
+ * saying no. A category that still holds listings cannot be deleted - the API
  * refuses it and this screen offers "turn it off" instead, because a listing
  * must never lose its place.
  */
 export function CategoriesPage() {
+  const { isStaffUser } = useTindahan()
+
   const [rows, setRows] = useState<ApiCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -105,68 +110,85 @@ export function CategoriesPage() {
 
   const topLevel = rows.filter((r) => r.parent === null)
 
+  if (!isStaffUser) {
+    return (
+      <div className="card stack">
+        <b>This page is for RTU staff accounts only.</b>
+      </div>
+    )
+  }
+
   return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div className="card stack" style={{ gap: 4 }}>
-        <b>Marketplace categories</b>
-        <p className="small muted" style={{ margin: 0 }}>
-          What a seller picks from when they post. Changes take effect at once — no deploy. Turning
-          a category off stops new listings choosing it and keeps the ones already there where they
-          are.
-        </p>
+    <div className="adm-subpage">
+      <div className="adm-sub-head">
+        <div>
+          <span className="eyebrow">STAFF · CATEGORIES</span>
+          <h1>Marketplace categories</h1>
+          <p className="small muted">
+            What a seller picks from when they post. Changes take effect at once - no deploy.
+            Turning a category off stops new listings choosing it and keeps the ones already there
+            where they are.
+          </p>
+        </div>
       </div>
 
-      <div className="card stack" style={{ gap: 10 }}>
+      {error && (
+        <p className="adm-sub-alert" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="card stack adm-sub-item-card" style={{ gap: 10 }}>
         <b className="small">Add a category</b>
-        <div className="row wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
-          <label className="small" style={{ gap: 4 }}>
-            Name
+        <div className="adm-cat-add-grid">
+          <div className="field">
+            <label htmlFor="adm-cat-name">Name</label>
             <input
               className="input"
+              id="adm-cat-name"
               value={name}
               placeholder="Sports equipment"
               onChange={(e) => setName(e.target.value)}
             />
-          </label>
-          <label className="small" style={{ gap: 4 }}>
-            Parent (optional)
-            <select
-              className="input"
+          </div>
+          <div className="field">
+            <label htmlFor="adm-cat-parent">Parent (optional)</label>
+            <SelectDropdown
+              id="adm-cat-parent"
               value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-            >
-              <option value="">Top level</option>
-              {topLevel.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="small" style={{ gap: 4 }}>
-            Order
+              options={[
+                { label: 'Top level', value: '' },
+                ...topLevel.map((c) => ({ label: c.name, value: String(c.id) })),
+              ]}
+              onChange={(val) => setParentId(String(val))}
+              aria-label="Parent category"
+              portal
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="adm-cat-order">Order</label>
             <input
               className="input"
+              id="adm-cat-order"
               type="number"
               min={0}
               value={sortOrder}
               placeholder="0"
-              style={{ width: 90 }}
               onChange={(e) => setSortOrder(e.target.value)}
             />
-          </label>
-          <button type="button" className="btn" disabled={busy} onClick={() => void add()}>
+          </div>
+          <button
+            type="button"
+            className="btn adm-cat-add-btn"
+            disabled={busy}
+            onClick={() => void add()}
+          >
             <Icon name="plus" size="sm" /> Add
           </button>
         </div>
-        {error && (
-          <p className="small" role="alert" style={{ color: 'var(--red)', margin: 0 }}>
-            {error}
-          </p>
-        )}
       </div>
 
-      <div className="card stack" style={{ gap: 8 }}>
+      <div className="card stack adm-sub-item-card" style={{ gap: 8 }}>
         <div className="row between wrap">
           <b className="small">
             {rows.length} categor{rows.length === 1 ? 'y' : 'ies'}
@@ -175,13 +197,12 @@ export function CategoriesPage() {
         </div>
 
         {rows.map((c) => (
-          <div key={c.id} className="row between wrap" style={{ gap: 8, padding: '6px 0' }}>
-            <div className="row wrap" style={{ gap: 8, minWidth: 0 }}>
+          <div key={c.id} className="adm-sub-cat-row">
+            <div className="adm-sub-cat-main">
               <input
-                className="input"
+                className="input adm-cat-name-input"
                 defaultValue={c.name}
                 aria-label={`Name of ${c.name}`}
-                style={{ maxWidth: 240 }}
                 onBlur={(e) => {
                   const next = e.target.value.trim()
                   if (next && next !== c.name) void patch(c.slug, { name: next })
@@ -193,7 +214,7 @@ export function CategoriesPage() {
               </span>
               {!c.is_active && <span className="pill yellow">Off</span>}
             </div>
-            <div className="row wrap" style={{ gap: 6 }}>
+            <div className="adm-sub-cat-actions">
               <label className="small row" style={{ gap: 4 }}>
                 Order
                 <input
@@ -202,7 +223,6 @@ export function CategoriesPage() {
                   min={0}
                   defaultValue={c.sort_order}
                   aria-label={`Order of ${c.name}`}
-                  style={{ width: 80 }}
                   onBlur={(e) => {
                     const next = Number(e.target.value)
                     if (Number.isFinite(next) && next !== c.sort_order)

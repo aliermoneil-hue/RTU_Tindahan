@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef, useCallback, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
+import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { playSuccess } from '@/common/sounds'
 import {
@@ -31,6 +34,7 @@ export function StoreInventoryPage() {
     baoSaveItemTypes,
     baoSaveStoreWindowAndLimit,
     baoSaveDailyReconciliation,
+    confirmDlg,
     openModal,
     toast,
   } = useTindahan()
@@ -38,6 +42,57 @@ export function StoreInventoryPage() {
   // Stock tab search & low filter
   const [itemQ, setItemQ] = useState('')
   const [onlyLow, setOnlyLow] = useState(false)
+
+  // Row actions 3-dot menu (one open at a time)
+  const invMenuAnchorRef = useRef<HTMLButtonElement | null>(null)
+  const [invMenuOpen, setInvMenuOpen] = useState<{
+    key: string
+    anchor: HTMLButtonElement | null
+  } | null>(null)
+  const [invMenuPos, setInvMenuPos] = useState<{
+    top: string
+    bottom: string
+    right: string
+  } | null>(null)
+
+  // Compute fixed-position menu coordinates from the clicked button's viewport rect.
+  const computeInvMenuPos = useCallback((rect: DOMRect) => {
+    const right = Math.max(8, window.innerWidth - rect.right)
+    const flipUp = window.innerHeight - rect.bottom < 110
+    return {
+      top: flipUp ? 'auto' : `${rect.bottom + 6}px`,
+      bottom: flipUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+      right: `${right}px`,
+    }
+  }, [])
+
+  // Close row actions menu on click outside / Escape / scroll / resize
+  useEffect(() => {
+    if (invMenuOpen === null) return
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as Element
+      if (invMenuAnchorRef.current?.contains(target)) return
+      if (target.closest('.inv-row-menu')) return
+      setInvMenuOpen(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setInvMenuOpen(null)
+      }
+    }
+    const onScroll = () => setInvMenuOpen(null)
+    const onResize = () => setInvMenuOpen(null)
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [invMenuOpen])
 
   // Stock ledger filters
   const [lgTicket, setLgTicket] = useState('')
@@ -172,7 +227,7 @@ export function StoreInventoryPage() {
   ]
 
   return (
-    <>
+    <div className="inv-page stack" style={{ gap: 16 }}>
       <div className="row between wrap">
         <div style={{ maxWidth: '70ch' }}>
           <span className="eyebrow">BAU · OFFICIAL RTU STORE</span>
@@ -181,32 +236,6 @@ export function StoreInventoryPage() {
             Stock for the Official RTU Store. Every change is a ledger line with who, when and
             why. Nothing is changed silently.
           </p>
-        </div>
-        <div className="row wrap no-print" style={{ gap: 8 }}>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => navigate('baoorders')}
-          >
-            <Icon name="bag" size="sm" />
-            Store orders
-          </button>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => navigate('shop')}
-          >
-            <Icon name="eye" size="sm" />
-            Admin | RTU Shop
-          </button>
-          <button
-            type="button"
-            className="btn yellow sm"
-            onClick={() => navigate('create')}
-          >
-            <Icon name="plus" size="sm" />
-            Add official product
-          </button>
         </div>
       </div>
 
@@ -290,7 +319,7 @@ export function StoreInventoryPage() {
           )}
 
           <div className="row between wrap" style={{ alignItems: 'flex-end' }}>
-            <div className="field" style={{ minWidth: 240, flex: 1 }}>
+            <div className="field" style={{ minWidth: 0, flex: 1 }}>
               <label htmlFor="iv-q">Search items</label>
               <input
                 className="input"
@@ -339,9 +368,9 @@ export function StoreInventoryPage() {
           </div>
 
           {unitRows.length ? (
-            <div className="card" style={{ padding: 0 }}>
+            <div className="card inv-table-card" style={{ padding: 0 }}>
               <div className="scroll-x">
-                <table className="tbl" style={{ minWidth: 880 }} id="inv-table">
+                <table className="tbl inv-tbl" id="inv-table">
                   <thead>
                     <tr>
                       <th>Item</th>
@@ -352,7 +381,7 @@ export function StoreInventoryPage() {
                       <th>Available</th>
                       <th>Low at</th>
                       <th />
-                      <th />
+                      <th className="no-print"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -361,7 +390,7 @@ export function StoreInventoryPage() {
                       const isLow = baoIsLow(u)
                       return (
                         <tr key={`${u.p.id}|${u.vid}`} data-pid={u.p.id} data-vid={u.vid}>
-                          <td>
+                          <td data-label="Item">
                             {first ? (
                               <>
                                 <b>{u.p.name}</b>
@@ -373,79 +402,56 @@ export function StoreInventoryPage() {
                                 )}
                               </>
                             ) : (
-                              <span className="muted">same item</span>
+                              <>
+                                <span className="inv-desktop-only muted">same item</span>
+                                <b className="inv-mobile-only">{u.p.name}</b>
+                              </>
                             )}
                           </td>
-                          <td>{first && t ? t.name : ''}</td>
-                          <td>
+                          <td data-label="Type">
+                            {first && t ? (
+                              <>
+                                <span className="inv-desktop-only">{t.name}</span>
+                                <span className="inv-mobile-only">{t.name}</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="inv-desktop-only">{t ? t.name : ''}</span>
+                                <span className="inv-mobile-only">{t ? t.name : ''}</span>
+                              </>
+                            )}
+                          </td>
+                          <td data-label="Size / variation">
                             {u.label ? u.label : <span className="muted">No sizes</span>}
                           </td>
-                          <td className="tnum">{u.onHand}</td>
-                          <td className="tnum">{baoReserved(u)}</td>
-                          <td className="tnum">
+                          <td data-label="On hand" className="tnum">
+                            {u.onHand}
+                          </td>
+                          <td data-label="Reserved" className="tnum">
+                            {baoReserved(u)}
+                          </td>
+                          <td data-label="Available" className="tnum">
                             <b>{u.available}</b>
                           </td>
-                          <td className="tnum">
+                          <td data-label="Low at" className="tnum">
                             {lowVal == null ? <span className="muted">Off</span> : lowVal}
                           </td>
-                          <td>
+                          <td data-label="Status">
                             {isLow && (
-                              <span className={`pill ${u.available === 0 ? 'red' : 'yellow'}`}>
+                              <span
+                                className={`pill ${u.available === 0 ? 'red' : 'yellow'}`}
+                              >
                                 {u.available === 0 ? 'Out' : 'Low'}
                               </span>
                             )}
                           </td>
-                          <td>
-                            <span
-                              className="row"
-                              style={{ gap: 10, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}
-                            >
-                              <button
-                                type="button"
-                                className="rowbtn"
-                                onClick={() =>
-                                  openModal({
-                                    kind: 'bao-move',
-                                    pid: u.p.id,
-                                    vid: u.vid,
-                                    type: 'Stock In',
-                                  })
-                                }
-                              >
-                                Stock in
-                              </button>
-                              <button
-                                type="button"
-                                className="rowbtn"
-                                onClick={() =>
-                                  openModal({
-                                    kind: 'bao-move',
-                                    pid: u.p.id,
-                                    vid: u.vid,
-                                    type: 'Sold',
-                                  })
-                                }
-                              >
-                                Record sale
-                              </button>
-                              <button
-                                type="button"
-                                className="rowbtn"
-                                onClick={() =>
-                                  openModal({
-                                    kind: 'bao-move',
-                                    pid: u.p.id,
-                                    vid: u.vid,
-                                    type: 'Adjustment',
-                                  })
-                                }
-                              >
-                                Adjust
-                              </button>
+                          <td data-label="Actions" className="inv-row-actions">
+                            <div className="inv-row-actions-inner">
                               {first && (
                                 <button
                                   type="button"
-                                  className="rowbtn"
+                                  className="btn ghost sm inv-settings-btn no-print"
+                                  style={{ whiteSpace: 'nowrap' }}
                                   onClick={() =>
                                     openModal({ kind: 'bao-item', pid: u.p.id })
                                   }
@@ -453,7 +459,100 @@ export function StoreInventoryPage() {
                                   Item settings
                                 </button>
                               )}
-                            </span>
+                              <div className="inv-menu-wrap" style={{ position: 'relative' }}>
+                                <button
+                                  ref={invMenuAnchorRef}
+                                  type="button"
+                                  className="inv-more-btn no-print"
+                                  aria-label={`More actions for ${baoUnitName(u)}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    const isSame =
+                                      invMenuOpen?.key === `${u.p.id}|${u.vid}`
+                                    const rect = e.currentTarget.getBoundingClientRect()
+                                    const pos = computeInvMenuPos(rect)
+                                    setInvMenuOpen(
+                                      isSame
+                                        ? null
+                                        : {
+                                            key: `${u.p.id}|${u.vid}`,
+                                            anchor: e.currentTarget as HTMLButtonElement,
+                                          },
+                                    )
+                                    setInvMenuPos(isSame ? null : pos)
+                                  }}
+                                >
+                                  ⋮
+                                </button>
+                                {invMenuOpen?.key === `${u.p.id}|${u.vid}` && invMenuPos && (
+                                  createPortal(
+                                    <div
+                                      className="inv-row-menu no-print"
+                                      style={{
+                                        position: 'fixed',
+                                        zIndex: 1200,
+                                        right: invMenuPos.right,
+                                        left: 'auto',
+                                        top: invMenuPos.top,
+                                        bottom: invMenuPos.bottom,
+                                      }}
+                                      onMouseDown={(e) => e.stopPropagation()}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                    >
+                                      <button
+                                        type="button"
+                                        className="inv-row-menu-item"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          setInvMenuOpen(null)
+                                          openModal({
+                                            kind: 'bao-move',
+                                            pid: u.p.id,
+                                            vid: u.vid,
+                                            type: 'Stock In',
+                                          })
+                                        }}
+                                      >
+                                        Stock in
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="inv-row-menu-item"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          setInvMenuOpen(null)
+                                          openModal({
+                                            kind: 'bao-move',
+                                            pid: u.p.id,
+                                            vid: u.vid,
+                                            type: 'Sold',
+                                          })
+                                        }}
+                                      >
+                                        Record sale
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="inv-row-menu-item"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          setInvMenuOpen(null)
+                                          openModal({
+                                            kind: 'bao-move',
+                                            pid: u.p.id,
+                                            vid: u.vid,
+                                            type: 'Adjustment',
+                                          })
+                                        }}
+                                      >
+                                        Adjust
+                                      </button>
+                                    </div>,
+                                    document.body,
+                                  )
+                                )}
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -488,7 +587,7 @@ export function StoreInventoryPage() {
       {/* TAB 2: STOCK LEDGER */}
       {invTab === 'ledger' && (
         <>
-          <div className="card tx-filters bao-filters no-print">
+          <div className="card inv-ledger-filters no-print">
             <div className="field">
               <label htmlFor="lg-t">Search ticket, reason or staff</label>
               <input
@@ -501,54 +600,46 @@ export function StoreInventoryPage() {
             </div>
             <div className="field">
               <label htmlFor="lg-type">Type</label>
-              <select
-                className="input"
+              <SelectDropdown
                 id="lg-type"
                 value={lgType}
-                onChange={(e) => setLgType(e.target.value)}
-              >
-                <option value="">All</option>
-                {BAO_LTYPES.map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { label: 'All', value: '' },
+                  ...BAO_LTYPES.map((x) => ({ label: x, value: x })),
+                ]}
+                onChange={(val) => setLgType(val)}
+                aria-label="Stock ledger type filter"
+              />
             </div>
             <div className="field">
               <label htmlFor="lg-item">Item</label>
-              <select
-                className="input"
+              <SelectDropdown
                 id="lg-item"
                 value={lgItem}
-                onChange={(e) => setLgItem(e.target.value)}
-              >
-                <option value="">All</option>
-                {ledgerItemOptions.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { label: 'All', value: '' },
+                  ...ledgerItemOptions.map(([id, name]) => ({ label: name, value: id })),
+                ]}
+                onChange={(val) => setLgItem(val)}
+                aria-label="Stock ledger item filter"
+              />
             </div>
             <div className="field">
               <label htmlFor="lg-from">From</label>
-              <input
-                className="input"
+              <DatePicker
                 id="lg-from"
-                type="date"
                 value={lgFrom}
-                onChange={(e) => setLgFrom(e.target.value)}
+                onChange={(v) => setLgFrom(v)}
+                aria-label="Stock ledger from date"
               />
             </div>
             <div className="field">
               <label htmlFor="lg-to">To</label>
-              <input
-                className="input"
+              <DatePicker
                 id="lg-to"
-                type="date"
                 value={lgTo}
-                onChange={(e) => setLgTo(e.target.value)}
+                onChange={(v) => setLgTo(v)}
+                aria-label="Stock ledger to date"
               />
             </div>
           </div>
@@ -637,9 +728,9 @@ export function StoreInventoryPage() {
           </div>
 
           {filteredLedger.length ? (
-            <div className="card" style={{ padding: 0 }}>
+            <div className="card inv-table-card" style={{ padding: 0 }}>
               <div className="scroll-x">
-                <table className="tbl" style={{ minWidth: 980 }} id="ledger-table">
+                <table className="tbl inv-tbl" id="ledger-table">
                   <thead>
                     <tr>
                       <th>When</th>
@@ -657,20 +748,20 @@ export function StoreInventoryPage() {
                   <tbody>
                     {filteredLedger.map((e) => (
                       <tr key={e.id}>
-                        <td className="tnum" style={{ whiteSpace: 'nowrap' }}>
+                        <td data-label="When" className="tnum" style={{ whiteSpace: 'nowrap' }}>
                           {stamp(e.ts)}
                         </td>
-                        <td>
+                        <td data-label="Item">
                           {e.item}
                           {e.label ? <span className="muted"> ({e.label})</span> : null}
                         </td>
-                        <td>{e.type}</td>
-                        <td className="tnum">
+                        <td data-label="Type">{e.type}</td>
+                        <td data-label="Qty" className="tnum">
                           {e.type === 'Adjustment' ? (e.ohD > 0 ? '+' : '-') : ''}
                           {e.qty}
                         </td>
-                        <td style={{ minWidth: 160 }}>{e.reason}</td>
-                        <td className="tnum">
+                        <td data-label="Reason">{e.reason}</td>
+                        <td data-label="Ticket" className="tnum">
                           {e.ticket ? (
                             <button
                               type="button"
@@ -685,10 +776,10 @@ export function StoreInventoryPage() {
                             ''
                           )}
                         </td>
-                        <td>{e.by}</td>
-                        <td className="tnum">{e.after.onHand}</td>
-                        <td className="tnum">{e.after.reserved}</td>
-                        <td className="tnum">{e.after.available}</td>
+                        <td data-label="Staff">{e.by}</td>
+                        <td data-label="On hand" className="tnum">{e.after.onHand}</td>
+                        <td data-label="Reserved" className="tnum">{e.after.reserved}</td>
+                        <td data-label="Available" className="tnum">{e.after.available}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -739,15 +830,16 @@ export function StoreInventoryPage() {
             </span>
           </div>
 
-          <div className="card" style={{ padding: 0 }}>
+          <div className="card inv-table-card" style={{ padding: 0 }}>
             <div className="scroll-x">
-              <table className="tbl" style={{ minWidth: 640 }} id="types-table">
+              <table className="tbl inv-tbl" id="types-table">
                 <thead>
                   <tr>
                     <th>Type name</th>
                     <th>Category</th>
                     <th>Items</th>
                     <th>In use</th>
+                    <th><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -758,7 +850,7 @@ export function StoreInventoryPage() {
                     }).length
                     return (
                       <tr key={t.id}>
-                        <td>
+                        <td data-label="Type name">
                           <input
                             className="input"
                             value={t.name}
@@ -774,32 +866,29 @@ export function StoreInventoryPage() {
                             }}
                           />
                         </td>
-                        <td>
-                          <select
-                            className="input"
+                        <td data-label="Category">
+                          <SelectDropdown
+                            portal
                             value={t.category}
-                            aria-label="Category"
-                            onChange={(e) => {
-                              const val = e.target.value
+                            options={CATEGORIES.map((c) => ({ label: c, value: c }))}
+                            onChange={(val) => {
                               setEditTypes((prev) =>
                                 prev.map((item, idx) =>
                                   idx === i ? { ...item, category: val } : item,
                                 ),
                               )
                             }}
-                          >
-                            {CATEGORIES.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
+                            aria-label="Category"
+                          />
                         </td>
-                        <td className="tnum">{count}</td>
-                        <td>
-                          <label className="row small" style={{ gap: 6 }}>
+                        <td data-label="Items" className="tnum">
+                          {count}
+                        </td>
+                        <td data-label="In use">
+                          <label className="inv-checkbox-row">
                             <input
                               type="checkbox"
+                              className="inv-checkbox"
                               checked={t.active}
                               onChange={(e) => {
                                 const checked = e.target.checked
@@ -813,11 +902,40 @@ export function StoreInventoryPage() {
                             Active
                           </label>
                         </td>
+                        <td data-label="Actions" className="inv-td-actions">
+                          <button
+                            type="button"
+                            className={`btn ghost sm inv-type-delete ${(count > 0 || editTypes.length <= 1) ? 'disabled' : ''}`.trim()}
+                            disabled={count > 0 || editTypes.length <= 1}
+                            title={
+                              count > 0
+                                ? 'Turn it off instead: items still use this type'
+                                : 'Keep at least one item type'
+                            }
+                            onClick={() => {
+                              confirmDlg({
+                                title: 'Delete item type?',
+                                msg: `Remove "${t.name}" from Store inventory item types?`,
+                                yes: 'Delete',
+                                no: 'Cancel',
+                                run: () => {
+                                  const next = editTypes.filter((item) => item.id !== t.id)
+                                  if (baoSaveItemTypes(next)) {
+                                    setEditTypes(next)
+                                    toast(`Item type "${t.name}" deleted.`)
+                                  }
+                                },
+                              })
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </td>
                       </tr>
                     )
                   })}
                   <tr>
-                    <td>
+                    <td data-label="Type name">
                       <input
                         className="input"
                         maxLength={30}
@@ -827,22 +945,20 @@ export function StoreInventoryPage() {
                         onChange={(e) => setNewTypeName(e.target.value)}
                       />
                     </td>
-                    <td>
-                      <select
-                        className="input"
-                        aria-label="Category for the new type"
+                    <td data-label="Category">
+                      <SelectDropdown
+                        portal
                         value={newTypeCat}
-                        onChange={(e) => setNewTypeCat(e.target.value)}
-                      >
-                        {CATEGORIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                        options={CATEGORIES.map((c) => ({ label: c, value: c }))}
+                        onChange={setNewTypeCat}
+                        aria-label="Category for the new type"
+                      />
                     </td>
-                    <td />
-                    <td className="small muted">Added when you save</td>
+                    <td data-label="Items" />
+                    <td data-label="In use" className="small muted">
+                      Added when you save
+                    </td>
+                    <td className="inv-hide-empty-mobile" />
                   </tr>
                 </tbody>
               </table>
@@ -881,9 +997,10 @@ export function StoreInventoryPage() {
               Optional. When it is on, students can only send requests between the start and the
               end. An item can also have its own window in Item settings.
             </p>
-            <label className="row small" style={{ gap: 6 }}>
+            <label className="inv-checkbox-row">
               <input
                 type="checkbox"
+                className="inv-checkbox"
                 checked={winEnabled}
                 onChange={(e) => setWinEnabled(e.target.checked)}
               />
@@ -892,22 +1009,22 @@ export function StoreInventoryPage() {
             <div className="grid2">
               <div className="field">
                 <label htmlFor="gw-s">Opens</label>
-                <input
-                  className="input"
+                <DatePicker
                   id="gw-s"
-                  type="datetime-local"
                   value={winStart}
-                  onChange={(e) => setWinStart(e.target.value)}
+                  onChange={(v) => setWinStart(v)}
+                  showTime
+                  aria-label="Ordering window opens"
                 />
               </div>
               <div className="field">
                 <label htmlFor="gw-e">Closes</label>
-                <input
-                  className="input"
+                <DatePicker
                   id="gw-e"
-                  type="datetime-local"
                   value={winEnd}
-                  onChange={(e) => setWinEnd(e.target.value)}
+                  onChange={(v) => setWinEnd(v)}
+                  showTime
+                  aria-label="Ordering window closes"
                 />
               </div>
             </div>
@@ -1002,9 +1119,9 @@ export function StoreInventoryPage() {
                 </button>
               </div>
 
-              <div className="card" style={{ padding: 0 }}>
+              <div className="card inv-table-card" style={{ padding: 0 }}>
                 <div className="scroll-x">
-                  <table className="tbl" style={{ minWidth: 820 }} id="recon-table">
+                  <table className="tbl inv-tbl" id="recon-table">
                     <thead>
                       <tr>
                         <th>Item</th>
@@ -1025,22 +1142,25 @@ export function StoreInventoryPage() {
 
                         return (
                           <tr key={k} data-key={k}>
-                            <td>
+                            <td data-label="Item">
                               <b>{u.p.name}</b>
                             </td>
-                            <td>
+                            <td data-label="Size">
                               {u.label ? u.label : <span className="muted">No sizes</span>}
                             </td>
-                            <td className="tnum">{u.onHand}</td>
-                            <td className="tnum">{baoReserved(u)}</td>
-                            <td>
+                            <td data-label="On hand (system)" className="tnum">
+                              {u.onHand}
+                            </td>
+                            <td data-label="Reserved" className="tnum">
+                              {baoReserved(u)}
+                            </td>
+                            <td data-label="Counted">
                               <input
                                 className="input tnum"
                                 type="number"
                                 min="0"
                                 step="1"
                                 value={has ? cVal : ''}
-                                style={{ width: 100 }}
                                 aria-label={`Counted ${baoUnitName(u)}`}
                                 onChange={(e) =>
                                   setRcCounts((prev) => ({
@@ -1050,7 +1170,7 @@ export function StoreInventoryPage() {
                                 }
                               />
                             </td>
-                            <td className="tnum">
+                            <td data-label="Difference" className={`tnum ${!has ? 'inv-hide-empty-mobile' : ''}`}>
                               {diff === null || Number.isNaN(diff) ? (
                                 ''
                               ) : diff === 0 ? (
@@ -1062,7 +1182,7 @@ export function StoreInventoryPage() {
                                 </span>
                               )}
                             </td>
-                            <td>
+                            <td data-label="Reason" className={`${!has ? 'inv-hide-empty-mobile' : ''}`}>
                               {diff ? (
                                 <input
                                   className="input"
@@ -1154,6 +1274,6 @@ export function StoreInventoryPage() {
           </div>
         </>
       )}
-    </>
+    </div>
   )
 }

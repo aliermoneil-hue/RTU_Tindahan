@@ -1,5 +1,5 @@
 /**
- * Root ErrorBoundary — catches any render/lifecycle error in the app tree
+ * Root ErrorBoundary - catches any render/lifecycle error in the app tree
  * and shows it on screen instead of a blank navy #1a2f57 page.
  * Must be a class component (React only supports error boundaries in classes).
  */

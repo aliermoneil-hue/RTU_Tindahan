@@ -64,7 +64,7 @@ export function ModerationPage() {
         // decision is the opposite one: confirm it, or publish over it.
         pri:
           dto.screening?.verdict === 'rejected'
-            ? 'Screening rejected — confirm or reverse'
+            ? 'Screening rejected - confirm or reverse'
             : 'Waiting for approval',
         // The panel below reads these three straight off the row, so carry the
         // listing's own values instead of leaving them blank.
@@ -107,7 +107,7 @@ export function ModerationPage() {
     submittedUrls.length > 0 ? Math.min(activeImgIdx, submittedUrls.length - 1) : 0
   const currentImgUrl = submittedUrls[safeIdx] || ''
 
-  // Review card content — shared between desktop inline and mobile bottom sheet
+  // Review card content - shared between desktop inline and mobile bottom sheet
   const reviewBody = f ? (
     <div className="mod-review-body">
         <div className="mod-review-photos">
@@ -118,7 +118,7 @@ export function ModerationPage() {
                   className="mod-stage-img"
                   onClick={() => setLightboxOpen(true)}
                   src={currentImgUrl}
-                  alt={`${f.title} — photo ${safeIdx + 1}`}
+                  alt={`${f.title} - photo ${safeIdx + 1}`}
                 />
                 <span className="mod-stage-badge">
                   {safeIdx === 0 ? 'Cover' : `#${safeIdx + 1}`}
@@ -239,7 +239,7 @@ export function ModerationPage() {
                 {f.risky ? 'Automatic screening flagged' : 'Automatic screening passed'}
               </b>
               <p className="tiny muted">
-                {f.reason} <button type="button" className="mod-policy-link" onClick={() => openModal({ kind: 'policy' })}>Prohibited items policy</button>
+                {f.reason} <button type="button" className="mod-policy-link" onClick={() => navigate('help?section=guidelines')}>Prohibited items policy</button>
               </p>
             </div>
           </div>
@@ -499,7 +499,7 @@ export function ModerationPage() {
       <div className="card stack">
         <b>Only a moderator or an administrator can approve listings.</b>
         <span className="tiny muted">
-          Office Staff run the Official Store instead — see Store orders and Store inventory.
+          Office Staff run the Official Store instead - see Store orders and Store inventory.
         </span>
       </div>
     )
@@ -536,16 +536,9 @@ export function ModerationPage() {
           <button
             type="button"
             className="btn ghost"
-            onClick={() => openModal({ kind: 'modguide' })}
+            onClick={() => navigate('help?section=reporting-appeals')}
           >
             Approval guide
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => navigate('staff')}
-          >
-            Staff tools
           </button>
         </span>
       </div>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { navigate } from '@/common/router/router'
 import { apiFetch } from '@/common/api/client'
 import { Icon } from '@/common/components/Icon'
+import { Banderitas } from '@/common/components/Banderitas'
 import logoImg from '@/assets/logo-removebg-preview.png'
 import './ForgotPasswordPage.css'
 
@@ -106,57 +107,68 @@ export function ForgotPasswordPage() {
   }
 
   // ------------------------------------------------------------------
+  // Left info panel (shared across steps)
+  // ------------------------------------------------------------------
+  const leftPanel = (hero: React.ReactNode, subtitle: React.ReactNode) => (
+    <div className="l">
+      <Banderitas variant="canopy" opacity={0.85} />
+      <button className="logo lockup" type="button" onClick={() => navigate('/')}>
+        <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
+      </button>
+      <div className="info-panel-middle">
+        {hero}
+        {subtitle}
+        <div className="trust-points">
+          <div className="trust-row">
+            <Icon name="shield" size="sm" />
+            <span>Verified RTU accounts</span>
+          </div>
+          <div className="trust-row">
+            <Icon name="msg" size="sm" />
+            <span>Code sent to @rtu.edu.ph</span>
+          </div>
+          <div className="trust-row">
+            <Icon name="clock" size="sm" />
+            <span>Expires in 15 minutes</span>
+          </div>
+        </div>
+      </div>
+      <div className="forgot-note">
+        <Icon name="info" />
+        <span>
+          Only verified RTU students and personnel can request a password reset. The code
+          expires after 15 minutes.
+        </span>
+      </div>
+    </div>
+  )
+
+  // ------------------------------------------------------------------
   // Step 1 UI: email input
   // ------------------------------------------------------------------
   if (step === 'email') {
     return (
       <div className="forgot-page">
         <div className="split">
-          {/* Left info panel (navy background) */}
-          <div className="l">
-            <button className="logo" type="button" onClick={() => navigate('/')}>
-              <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
-            </button>
-            <div className="info-panel">
-              <h1 className="hero-h">Forgot your password?</h1>
-              <p>
-                Enter your official @rtu.edu.ph email and we will send a verification code to your
-                inbox. Use the code to set a new password and regain access to your account.
-              </p>
-              <div className="row wrap small" style={{ opacity: 0.9, gap: 16, justifyContent: 'center', marginTop: 16 }}>
-                <span className="row" style={{ gap: 6 }}>
-                  <Icon name="shield" size="sm" /> Verified RTU accounts
-                </span>
-                <span className="row" style={{ gap: 6 }}>
-                  <Icon name="msg" size="sm" /> Code sent to RTU email
-                </span>
-                <span className="row" style={{ gap: 6 }}>
-                  <Icon name="pin" size="sm" /> No online payment needed
-                </span>
-              </div>
-              <div className="note blue">
-                <Icon name="info" />
-                <span>
-                  Only verified RTU students and personnel can request a password reset. The code
-                  expires after 15 minutes.
-                </span>
-              </div>
-            </div>
-          </div>
+          {leftPanel(
+            <h1 className="hero-h">Forgot your password?</h1>,
+            <p className="subtitle" style={{ marginTop: 4 }}>
+              Enter your official @rtu.edu.ph email and we will send a verification code to your
+              inbox. Use the code to set a new password and regain access to your account.
+            </p>
+          )}
 
-          {/* Right form panel */}
           <div className="r">
-            <div style={{ width: '100%', maxWidth: '400px', marginBottom: 18 }}>
-              <button type="button" className="link" onClick={() => navigate('/login')}>
-                ← Back to sign in
-              </button>
-            </div>
-
-            <form onSubmit={handleSendCode} className="card stack" style={{ width: '100%', maxWidth: '400px', gap: 14 }} noValidate>
+            <form onSubmit={handleSendCode} className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14 }} noValidate>
+              <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
+                <button type="button" className="link back-link" onClick={() => navigate('/login')}>
+                  ← Back to sign in
+                </button>
+              </div>
               <div>
                 <h2 style={{ fontSize: 22 }}>Reset your password</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Step 1 of 2 — Send a verification code to your RTU email.
+                  Step 1 of 2 - Send a verification code to your RTU email.
                 </p>
               </div>
               <div className="field">
@@ -177,10 +189,9 @@ export function ForgotPasswordPage() {
                 {emailErr && <p className="err" role="alert">{emailErr}</p>}
               </div>
               <button
-                type="button"
+                type="submit"
                 className="btn yellow block lg"
                 disabled={isLoading}
-                onClick={handleSendCode}
               >
                 {isLoading ? 'Sending code…' : 'Send verification code'}
               </button>
@@ -204,37 +215,25 @@ export function ForgotPasswordPage() {
     return (
       <div className="forgot-page">
         <div className="split">
-          <div className="l">
-            <button className="logo" type="button" onClick={() => navigate('/')}>
-              <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
-            </button>
-            <div className="info-panel">
-              <h1 className="hero-h">Enter your code</h1>
-              <p>
-                We sent a 6-digit verification code to <b>{email}</b>. Enter it below along with
-                your new password to reset your account.
-              </p>
-              <div className="note blue">
-                <Icon name="info" />
-                <span>
-                  The code expires after 15 minutes. Didn't receive it? Go back and resend.
-                </span>
-              </div>
-            </div>
-          </div>
+          {leftPanel(
+            <h1 className="hero-h">Enter your code</h1>,
+            <p className="subtitle" style={{ marginTop: 4 }}>
+              We sent a 6-digit verification code to <b>{email}</b>. Enter it below along with
+              your new password to reset your account.
+            </p>
+          )}
 
           <div className="r">
-            <div style={{ width: '100%', maxWidth: '400px', marginBottom: 18 }}>
-              <button type="button" className="link" onClick={() => setStep('email')}>
-                ← Back
-              </button>
-            </div>
-
-            <form onSubmit={handleResetPassword} className="card stack" style={{ width: '100%', maxWidth: '400px', gap: 14 }} noValidate>
+            <form onSubmit={handleResetPassword} className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14 }} noValidate>
+              <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
+                <button type="button" className="link back-link" onClick={() => setStep('email')}>
+                  ← Back
+                </button>
+              </div>
               <div>
                 <h2 style={{ fontSize: 22 }}>Set your new password</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Step 2 of 2 — Enter the code and choose a new password.
+                  Step 2 of 2 - Enter the code and choose a new password.
                 </p>
               </div>
               <div className="field">
@@ -291,10 +290,9 @@ export function ForgotPasswordPage() {
                 {confirmErr && <p className="err" role="alert">{confirmErr}</p>}
               </div>
               <button
-                type="button"
+                type="submit"
                 className="btn yellow block lg"
                 disabled={isLoading}
-                onClick={handleResetPassword}
               >
                 {isLoading ? 'Resetting password…' : 'Reset password'}
               </button>
@@ -316,34 +314,21 @@ export function ForgotPasswordPage() {
   return (
     <div className="forgot-page">
       <div className="split">
-        <div className="l">
-          <button className="logo" type="button" onClick={() => navigate('/')}>
-            <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
-          </button>
-          <div className="info-panel">
-            <h1 className="hero-h">Password reset</h1>
-            <p>
-              Your RTU Tindahan password has been reset successfully. You can now sign in with
-                your new password.
-            </p>
-            <div className="note blue">
-              <Icon name="info" />
-              <span>
-                Remember: meet in visible campus areas, check the item before paying, and pay
-                in person.
-              </span>
-            </div>
-          </div>
-        </div>
+        {leftPanel(
+          <h1 className="hero-h">Password reset</h1>,
+          <p className="subtitle" style={{ marginTop: 4 }}>
+            Your RTU Tindahan password has been reset successfully. You can now sign in with your
+            new password.
+          </p>
+        )}
 
         <div className="r">
-          <div style={{ width: '100%', maxWidth: '400px', marginBottom: 18 }}>
-            <button type="button" className="link" onClick={() => navigate('/login')}>
-              ← Back to sign in
-            </button>
-          </div>
-
-          <div className="card stack" style={{ width: '100%', maxWidth: '400px', gap: 14, textAlign: 'center' }}>
+          <div className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14, textAlign: 'center' }}>
+            <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
+              <button type="button" className="link back-link" onClick={() => navigate('/login')}>
+                ← Back to sign in
+              </button>
+            </div>
             <div style={{ fontSize: 56, lineHeight: 1 }}>✓</div>
             <h2 style={{ fontSize: 22 }}>Password reset complete</h2>
             <p className="small muted">

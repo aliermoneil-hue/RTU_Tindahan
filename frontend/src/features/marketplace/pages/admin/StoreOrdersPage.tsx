@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { SelectDropdown } from '@/common/components/SelectDropdown'
+import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { playSuccess } from '@/common/sounds'
 import {
@@ -125,7 +126,12 @@ export function StoreOrdersPage() {
   useEffect(() => {
     if (!filtersOpen) return
     const onDocClick = (e: MouseEvent) => {
-      if (filtersAnchorRef.current && !filtersAnchorRef.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (
+        filtersAnchorRef.current &&
+        !filtersAnchorRef.current.contains(target) &&
+        !(target as Element)?.closest('.sales-cal-popover')
+      ) {
         setFiltersOpen(false)
       }
     }
@@ -459,24 +465,6 @@ export function StoreOrdersPage() {
             reference. Cancelled tickets stay in the list.
           </p>
         </div>
-        <div className="row wrap bao-actions" style={{ gap: 8 }}>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => navigate('baostock')}
-          >
-            <Icon name="tag" size="sm" />
-            Store inventory
-          </button>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => setBaoTab('f2f')}
-          >
-            <Icon name="plus" size="sm" />
-            Face-to-face entry
-          </button>
-        </div>
       </div>
 
       {/* Quick KPI status bar visible across tabs */}
@@ -564,7 +552,7 @@ export function StoreOrdersPage() {
       {/* TAB 1: TICKETS LIST */}
       {baoTab === 'list' && (
         <>
-          {/* Compact toolbar — unified search + filters popover + chips */}
+          {/* Compact toolbar - unified search + filters popover + chips */}
           <div className="card bao-toolbar no-print">
             <div className="toolbar-top row between wrap" style={{ gap: 10 }}>
               {/* Unified search box: magnifying-glass icon inside the input */}
@@ -591,7 +579,7 @@ export function StoreOrdersPage() {
                   style={{ paddingLeft: 36, flex: 1, minWidth: 0 }}
                 />
               </div>
-              {/* Filters button — opens floating popover */}
+              {/* Filters button - opens floating popover */}
               <div className="filters-anchor" ref={filtersAnchorRef} style={{ position: 'relative' }}>
                 <button
                   type="button"
@@ -644,32 +632,29 @@ export function StoreOrdersPage() {
                       </div>
                       <div className="popover-col">
                         <label className="popover-label">Requested from</label>
-                        <input
-                          className="input"
+                        <DatePicker
                           id="bo-from"
-                          type="date"
                           value={fromFilter}
-                          onChange={(e) => setFromFilter(e.target.value)}
+                          onChange={(v) => setFromFilter(v)}
+                          aria-label="Requested from"
                         />
                       </div>
                       <div className="popover-col">
                         <label className="popover-label">Requested to</label>
-                        <input
-                          className="input"
+                        <DatePicker
                           id="bo-to"
-                          type="date"
                           value={toFilter}
-                          onChange={(e) => setToFilter(e.target.value)}
+                          onChange={(v) => setToFilter(v)}
+                          aria-label="Requested to"
                         />
                       </div>
                       <div className="popover-col-full">
                         <label className="popover-label">Pickup date</label>
-                        <input
-                          className="input"
+                        <DatePicker
                           id="bo-pick"
-                          type="date"
                           value={pickFilter}
-                          onChange={(e) => setPickFilter(e.target.value)}
+                          onChange={(v) => setPickFilter(v)}
+                          aria-label="Pickup date"
                         />
                       </div>
                     </div>
@@ -1082,7 +1067,7 @@ export function StoreOrdersPage() {
                 <span className="small muted">
                   <b>Sold ledger line:</b> each face-to-face sale writes a &ldquo;Sold&rdquo; line to
                   the stock ledger, so on-hand drops immediately.{' '}
-                  <b>Ordering window:</b> the store&rsquo;s ordering window is not checked here —
+                  <b>Ordering window:</b> the store&rsquo;s ordering window is not checked here -
                   counter sales can be entered any time.{' '}
                   <b>Per-student limit:</b> when the student is identified by student number or
                   email, their purchases count toward the per-student limit.
@@ -1092,7 +1077,7 @@ export function StoreOrdersPage() {
 
             {/* 2-column desktop layout: Student card + Items card (left) | Summary card (right, sticky) */}
             <div className="f2f-two-col">
-              {/* Left column — Student card + Items card stacked */}
+              {/* Left column - Student card + Items card stacked */}
               <div className="stack">
                 {/* Student card */}
                 <div className="card stack">
@@ -1152,11 +1137,11 @@ export function StoreOrdersPage() {
                 </div>
               </div>
 
-              {/* Right column — Items card */}
+              {/* Right column - Items card */}
               <div className="card stack">
                 <b className="f2f-card-heading">Items</b>
 
-                {/* Picker row — moved to top */}
+                {/* Picker row - moved to top */}
                 <div className="f2f-item-row">
                   <div className="field f2f-item-field">
                     <label htmlFor="ff-pid">Item</label>
@@ -1290,7 +1275,7 @@ export function StoreOrdersPage() {
                 <b className="f2f-summary-heading">Summary</b>
                 <div className="f2f-summary-row">
                   <span className="f2f-summary-label">Student</span>
-                  <span className="f2f-summary-value">{f2fName || '—'}</span>
+                  <span className="f2f-summary-value">{f2fName || '-'}</span>
                 </div>
                 <div className="f2f-summary-row">
                   <span className="f2f-summary-label">Items</span>
@@ -1298,13 +1283,12 @@ export function StoreOrdersPage() {
                 </div>
                 <div className="field">
                   <label htmlFor="ff-date">Date</label>
-                  <input
-                    className="input"
+                  <DatePicker
                     id="ff-date"
-                    type="date"
-                    max={todayIso()}
                     value={f2fDate}
-                    onChange={(e) => setF2fDate(e.target.value)}
+                    onChange={(v) => setF2fDate(v)}
+                    max={todayIso()}
+                    aria-label="Date"
                   />
                 </div>
                 <div className="field">
@@ -1351,7 +1335,7 @@ export function StoreOrdersPage() {
             </span>
           </div>
 
-          <div className="card tx-filters bao-filters no-print">
+          <div className="card bao-sheet-filters no-print">
             <div className="field">
               <label htmlFor="sh-item">Item</label>
               <SelectDropdown
@@ -1380,22 +1364,20 @@ export function StoreOrdersPage() {
             </div>
             <div className="field">
               <label htmlFor="sh-from">Requested from</label>
-              <input
-                className="input"
+              <DatePicker
                 id="sh-from"
-                type="date"
                 value={shFrom}
-                onChange={(e) => setShFrom(e.target.value)}
+                onChange={(v) => setShFrom(v)}
+                aria-label="Requested from"
               />
             </div>
             <div className="field">
               <label htmlFor="sh-to">Requested to</label>
-              <input
-                className="input"
+              <DatePicker
                 id="sh-to"
-                type="date"
                 value={shTo}
-                onChange={(e) => setShTo(e.target.value)}
+                onChange={(v) => setShTo(v)}
+                aria-label="Requested to"
               />
             </div>
           </div>
@@ -1536,7 +1518,7 @@ export function StoreOrdersPage() {
                                 className="tiny"
                                 style={{ maxWidth: 260, overflowWrap: 'anywhere' }}
                               >
-                                {r.refs.join(', ')}
+                                {r.refs.map((id) => id.replace(/^api:/, '')).join(', ')}
                               </td>
                             </tr>
                           ))}

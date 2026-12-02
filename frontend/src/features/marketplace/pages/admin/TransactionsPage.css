@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TRANSACTIONS PAGE (prototype: .txstat, .tx-filters)
+   TRANSACTIONS PAGE (prototype: .txstat, .tx-filters, .tx-table-card)
    ========================================================================== */
 
 .txstat {
@@ -13,11 +13,157 @@
   gap: 10px;
   align-items: end;
 }
+
+/* Stretch SelectDropdown triggers/menus inside .tx-filters to fill their column */
+.tx-filters .field {
+  min-width: 0;
+  width: 100%;
+}
+.tx-filters .select-dropdown-wrap {
+  width: 100%;
+  display: block;
+}
+.tx-filters .select-dropdown-trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+.tx-filters .select-dropdown-menu {
+  width: 100%;
+  min-width: 100%;
+}
+
 @media (max-width: 900px) {
   .tx-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .tx-filters .field:first-child {
     grid-column: 1 / -1;
+  }
+}
+
+/* ===== Transactions table toolbar (record count + Export as CSV) ===== */
+.row.between.wrap.tx-table-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tx-table-bar .small.muted.tnum {
+  white-space: nowrap;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+.tx-table-bar .row.wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Mobile <= 420px: stack count and Export as CSV gracefully without overflowing */
+@media (max-width: 420px) {
+  .row.between.wrap.tx-table-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .tx-table-bar .small.muted.tnum {
+    width: 100%;
+    text-align: left;
+    min-height: auto;
+  }
+  .tx-table-bar .row.wrap {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* ===== Mobile KPI grid (<= 768px) ===== */
+@media screen and (max-width: 768px) {
+  .txstat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .txstat > :nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===== Mobile stacked-card table (<= 768px) ===== */
+@media screen and (max-width: 768px) {
+  .tx-table-card {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .tx-table-card .scroll-x {
+    overflow: visible;
+    margin: 0;
+  }
+  .tx-tbl thead {
+    display: none;
+  }
+  .tx-tbl,
+  .tx-tbl tbody {
+    display: block;
+    width: 100%;
+  }
+  .tx-tbl tr {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+  }
+  .tx-tbl td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .tx-tbl td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .tx-tbl td.tx-td-actions {
+    justify-content: flex-end;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+    width: 100%;
+  }
+}
+
+/* ===== Desktop: keep min-width on table so columns stay readable ===== */
+@media (min-width: 769px) {
+  .tx-tbl {
+    min-width: 860px;
+  }
+}
+
+/* ===== Header wraps at 375px / 320px ===== */
+@media (max-width: 375px) {
+  .row.between.wrap:not(.tx-table-bar) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .row.between.wrap:not(.tx-table-bar) > div:first-child {
+    max-width: none;
   }
 }

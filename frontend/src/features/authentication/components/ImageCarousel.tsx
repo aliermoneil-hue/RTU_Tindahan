@@ -11,7 +11,7 @@ export interface CarouselImage {
  * Auto-sliding carousel showing 3 images at once:
  * previous (left), current (center), next (right).
  * Track physically slides left on each auto-advance, then images swap
- * and the track slides back — creating a seamless sliding effect.
+ * and the track slides back - creating a seamless sliding effect.
  * No buttons or controls. Isolated to the login page left panel.
  */
 export function ImageCarousel({ images }: { images: CarouselImage[] }) {

@@ -597,10 +597,6 @@ export interface BrowseFilterState {
 
 export type ActiveModal =
   | null
-  | { kind: 'guidelines' }
-  | { kind: 'policy' }
-  | { kind: 'rules' }
-  | { kind: 'modguide' }
   | { kind: 'gate'; route: string; why?: string; after?: string }
   | { kind: 'seller-profile'; sellerName: string }
   | { kind: 'edit-profile' }
@@ -619,7 +615,6 @@ export type ActiveModal =
   | { kind: 'admin-user'; email: string }
   | { kind: 'admin-remove-listing'; lid: string }
   | { kind: 'reset-all' }
-  | { kind: 'section-tips'; section: 'books' | 'merch' }
   | { kind: 'bao-ticket'; txnId: string; preselect?: BaoStatus }
   | { kind: 'bao-move'; pid: string; vid: string; type: 'Stock In' | 'Adjustment' | 'Sold' }
   | { kind: 'bao-item'; pid: string }
@@ -2643,8 +2638,8 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           ? next.accounts.find((a) => a.email === f.p.owner)
           : undefined
 
-        // A request may already exist on the server — an Official Store ticket
-        // or a student-to-student order — posted before this snapshot was
+        // A request may already exist on the server - an Official Store ticket
+        // or a student-to-student order - posted before this snapshot was
         // built. Its reference is the id both sides quote.
         const isOfficialGroup = !owner && (f.p.off === true || f.p.cat === 'Official')
         const serverRef =
@@ -3132,7 +3127,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           setTimeout(() => {
             // Step 3 is the confirmation, not a detour: the buyer stays on the
             // cart screen and sees "Request sent" with the references. Clearing
-            // the step and routing through /confirm skipped it entirely — the
+            // the step and routing through /confirm skipped it entirely - the
             // screen a buyer needs most after paying is the receipt.
             setLastOrderIds(refs)
             setLastOrderId(firstRef)
@@ -4898,7 +4893,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     }
     if (nextUnchecked === 'rules') {
       toggleChecklist('rules', true)
-      setActiveModal({ kind: 'rules' })
+      navigate('help?section=guidelines')
     } else {
       toggleChecklist(nextUnchecked, true)
       toast('Step done. Nice work.')
@@ -9192,7 +9187,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         toast(
           updated.status === 'completed'
             ? `Order ${reference} is completed. Both sides confirmed the meet-up.`
-            : `Thanks — we are waiting for the other side to confirm ${reference}.`,
+            : `Thanks, we are waiting for the other side to confirm ${reference}.`,
         )
         return true
       } catch (err) {

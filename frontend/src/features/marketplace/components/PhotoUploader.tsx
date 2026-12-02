@@ -189,7 +189,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
     setDragging(false)
   }
 
-  // Save the cropped image to canvas — exact WYSIWYG export
+  // Save the cropped image to canvas - exact WYSIWYG export
   const handleSaveCrop = () => {
     if (!imgRef.current || !imgSize) {
       onClose()
@@ -410,7 +410,7 @@ interface AvatarAdjustModalProps {
 }
 
 /**
- * AvatarAdjustModal — circular 1:1 avatar crop/zoom/rotate editor.
+ * AvatarAdjustModal - circular 1:1 avatar crop/zoom/rotate editor.
  * Fixed 300×300 viewport with a circular preview mask so the user sees
  * exactly how their circular avatar will look. Exports a crisp 512×512
  * JPEG data URL via onSave.

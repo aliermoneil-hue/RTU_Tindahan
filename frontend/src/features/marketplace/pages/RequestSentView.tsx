@@ -56,7 +56,7 @@ export function RequestSentView({
 
   return (
     <div className="cart-two two">
-      {/* Left column — expandable order cards */}
+      {/* Left column - expandable order cards */}
       <div className="stack">
         {batchOrders.map((ord) => {
           const isExpanded = expandedId === ord.id
@@ -138,7 +138,7 @@ export function RequestSentView({
         })}
       </div>
 
-      {/* Right column — summary */}
+      {/* Right column - summary */}
       <div className="card stack cart-summary">
         <div className="sent-status-banner">
           <Icon name="check" size="sm" />

@@ -138,7 +138,7 @@
   opacity: 0.85;
 }
 
-/* Responsive product grid — up to 5 across on desktop */
+/* Responsive product grid - up to 5 across on desktop */
 .guest-pgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

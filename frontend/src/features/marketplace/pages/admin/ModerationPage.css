@@ -25,7 +25,7 @@
   }
 }
 
-/* Queue column — sticky on desktop */
+/* Queue column - sticky on desktop */
 .mod-queue-col {
   position: sticky;
   top: 84px;
@@ -33,7 +33,7 @@
   overflow-y: auto;
 }
 
-/* Queue item — replaces inline active styles */
+/* Queue item - replaces inline active styles */
 .mod-queue-item {
   display: flex;
   width: 100%;
@@ -80,7 +80,7 @@
   gap: 8px;
 }
 
-/* Detail Split — side-by-side on desktop, stacked on mobile */
+/* Detail Split - side-by-side on desktop, stacked on mobile */
 .mod-detail-split {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -235,7 +235,7 @@
   border-radius: 4px;
 }
 
-/* Detail Info — right column: metadata, description, screening */
+/* Detail Info - right column: metadata, description, screening */
 .mod-detail-info {
   display: flex;
   flex-direction: column;
@@ -637,7 +637,7 @@
 }
 
 /* ==========================================================================
-   MOBILE BOTTOM SHEET — Review card on mobile (<= 1000px)
+   MOBILE BOTTOM SHEET - Review card on mobile (<= 1000px)
    ========================================================================== */
 
 .mod-sheet-backdrop {
@@ -690,7 +690,7 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* Mobile: footer inside scrollable body — side-by-side Reject/Approve buttons */
+/* Mobile: footer inside scrollable body - side-by-side Reject/Approve buttons */
 @media (max-width: 1000px) {
   .mod-sheet-close {
     width: 32px;
@@ -743,7 +743,7 @@
     gap: 6px;
     width: auto;
   }
-  /* Reject panel chips — single horizontal scroll strip */
+  /* Reject panel chips - single horizontal scroll strip */
   .mod-sheet .mod-reject-chips {
     display: flex;
     flex-wrap: nowrap;
@@ -802,7 +802,7 @@
   }
 }
 
-/* Decision reason input — design system match */
+/* Decision reason input - design system match */
 .mod-reason-input {
   width: 100%;
   min-height: 88px;

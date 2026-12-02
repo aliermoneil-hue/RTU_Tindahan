@@ -1,5 +1,5 @@
 /**
- * Profile settings store — friends, blocks, privacy.
+ * Profile settings store - friends, blocks, privacy.
  * Persisted in localStorage under rtu:profile-settings:<email>.
  */
 

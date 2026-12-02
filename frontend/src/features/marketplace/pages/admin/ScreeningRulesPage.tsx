@@ -8,6 +8,8 @@ import {
   updateScreeningRule,
   type ApiScreeningRule,
 } from '../../api/screening'
+import { useTindahan } from '../../context/TindahanContext'
+import './AdminSubpages.css'
 
 /**
  * AI-10: the two lists the screening reads. An administrator adds a phrase the
@@ -15,6 +17,8 @@ import {
  * next item screened, and every change is in the audit log.
  */
 export function ScreeningRulesPage() {
+  const { isStaffUser } = useTindahan()
+
   const [rows, setRows] = useState<ApiScreeningRule[]>([])
   const [kind, setKind] = useState<'prohibited' | 'scam'>('prohibited')
   const [phrase, setPhrase] = useState('')
@@ -86,17 +90,26 @@ export function ScreeningRulesPage() {
   const shown = rows.filter((r) => r.kind === kind)
   const activeCount = shown.filter((r) => r.is_active).length
 
+  if (!isStaffUser) {
+    return (
+      <div className="card stack">
+        <b>This page is for RTU staff accounts only.</b>
+      </div>
+    )
+  }
+
   return (
-    <div className="section stack" style={{ gap: 14 }}>
-      <div className="row between wrap">
+    <div className="adm-subpage">
+      <div className="adm-sub-head">
         <div>
-          <h1 style={{ fontSize: 22, margin: 0 }}>Screening rules</h1>
-          <p className="small muted" style={{ margin: 0 }}>
+          <span className="eyebrow">STAFF · SCREENING RULES</span>
+          <h1>Screening rules</h1>
+          <p className="small muted">
             The phrases the automatic check looks for. A change takes effect on the next item
-            screened — no release needed — and is written to the audit log.
+            screened - no release needed - and is written to the audit log.
           </p>
         </div>
-        <div className="tabs" role="tablist" aria-label="Rule kind">
+        <div className="tabs adm-sub-tabs" role="tablist" aria-label="Rule kind">
           {(['prohibited', 'scam'] as const).map((k) => (
             <button
               key={k}
@@ -113,34 +126,43 @@ export function ScreeningRulesPage() {
       </div>
 
       {error && (
-        <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
+        <p className="adm-sub-alert" role="alert">
           {error}
         </p>
       )}
 
-      <div className="card stack" style={{ gap: 8 }}>
+      <div className="card stack adm-sub-item-card" style={{ gap: 8 }}>
         <b className="small">Add a phrase</b>
-        <div className="row wrap small" style={{ gap: 10 }}>
-          <label className="small grow" style={{ gap: 4 }}>
-            Phrase
+        <div className="adm-sub-form-grid">
+          <div className="field">
+            <label htmlFor="adm-rule-phrase">Phrase</label>
             <input
               className="input"
+              id="adm-rule-phrase"
               maxLength={120}
               value={phrase}
-              placeholder={kind === 'prohibited' ? 'e.g. fake transcript' : 'e.g. send gcash first'}
+              placeholder={
+                kind === 'prohibited' ? 'e.g. fake transcript' : 'e.g. send gcash first'
+              }
               onChange={(e) => setPhrase(e.target.value)}
             />
-          </label>
-          <label className="small grow" style={{ gap: 4 }}>
-            Why (optional)
+          </div>
+          <div className="field">
+            <label htmlFor="adm-rule-note">Why (optional)</label>
             <input
               className="input"
+              id="adm-rule-note"
               maxLength={200}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
-          </label>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => void add()}>
+          </div>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={busy}
+            onClick={() => void add()}
+          >
             <Icon name="plus" size="sm" /> Add to {kind === 'prohibited' ? 'prohibited' : 'scam'}
           </button>
         </div>
@@ -165,30 +187,33 @@ export function ScreeningRulesPage() {
       ) : (
         <div className="card stack" style={{ gap: 6 }}>
           {shown.map((rule) => (
-            <div key={rule.id} className="row between wrap small" style={{ gap: 8 }}>
-              <span style={{ flex: 1, overflowWrap: 'anywhere' }}>
+            <div key={rule.id} className="adm-sub-rule-row">
+              <span className="adm-sub-rule-text">
                 <b style={{ opacity: rule.is_active ? 1 : 0.5 }}>{rule.phrase}</b>
                 {rule.note && <span className="tiny muted"> · {rule.note}</span>}
               </span>
               <span className={`pill ${rule.is_active ? 'green' : 'navy'}`}>
                 {rule.is_active ? 'Active' : 'Off'}
               </span>
-              <button
-                type="button"
-                className="btn ghost sm"
-                disabled={busy}
-                onClick={() => void toggle(rule)}
-              >
-                {rule.is_active ? 'Switch off' : 'Switch on'}
-              </button>
-              <button
-                type="button"
-                className="link"
-                disabled={busy}
-                onClick={() => void remove(rule)}
-              >
-                Remove
-              </button>
+              <div className="adm-sub-rule-actions">
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={busy}
+                  onClick={() => void toggle(rule)}
+                >
+                  {rule.is_active ? 'Switch off' : 'Switch on'}
+                </button>
+                <button
+                  type="button"
+                  className="link"
+                  style={{ color: 'var(--red)' }}
+                  disabled={busy}
+                  onClick={() => void remove(rule)}
+                >
+                  Remove
+                </button>
+              </div>
             </div>
           ))}
           {shown.length === 0 && (

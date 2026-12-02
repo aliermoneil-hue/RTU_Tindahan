@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SELECT DROPDOWN — shared dropdown component (matches BrowsePage sort dropdown)
+   SELECT DROPDOWN - shared dropdown component (matches BrowsePage sort dropdown)
    ========================================================================== */
 
 .select-dropdown-wrap {
@@ -94,6 +94,11 @@
   pointer-events: auto;
   transform: translateY(0) scale(1);
 }
+
+/* Portal variant: positioned via inline styles (fixed). Kept at root level so
+   all .select-dropdown-menu styling (border, radius, shadow, hover, dark mode)
+   applies without .select-dropdown-wrap scoping. */
+.select-dropdown-menu.select-dropdown-menu--portal {}
 
 /* Options */
 .select-dropdown-opt {

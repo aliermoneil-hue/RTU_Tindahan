@@ -135,7 +135,7 @@
   stroke-width: 2.5;
 }
 
-/* Tab bar — matches Browse page segmented tabs (All / Students / RTU Store) */
+/* Tab bar - matches Browse page segmented tabs (All / Students / RTU Store) */
 .orders-tabs {
   display: flex;
   width: 100%;
@@ -375,7 +375,7 @@
   border-color: var(--yellow);
 }
 
-/* Multi-select bar — matches CartPage.css .selection-bar pattern */
+/* Multi-select bar - matches CartPage.css .selection-bar pattern */
 .orders-select-bar {
   background: var(--card);
   border: 1px solid var(--line);
@@ -669,7 +669,7 @@
 
 /* ==========================================================================
    DANGER BUTTON OVERRIDE (Cancel request / Cancel selected)
-   Crisp destructive styling — Light Mode + Dark Mode
+   Crisp destructive styling - Light Mode + Dark Mode
    ========================================================================== */
 
 .btn.danger {

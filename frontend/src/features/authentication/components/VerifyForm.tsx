@@ -130,7 +130,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   }
 
   // -----------------------------------------------------------------------
-  // STEP 1: student account — name, program, RTU email, password
+  // STEP 1: student account - name, program, RTU email, password
   // -----------------------------------------------------------------------
   const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -191,7 +191,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   }
 
   // -----------------------------------------------------------------------
-  // STEP 2a: before code sent — "Send code" button
+  // STEP 2a: before code sent - "Send code" button
   // -----------------------------------------------------------------------
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -208,7 +208,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   }
 
   // -----------------------------------------------------------------------
-  // STEP 2b: code sent — enter the 6-digit code
+  // STEP 2b: code sent - enter the 6-digit code
   // -----------------------------------------------------------------------
   const handleResendCode = async () => {
     clearAllErr()
@@ -531,7 +531,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
               </div>
             </>
           ) : (
-            // Step 2 after code sent — enter the code
+            // Step 2 after code sent - enter the code
             <>
               <h1 style={{ fontSize: 26, letterSpacing: '-0.02em', marginBottom: 4 }}>
                 Enter your code

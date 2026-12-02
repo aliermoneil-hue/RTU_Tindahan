@@ -87,33 +87,62 @@
   background: var(--yellow, #e5a712);
   color: #12233d;
 }
+.field label.uadd,
+label.uadd,
 .uadd {
-  flex: 0 0 112px;
-  width: 112px;
-  height: 112px;
+  flex: 0 0 auto;
+  width: 108px;
+  height: 108px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
   border: 2px dashed var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px;
-  box-sizing: border-box;
   cursor: pointer;
+  background: transparent;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
   text-align: center;
   scroll-snap-align: start;
   position: sticky;
   left: 0;
   z-index: 2;
-  background: var(--card);
 }
+.field label.uadd:hover,
+label.uadd:hover,
 .uadd:hover,
+.field label.uadd:focus-within,
+label.uadd:focus-within,
 .uadd:focus-within {
   border-color: var(--blue);
   color: var(--blue);
 }
+:root[data-theme="dark"] .field label.uadd:hover,
+:root[data-theme="dark"] label.uadd:hover,
+:root[data-theme="dark"] .uadd:hover,
+:root[data-theme="dark"] .field label.uadd:focus-within,
+:root[data-theme="dark"] label.uadd:focus-within,
+:root[data-theme="dark"] .uadd:focus-within {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+.field label.uadd .ico,
+label.uadd .ico,
+.uadd .ico {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.field label.uadd.busy,
+label.uadd.busy,
 .uadd.busy {
   opacity: 0.6;
   cursor: progress;
@@ -189,7 +218,7 @@
 }
 
 /* ==========================================================================
-   PHOTO ADJUST MODAL — Mobile overflow fixes (scoped to .crop-*, no other component affected)
+   PHOTO ADJUST MODAL - Mobile overflow fixes (scoped to .crop-*, no other component affected)
    ========================================================================== */
 
 @media (max-width: 600px) {

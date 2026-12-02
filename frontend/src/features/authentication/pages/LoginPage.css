@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LOGIN PAGE — split layout (desktop) + overlapping card (mobile)
+   LOGIN PAGE - split layout (desktop) + overlapping card (mobile)
    Base split styles are unscoped so VerifyPage & ForgotPasswordPage inherit them.
    Login-specific styles are scoped under .login-page below.
    ========================================================================== */
@@ -30,7 +30,7 @@
   grid-template-columns: 0.8fr 1.2fr;
 }
 
-/* Left brand panel — deep navy */
+/* Left brand panel - deep navy */
 .split .l {
   background: var(--navy);
   color: #fff;
@@ -40,7 +40,7 @@
   position: relative;
 }
 
-/* Right auth form panel — soft background */
+/* Right auth form panel - soft background */
 .split .r {
   background: var(--bg);
   display: flex;
@@ -112,7 +112,7 @@
 }
 
 /* ---------------------------------------------------------------
-   LEFT BRAND PANEL — deep navy
+   LEFT BRAND PANEL - deep navy
    --------------------------------------------------------------- */
 .login-page .brand-panel {
   background: var(--navy);
@@ -150,8 +150,9 @@
   align-items: center;
 }
 .login-page .brand-panel .logo-img {
-  height: clamp(44px, 6vh, 62px);
+  height: clamp(68px, 9vh, 88px);
   width: auto;
+  max-height: none;
   display: block;
 }
 
@@ -219,7 +220,7 @@
   }
 }
 
-/* Larger screens — explicit override so carousel stays taller than cards */
+/* Larger screens - explicit override so carousel stays taller than cards */
 @media (min-width: 900px) {
   .login-page .login-carousel-card {
     width: min(52%, clamp(290px, 46vh, 480px));
@@ -229,7 +230,7 @@
   }
 }
 
-/* Landscape phones — give the carousel more vertical room */
+/* Landscape phones - give the carousel more vertical room */
 @media (max-height: 500px) and (orientation: landscape) {
   .login-page .login-carousel {
     height: clamp(180px, 40vh, 280px);
@@ -301,7 +302,7 @@
 }
 
 /* ---------------------------------------------------------------
-   RIGHT AUTH FORM PANEL — soft background
+   RIGHT AUTH FORM PANEL - soft background
    --------------------------------------------------------------- */
 .login-page .split .r {
   background: var(--bg);
@@ -328,7 +329,7 @@
   gap: 14px;
 }
 
-/* Login Card — single crisp card wrapping the form */
+/* Login Card - single crisp card wrapping the form */
 .login-page .login-card {
   padding: 28px;
   border-radius: 18px;
@@ -353,7 +354,7 @@
   margin: 0;
 }
 
-/* Password / Forgot password row — baseline aligned, flush edges */
+/* Password / Forgot password row - baseline aligned, flush edges */
 .login-page .field > .row.between {
   display: flex;
   align-items: baseline;
@@ -369,7 +370,7 @@
   line-height: inherit;
 }
 
-/* Standardized inputs — height 44px, consistent padding */
+/* Standardized inputs - height 44px, consistent padding */
 .login-page .input {
   height: 44px;
   padding: 0 14px;
@@ -434,7 +435,7 @@
   transition: background-color 9999s ease-in-out 0s;
 }
 
-/* Footer link pairs — dot-separated, centered row on desktop; stacked pairs on mobile */
+/* Footer link pairs - dot-separated, centered row on desktop; stacked pairs on mobile */
 .login-page .login-footer-links {
   display: flex;
   flex-direction: row;
@@ -471,7 +472,7 @@
   user-select: none;
 }
 
-/* Muted security caption — centered beneath the links */
+/* Muted security caption - centered beneath the links */
 .login-page .security-note {
   color: var(--muted);
   font-size: 12.5px;
@@ -518,7 +519,7 @@
   border-radius: 4px;
 }
 
-/* Popup overlay — properly covers full viewport above split layout panels */
+/* Popup overlay - properly covers full viewport above split layout panels */
 .popup-overlay {
   position: fixed;
   inset: 0;
@@ -601,7 +602,7 @@
 }
 
 /* ==========================================================================
-   LOGIN LOCK — shown while an account is in cooldown or restricted
+   LOGIN LOCK - shown while an account is in cooldown or restricted
    ========================================================================== */
 .login-lock {
   border: 1px solid var(--red);
@@ -648,7 +649,7 @@
 }
 
 /* ==========================================================================
-   MOBILE (<= 959px) — consolidated single block
+   MOBILE (<= 959px) - consolidated single block
    Fluid dvh-based vertical balance so the login card sits centered on tall
    phones without breaking short phones. Desktop (>= 960px) untouched.
    ========================================================================== */
@@ -674,8 +675,9 @@
   }
 
   .login-page .split .brand-panel.l .logo-img {
-    height: clamp(44px, 6dvh, 58px);
+    height: clamp(54px, 7.5dvh, 70px);
     width: auto;
+    max-height: none;
   }
 
   .login-page .hero-h-mobile {
