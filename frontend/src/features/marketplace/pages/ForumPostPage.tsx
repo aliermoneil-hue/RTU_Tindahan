@@ -5,7 +5,7 @@ import { Icon } from '@/common/components/Icon'
 import { navigate, useRoute } from '@/common/router/router'
 import { REACTS, ago, peso, priceLabel, stamp } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { imgSrc, imgsOf } from '../imageStore'
+import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import type { ForumComment, ForumPost } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
 import './ForumPostPage.css'
@@ -613,7 +613,7 @@ export function ForumPostPage() {
               {prodImgs.length > 0 && imgSrc(prodImgs[0]) && (
                 <img
                   className="fprod-img"
-                  src={imgSrc(prodImgs[0])}
+                  src={imgSrcAt(prodImgs[0], 384)}
                   alt={f.title || ''}
                 />
               )}

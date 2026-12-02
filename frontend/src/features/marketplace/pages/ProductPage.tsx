@@ -18,7 +18,7 @@ import type { ChosenFulfillment, FulfillmentMethod, ProductVariationAttr, Produc
 import { AvatarBadge } from '../components/AvatarBadge'
 import { ProductGallery } from '../components/PhotoUploader'
 import { RatingText, StarsDisplay } from '../components/StarRating'
-import { imgsOf, imgSrc } from '../imageStore'
+import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import './ProductPage.css'
 
 export function ProductPage() {
@@ -1035,7 +1035,11 @@ export function ProductPage() {
               </button>
               <img
                 className="lightbox-img"
-                src={imgsOf(p)[lightboxIdx] ? imgSrc(imgsOf(p)[lightboxIdx]!) : ''}
+                src={
+                  imgsOf(p)[lightboxIdx]
+                    ? imgSrcAt(imgsOf(p)[lightboxIdx]!, 1280) || imgSrc(imgsOf(p)[lightboxIdx]!)
+                    : ''
+                }
                 alt={p.name}
               />
               <button
@@ -1073,7 +1077,7 @@ export function ProductPage() {
                       aria-pressed={i === lightboxIdx}
                       onClick={() => setLightboxIdx(i)}
                     >
-                      <img src={src} alt="" />
+                      <img src={imgSrcAt(id, 192) || src} alt="" loading="lazy" decoding="async" />
                     </button>
                   )
                 })}

@@ -168,6 +168,22 @@ export function imgSrc(id?: string | null): string {
   return m && typeof m.d === 'string' && IMG_URL.test(m.d) ? m.d : ''
 }
 
+/**
+ * The same source, asked of the server at a given width.
+ *
+ * Listing photos are served at full size by default (a 1050x1400 JPEG is normal,
+ * and the grid was downloading all of them). `?w=` asks the media view for a
+ * smaller copy: 192, 384, 768 or 1280, anything else is ignored server-side.
+ * A data URL or a local blob has no server behind it and passes through
+ * untouched, so callers never have to know which kind of source they hold.
+ */
+export function imgSrcAt(id: string | null | undefined, width: number): string {
+  const src = imgSrc(id)
+  if (!src || src.startsWith('data:') || src.startsWith('blob:')) return src
+  if (!src.includes('/media/')) return src
+  return `${src}${src.includes('?') ? '&' : '?'}w=${width}`
+}
+
 /** Returns the untouched original image source for an id, falling back to src. */
 export function imgOriginalSrc(id?: string | null): string {
   ensureLoaded()

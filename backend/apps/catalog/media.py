@@ -39,6 +39,7 @@ from rest_framework.authtoken.models import Token
 
 from apps.accounts.models import User
 from apps.catalog.models import ListingPhoto
+from apps.catalog.renditions import ensure_rendition, parse_width
 
 PUBLIC_STATUSES = {"approved"}
 
@@ -117,6 +118,14 @@ def may_see(listing, user) -> bool:
 @require_GET
 def serve_media(request, path):
     """Serve `media/<path>`, gating listing photos on the listing's status."""
+    # A dot-segment is never a user-facing file. This is what keeps
+    # `.renditions/` (the derivative cache) from being fetched directly: a
+    # smaller copy of a held photo must not be readable just because the copy's
+    # path is guessable — the gate below keys on `listings/…`, so it would not
+    # recognise it.
+    if any(part.startswith(".") for part in path.split("/") if part):
+        raise Http404("Not found")
+
     root = Path(settings.MEDIA_ROOT).resolve()
     try:
         target = Path(safe_join(str(root), path)).resolve()
@@ -137,6 +146,7 @@ def serve_media(request, path):
             .first()
         )
 
+    public = True
     if listing_photo is not None:
         listing = listing_photo.listing
         # A signature from the API (an <img src> cannot send a header), or a
@@ -150,21 +160,35 @@ def serve_media(request, path):
             # 404 rather than 403: the API should not confirm that a held or
             # rejected listing exists to someone holding a guessed URL.
             raise Http404("Not found")
-        if listing.moderation_status in PUBLIC_STATUSES:
-            response = FileResponse(open(target, "rb"))
-            response["Cache-Control"] = "public, max-age=604800"
-        else:
-            response = FileResponse(open(target, "rb"))
-            response["Cache-Control"] = "private, no-store"
+        public = listing.moderation_status in PUBLIC_STATUSES
     else:
         # An orphan file with no row (or a non-listing path): no reason to
         # publish it. Files are removed with their rows, so this is a leftover.
         if path.startswith("listings/"):
             raise Http404("Not found")
-        response = FileResponse(open(target, "rb"))
-        response["Cache-Control"] = "public, max-age=604800"
 
-    content_type, _ = mimetypes.guess_type(str(target))
+    # `?w=` asks for a smaller copy — the marketplace grid was downloading
+    # 1050x1400 originals for cards a few hundred pixels wide. The permission
+    # decision above is already made and is not re-made here: a rendition is a
+    # smaller copy of one file, never a way around the gate.
+    served = target
+    width = parse_width(request.GET.get("w"))
+    if width:
+        rendition = ensure_rendition(target, width)
+        if rendition is not None:
+            served = rendition
+
+    try:
+        response = FileResponse(open(served, "rb"))
+    except OSError:
+        # The rendition went away between the check and the open (a delete, a
+        # sweep): serve the original rather than a 500, or the listing's photo
+        # would break until the next request regenerated it.
+        served = target
+        response = FileResponse(open(served, "rb"))
+    response["Cache-Control"] = "public, max-age=604800" if public else "private, no-store"
+
+    content_type, _ = mimetypes.guess_type(str(served))
     if content_type:
         response["Content-Type"] = content_type
     response["X-Content-Type-Options"] = "nosniff"

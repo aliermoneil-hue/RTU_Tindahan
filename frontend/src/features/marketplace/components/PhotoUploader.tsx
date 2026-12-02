@@ -11,7 +11,16 @@ import {
 import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
 import type { IconName } from '@/common/components/icons'
-import { IMG_RULES, imgAdd, imgEditState, imgOriginalSrc, imgSrc, imgsOf, replaceImgData } from '../imageStore'
+import {
+  IMG_RULES,
+  imgAdd,
+  imgEditState,
+  imgOriginalSrc,
+  imgSrc,
+  imgSrcAt,
+  imgsOf,
+  replaceImgData,
+} from '../imageStore'
 import { useTindahan } from '../context/TindahanContext'
 import type { PrototypeProduct } from '../types'
 import './PhotoUploader.css'
@@ -958,8 +967,12 @@ export function ProductGallery({
       <div className="rel gal-main">
         <img
           className="gal-img pimg"
-          src={activeSrc}
+          src={imgSrcAt(activeId, 768) || activeSrc}
+          srcSet={`${imgSrcAt(activeId, 768) || activeSrc} 768w, ${imgSrcAt(activeId, 1280) || activeSrc} 1280w`}
+          sizes="(max-width: 900px) 92vw, 620px"
           alt={`${product.name}, photo ${clampedIdx + 1} of ${list.length}`}
+          loading="eager"
+          decoding="async"
           style={{ cursor: list.length > 1 ? 'zoom-in' : 'default' }}
           onClick={() => onMainImageClick?.(clampedIdx)}
         />
@@ -1000,7 +1013,7 @@ export function ProductGallery({
                 aria-pressed={i === clampedIdx}
                 onClick={() => setSelectedIdx(i)}
               >
-                <img src={src} alt="" />
+                <img src={imgSrcAt(id, 192) || src} alt="" loading="lazy" decoding="async" />
               </button>
             )
           })}

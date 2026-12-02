@@ -27,7 +27,7 @@ import {
   stamp,
 } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { imgAdd, imgSrc, imgValidate } from '../imageStore'
+import { imgAdd, imgSrc, imgSrcAt, imgValidate } from '../imageStore'
 import { AvatarBadge } from './AvatarBadge'
 import { AvatarAdjustModal } from './PhotoUploader'
 import { RatingText } from './StarRating'
@@ -913,7 +913,7 @@ function ModalContent(props: ModalContentProps) {
       if (!f || !src) return null
       return (
         <DialogShell title={f.title || 'Post photo'} wide onClose={closeModal}>
-          <img className="fimg-big" src={src} alt={f.title || 'Post photo'} />
+          <img className="fimg-big" src={imgSrcAt(src, 768)} alt={f.title || 'Post photo'} />
           <div className="row dlg-actions">
             <button type="button" className="btn ghost" onClick={closeModal}>
               Close

@@ -5,7 +5,7 @@ import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { REACTS, TOPICS, ago, peso, priceLabel, stamp } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { IMG_RULES, imgSrc, imgsOf } from '../imageStore'
+import { IMG_RULES, imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import type { ForumPost } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { PhotoUploader } from '../components/PhotoUploader'
@@ -757,7 +757,7 @@ export function ForumPage() {
                     {prodImgs.length > 0 && imgSrc(prodImgs[0]) && (
                       <img
                         className="fprod-img"
-                        src={imgSrc(prodImgs[0])}
+                        src={imgSrcAt(prodImgs[0], 384)}
                         alt={f.title || ''}
                       />
                     )}

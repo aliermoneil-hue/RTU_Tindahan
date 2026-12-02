@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
-import { imgSrc, imgsOf } from '../imageStore'
+import { imgsOf, imgSrcAt } from '../imageStore'
 import { peso } from '../constants'
 import type { OrderRecord, PrototypeProduct } from '../types'
 
@@ -42,7 +42,7 @@ export function RequestSentView({
     const product = ord.lines?.[0] ? byId(ord.lines[0].pid) : undefined
     if (!product) return <Icon name="tag" />
     return imgsOf(product).length ? (
-      <img className="pimg" src={imgSrc(imgsOf(product)[0])} alt={product.name} />
+      <img className="pimg" src={imgSrcAt(imgsOf(product)[0], 192)} alt={product.name} />
     ) : (
       <Icon name={(product.icon || 'tag') as import('@/common/components/icons').IconName} />
     )

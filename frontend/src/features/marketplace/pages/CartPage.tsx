@@ -8,7 +8,7 @@ import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
 import { PLACES, getSellerTimeWindows, isSvc, peso, unitPrice } from '../constants'
 import { getPickupDates } from '../dateHelper'
 import { useTindahan } from '../context/TindahanContext'
-import { imgSrc, imgsOf } from '../imageStore'
+import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import type { ChosenFulfillment, FulfillmentMethod, OrderRecord, PrototypeProduct, CartLine } from '../types'
 import { RequestSentView } from './RequestSentView'
 import './CartPage.css'
@@ -508,7 +508,7 @@ export function CartPage() {
                   <div className="row wrap" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}>
                     <div className="photo cart-photo" style={{ flex: 'none' }}>
                       {product && imgsOf(product).length ? (
-                        <img className="pimg" src={imgSrc(imgsOf(product)[0])} alt={product.name} />
+                        <img className="pimg" src={imgSrcAt(imgsOf(product)[0], 192)} alt={product.name} loading="lazy" decoding="async" />
                       ) : (
                         <Icon name={(product?.icon || 'tag') as IconName} />
                       )}
@@ -632,7 +632,7 @@ export function CartPage() {
                     <div className="row wrap" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}>
                       <div className="photo cart-photo" style={{ flex: 'none' }}>
                         {product && imgsOf(product).length ? (
-                          <img className="pimg" src={imgSrc(imgsOf(product)[0])} alt={product.name} />
+                          <img className="pimg" src={imgSrcAt(imgsOf(product)[0], 192)} alt={product.name} loading="lazy" decoding="async" />
                         ) : (
                           <Icon name={(product?.icon || 'tag') as IconName} />
                         )}

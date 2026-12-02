@@ -7,7 +7,7 @@ import { navigate } from '@/common/router/router'
 import { baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
 import { isSvc, peso } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { imgAdd, imgSrc } from '../imageStore'
+import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
 import { API_ID_PREFIX, type ApiListing } from '../api/listings'
 import type { ApiOrder } from '../api/orders'
 import type { SellerListingSummary } from '../types'
@@ -1756,7 +1756,7 @@ useEffect(() => {
                             <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
                               <div className="shop-prod-thumb">
                                 {firstImg ? (
-                                  <img src={imgSrc(firstImg)} alt="Item" />
+                                  <img src={imgSrcAt(firstImg, 192)} alt="Item" loading="lazy" decoding="async" />
                                 ) : (
                                   <div className="shop-prod-thumb-empty">
                                     <Icon name={typeName === 'Uniform' ? 'shirt' : 'tag'} />
@@ -2034,7 +2034,7 @@ useEffect(() => {
                           <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
                             <div className="shop-prod-thumb">
                               {firstImg ? (
-                                <img src={imgSrc(firstImg)} alt="Item" />
+                                <img src={imgSrcAt(firstImg, 192)} alt="Item" loading="lazy" decoding="async" />
                               ) : (
                                 <div className="shop-prod-thumb-empty">
                                   <Icon name={sv ? 'print' : 'tag'} />
@@ -2378,7 +2378,7 @@ useEffect(() => {
             <div className="shop-preview-modal-body">
               {previewListing.photos?.[0] ? (
                 <div className="shop-preview-modal-photo">
-                  <img src={imgSrc(previewListing.photos[0].url)} alt={previewListing.title} />
+                  <img src={imgSrcAt(previewListing.photos[0].url, 768)} alt={previewListing.title} />
                 </div>
               ) : (
                 <div className="shop-preview-modal-photo shop-preview-modal-photo-empty">

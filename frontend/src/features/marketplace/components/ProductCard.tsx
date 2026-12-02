@@ -4,7 +4,7 @@ import type { IconName } from '@/common/components/icons'
 import { playHeart } from '@/common/sounds'
 import { isSvc, priceLabel } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
-import { imgSrc, imgsOf } from '../imageStore'
+import { imgSrc, imgSrcAt, imgsOf } from '../imageStore'
 import type { PrototypeProduct } from '../types'
 import './ProductCard.css'
 
@@ -107,7 +107,9 @@ export function ProductCard({
         {mainSrc ? (
           <img
             className="pimg"
-            src={mainSrc}
+            src={imgSrcAt(imgs[0], 384)}
+            srcSet={`${imgSrcAt(imgs[0], 384)} 384w, ${imgSrcAt(imgs[0], 768)} 768w`}
+            sizes="(max-width: 700px) 45vw, 240px"
             alt={product.name}
             loading="lazy"
             decoding="async"

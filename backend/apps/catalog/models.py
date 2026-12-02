@@ -356,6 +356,11 @@ def remove_photo_file(sender, instance, **kwargs):
     gone, not just unlinked.
     """
     if instance.image:
+        # The cached smaller copies go with it, or a deleted listing's photo
+        # stays readable in miniature at a predictable path.
+        from apps.catalog.renditions import forget_renditions
+
+        forget_renditions(instance.image.name)
         instance.image.delete(save=False)
 
 

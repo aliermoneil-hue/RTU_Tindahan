@@ -6,7 +6,7 @@ import { navigate } from '@/common/router/router'
 import { catOf, peso, subOf } from '../../constants'
 import { API_ID_PREFIX } from '../../api/listings'
 import { useTindahan } from '../../context/TindahanContext'
-import { IMG_RULES, imgSrc, imgsOf } from '../../imageStore'
+import { IMG_RULES, imgsOf, imgSrc, imgSrcAt } from '../../imageStore'
 import './ModerationPage.css'
 
 export function ModerationPage() {
@@ -802,7 +802,7 @@ export function ModerationPage() {
                                     aria-pressed={idx === safeIdx}
                                     onClick={() => setActiveImgIdx(idx)}
                                   >
-                                    <img src={url} alt={`Photo ${idx + 1}`} />
+                                    <img src={imgSrcAt(url, 768)} alt={`Photo ${idx + 1}`} loading="lazy" decoding="async" />
                                   </button>
                                 ))}
                               </div>
