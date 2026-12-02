@@ -208,7 +208,7 @@ export function RequestSentView({
 
         <div className="row between small" style={{ width: '100%', gap: 8, marginTop: 10 }}>
           <span className="tiny muted">Platform fee</span>
-          <span>₱0 (student service)</span>
+          <span>₱0 (campus service)</span>
         </div>
 
         <hr className="sent-divider" style={{ margin: 8 }} />

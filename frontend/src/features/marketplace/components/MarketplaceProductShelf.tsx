@@ -146,7 +146,7 @@ export function MarketplaceProductShelf({
               aria-label={`Scroll ${title} left`}
               onClick={() => scrollShelf(-1)}
             >
-              <Icon name="chev" size="sm" />
+              <Icon name="triL" size="sm" />
             </button>
           )}
           {canScrollRight && (
@@ -156,7 +156,7 @@ export function MarketplaceProductShelf({
               aria-label={`Scroll ${title} right`}
               onClick={() => scrollShelf(1)}
             >
-              <Icon name="chev" size="sm" />
+              <Icon name="triR" size="sm" />
             </button>
           )}
         </>

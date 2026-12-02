@@ -66,8 +66,9 @@ export function BrowsePage() {
       if (browseState.sub && subOf(p) !== browseState.sub) return false
       if (browseState.tag && p.tag !== browseState.tag) return false
       if (browseState.sellerType.length) {
-        const label = sk === 'school' ? 'Official store' : 'Student sellers'
-        if (!browseState.sellerType.includes(label)) return false
+        const label = sk === 'school' ? 'Official store' : 'Campus sellers'
+        const studentLabels = label === 'Campus sellers' ? ['Campus sellers', 'Student sellers'] : [label]
+        if (!studentLabels.some((l) => browseState.sellerType.includes(l))) return false
       }
       if (browseState.maxPrice && p.price > Number(browseState.maxPrice)) return false
       if (browseState.onlyToday && p.left < 1) return false
@@ -116,7 +117,7 @@ export function BrowsePage() {
   const currentPage = Math.min(browseState.page, pages)
   const slice = filteredList.slice((currentPage - 1) * perPage, currentPage * perPage)
 
-  const stOn = browseState.sellerType.includes('Student sellers')
+  const stOn = browseState.sellerType.includes('Campus sellers') || browseState.sellerType.includes('Student sellers')
   const scOn = browseState.sellerType.includes('Official store')
   const curSellerTab = stOn && !scOn ? 'student' : scOn && !stOn ? 'school' : 'all'
 
@@ -641,7 +642,7 @@ export function BrowsePage() {
         {(
           [
             ['all', 'All', countsBySeller.all],
-            ['student', 'Students', countsBySeller.student],
+            ['student', 'Campus Sellers', countsBySeller.student],
             ['school', 'RTU Store', countsBySeller.school],
           ] as const
         ).map((t) => (
@@ -656,7 +657,7 @@ export function BrowsePage() {
                 ...prev,
                 sellerType:
                   t[0] === 'student'
-                    ? ['Student sellers']
+                    ? ['Campus sellers']
                     : t[0] === 'school'
                       ? ['Official store']
                       : [],
@@ -677,7 +678,7 @@ export function BrowsePage() {
           aria-label="Scroll choices left"
           onClick={() => scrollChip(-1)}
         >
-          <Icon name="chev" size="sm" />
+          <Icon name="triL" size="sm" />
         </button>
         <div
           ref={chipTrackRef}
@@ -709,7 +710,7 @@ export function BrowsePage() {
           aria-label="Scroll choices right"
           onClick={() => scrollChip(1)}
         >
-          <Icon name="chev" size="sm" />
+          <Icon name="triR" size="sm" />
         </button>
       </div>
 
@@ -787,7 +788,7 @@ export function BrowsePage() {
             )}
 
             <b style={{ marginTop: 6 }}>Seller type</b>
-            {(['Student sellers', 'Official store'] as const).map((t) => {
+            {(['Campus sellers', 'Official store'] as const).map((t) => {
               const checked = browseState.sellerType.includes(t)
               return (
                 <label key={t} className="check">
@@ -933,7 +934,7 @@ export function BrowsePage() {
               <p className="small muted">
                 {allOnSale.length
                   ? 'Clear a filter or try a broader search word.'
-                  : 'Approved student listings and official store products will appear here.'}
+                  : 'Approved campus seller listings and official store products will appear here.'}
               </p>
               {allOnSale.length ? (
                 <button
@@ -1080,7 +1081,7 @@ export function BrowsePage() {
                   )}
 
                   <b style={{ marginTop: 14 }}>Seller type</b>
-                  {(['Student sellers', 'Official store'] as const).map((t) => {
+                  {(['Campus sellers', 'Official store'] as const).map((t) => {
                     const checked = browseState.sellerType.includes(t)
                     return (
                       <label key={t} className="check">

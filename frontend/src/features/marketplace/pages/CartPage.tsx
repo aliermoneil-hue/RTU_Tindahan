@@ -490,7 +490,7 @@ export function CartPage() {
                   className="btn ghost sm"
                   onClick={() => navigate('marketplace')}
                 >
-                  ← Marketplace
+                  <Icon name="triL" /> Marketplace
                 </button>
                 <button
                   type="button"
@@ -566,7 +566,7 @@ export function CartPage() {
                   className="btn ghost sm"
                   onClick={() => navigate('marketplace')}
                 >
-                  ← Marketplace
+                  <Icon name="triL" /> Marketplace
                 </button>
                 <button
                   type="button"
@@ -583,7 +583,7 @@ export function CartPage() {
                   className="btn ghost sm"
                   onClick={() => setCartStep(1)}
                 >
-                  ← Back
+                  <Icon name="triL" /> Back
                 </button>
                 <button
                   type="button"
@@ -1156,7 +1156,7 @@ export function CartPage() {
             </div>
             <div className="row between small">
               <span className="muted">Platform fee</span>
-              <span>₱0 (student service)</span>
+              <span>₱0 (campus service)</span>
             </div>
             <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
             <div className="row between">
@@ -1358,7 +1358,7 @@ export function CartPage() {
                     </div>
                     <div className="row between small">
                       <span className="muted">Platform fee</span>
-                      <span>₱0 (student service)</span>
+                      <span>₱0 (campus service)</span>
                     </div>
                     <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
                     <div className="row between">
@@ -1443,7 +1443,7 @@ export function CartPage() {
                     </div>
                     <div className="row between small">
                       <span className="muted">Platform fee</span>
-                      <span>₱0 (student service)</span>
+                      <span>₱0 (campus service)</span>
                     </div>
                     <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
                     <div className="row between">

@@ -19,6 +19,7 @@ export function StaffToolsPage() {
     setDraft,
     setListStep,
     pendingListings,
+    decidedListings,
   } = useTindahan()
 
   const [annTitle, setAnnTitle] = useState('')
@@ -33,7 +34,7 @@ export function StaffToolsPage() {
   }
 
   const members = db.accounts.filter((a) => a.role !== 'moderator')
-  const waiting = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
+  const waiting = pendingListings.length
   const storeReq = db.txn.filter(
     (t) =>
       t.type === 'official' &&
@@ -96,7 +97,20 @@ export function StaffToolsPage() {
         {(
           [
             ['Members', String(members.length)],
-            ['Student listings', String(db.userListings.length)],
+            [
+              'Campus seller listings',
+              String(
+                (() => {
+                  const apiStudent = [
+                    ...pendingListings.filter((l) => !l.is_official),
+                    ...decidedListings.filter((l) => !l.is_official),
+                  ]
+                  return apiStudent.length > 0
+                    ? new Set(apiStudent.map((l) => l.slug)).size
+                    : db.userListings.length
+                })(),
+              ),
+            ],
             [
               'Official products on sale',
               `${db.official.filter((p) => !p.hidden).length} of ${db.official.length}`,

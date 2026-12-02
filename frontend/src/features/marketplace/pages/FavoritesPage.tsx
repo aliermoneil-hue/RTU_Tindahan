@@ -143,7 +143,7 @@ export function FavoritesPage() {
                 <div className="grow" style={{ minWidth: 0 }}>
                   <b style={{ overflowWrap: 'anywhere' }}>{nm}</b>
                   <div className="small muted">
-                    {official ? 'Official RTU Store' : 'Student seller'}
+                    {official ? 'Official RTU Store' : 'Campus seller'}
                   </div>
                   <div className="small">
                     <RatingText kind="seller" targetKey={k} />
@@ -191,7 +191,7 @@ export function FavoritesPage() {
               className="btn"
               onClick={() => navigate('student-sellers')}
             >
-              Student Sellers
+              Campus Sellers
             </button>
           </div>
         )}

@@ -319,7 +319,7 @@ export function StoreOrdersPage() {
       'Source',
       'Requested',
       'Pickup date',
-      'Student',
+      'Buyer',
       'Student number',
       'Email',
       'Items',
@@ -969,7 +969,7 @@ export function StoreOrdersPage() {
               <p className="small muted" style={{ maxWidth: '52ch' }}>
                 {officialTxns.length
                   ? 'Try clearing a filter or searching for something else.'
-                  : 'When a student sends a request to the Official RTU Store, it appears here.'}
+                  : 'When a buyer sends a request to the Official RTU Store, it appears here.'}
               </p>
               {officialTxns.length > 0 && (
                 <button type="button" className="btn" onClick={resetFilters}>

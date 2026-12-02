@@ -104,7 +104,7 @@ export function LandingPage() {
     }
   }, [])
 
-  // ---------- Student sellers for the hero marquee bar ----------
+  // ---------- Campus sellers for the hero marquee bar ----------
   const {
     allProducts,
     allOnSale,
@@ -172,8 +172,7 @@ export function LandingPage() {
             <span className="eyebrow">Rizal Technological University · Pasig Campus</span>
             <h1 className="ld-h">Buy, sell and meet up right on campus.</h1>
             <p className="ld-lead">
-              RTU Tindahan is the student marketplace for RTU Pasig. Find food, books, school supplies and student
-              services from verified RTU students, then meet on campus to pick up and pay.
+              RTU Tindahan is a campus marketplace for RTU Pasig. Find food, books, school supplies and campus services from verified RTU students, faculty, and personnel, then meet on campus to pick up and pay.
             </p>
             <div className="row wrap">
               <button className="btn yellow lg" onClick={() => navigate('register')}>
@@ -193,10 +192,10 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ---------- STUDENT SELLERS MARQUEE BAR ---------- */}
+      {/* ---------- CAMPUS SELLERS MARQUEE BAR ---------- */}
       {marqueeSellers.length > 0 && (
-        <section className="seller-marquee-bar" aria-label="Active student sellers">
-          <div className="seller-marquee" role="marquee" aria-label="Student sellers">
+        <section className="seller-marquee-bar" aria-label="Active campus sellers">
+          <div className="seller-marquee" role="marquee" aria-label="Campus sellers">
             {renderSellerTrack('a')}
             {renderSellerTrack('b')}
           </div>

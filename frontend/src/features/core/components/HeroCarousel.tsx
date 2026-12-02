@@ -203,7 +203,7 @@ export function HeroCarousel() {
                   <span className="pill">{item.sold_count} sold</span>
                 )}
                 <span className="pill">
-                  {item.is_official ? 'Official RTU Store' : 'Student seller'}
+                  {item.is_official ? 'Official RTU Store' : 'Campus seller'}
                 </span>
               </div>
               <b
@@ -233,7 +233,7 @@ export function HeroCarousel() {
           go(index - 1)
         }}
       >
-        <Icon name="chev" />
+        <Icon name="triL" />
       </button>
       <button
         type="button"
@@ -244,7 +244,7 @@ export function HeroCarousel() {
           go(index + 1)
         }}
       >
-        <Icon name="chev" />
+        <Icon name="triR" />
       </button>
 
       <div className="car-bar">

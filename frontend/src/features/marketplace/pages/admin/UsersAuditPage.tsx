@@ -4,6 +4,7 @@ import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { navigate } from '@/common/router/router'
 import { catOf, isSvc, peso, stamp } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
+import { API_ID_PREFIX, toPrototypeProduct } from '../../api/listings'
 import type { UserListingRecord } from '../../types'
 import './UsersAuditPage.css'
 
@@ -25,6 +26,7 @@ export function UsersAuditPage() {
     adminResumeListing,
     adminPauseListing,
     pendingListings,
+    decidedListings,
     toast,
   } = useTindahan()
 
@@ -73,7 +75,43 @@ export function UsersAuditPage() {
   const blocked = db.accounts.filter((a) => a.status && a.status !== 'active').length
   const held = db.userListings.filter((l) => l.modHold).length
   const reports = db.freports.filter((r) => r.status !== 'resolved').length
-  const waiting = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
+  const waiting = pendingListings.length
+
+  // Unified listing list: Django pending + decided student listings (mapped via
+  // toPrototypeProduct with their real moderation/availability state) plus any
+  // non-API local userListings rows. Staff see real pending, approved, and
+  // rejected student listings from Django here.
+  const seenSlugs = new Set<string>()
+  const apiStudentListings = [
+    ...pendingListings.filter((l) => !l.is_official),
+    ...decidedListings.filter((l) => !l.is_official),
+  ].filter((l) => {
+    if (seenSlugs.has(l.slug)) return false
+    seenSlugs.add(l.slug)
+    return true
+  })
+  const apiListingRows = apiStudentListings.map((dto) => {
+    const lid = `${API_ID_PREFIX}${dto.slug}`
+    const product = toPrototypeProduct(dto)
+    let state: UserListingRecord['state'] = 'live'
+    let paused = false
+    if (
+      dto.moderation_status === 'pending_screening' ||
+      dto.moderation_status === 'needs_review'
+    ) {
+      state = 'review'
+    } else if (dto.moderation_status === 'rejected') {
+      state = 'removed'
+    }
+    if (dto.availability_status !== 'available') paused = true
+    const l: UserListingRecord = { lid, ownerEmail: dto.seller_email, state, paused, product }
+    const o = acctByEmail(dto.seller_email)
+    return { l, st: admListState(l), o }
+  })
+  const localListingRows = db.userListings
+    .filter((l) => !l.lid.startsWith(API_ID_PREFIX))
+    .map((l) => ({ l, st: admListState(l), o: acctByEmail(l.ownerEmail) }))
+  const allListingRows = [...apiListingRows, ...localListingRows]
 
   const filteredUsers = db.accounts
     .filter((a) => {
@@ -97,9 +135,7 @@ export function UsersAuditPage() {
         x.name.localeCompare(y.name),
     )
 
-  const filteredListings = db.userListings
-    .map((l) => ({ l, st: admListState(l), o: acctByEmail(l.ownerEmail) }))
-    .filter((r) => {
+  const filteredListings = allListingRows.filter((r) => {
       const p = r.l.product
       if (lst !== 'all' && r.st[2] !== lst) return false
       if (lkind !== 'all' && (lkind === 'service') !== isSvc(p)) return false
@@ -237,8 +273,8 @@ export function UsersAuditPage() {
                   id="adm-role"
                   value={urole}
                   options={[
-                    { label: 'Students and staff', value: 'all' },
-                    { label: 'Students', value: 'student' },
+                    { label: 'Members and staff', value: 'all' },
+                    { label: 'Members', value: 'student' },
                     { label: 'Staff', value: 'staff' },
                   ]}
                   onChange={(val) => setUrole(String(val))}
@@ -297,7 +333,7 @@ export function UsersAuditPage() {
                             {a.email}
                           </td>
                           <td data-label="Role">
-                            {a.role === 'moderator' ? 'Staff' : 'Student'}
+                            {a.role === 'moderator' ? 'Staff' : 'Member'}
                           </td>
                           <td data-label="Status">
                             <span
@@ -458,7 +494,7 @@ export function UsersAuditPage() {
 
             <p className="small muted" role="status">
               {filteredListings.length} of{' '}
-              {admCount(db.userListings.length, 'student listing')}
+              {admCount(allListingRows.length, 'campus seller listing')}
               {(lst !== 'all' || lq || lkind !== 'all' || lowner) && (
                 <>
                   {' '}
@@ -496,6 +532,97 @@ export function UsersAuditPage() {
                   <tbody>
                     {filteredListings.map((r) => {
                       const p = r.l.product
+                      const isApiRow = r.l.lid.startsWith(API_ID_PREFIX)
+                      const isLocalRow = db.userListings.some(
+                        (x) => x.lid === r.l.lid,
+                      )
+                      let apiRowActions: React.ReactNode = null
+                      if (isApiRow && !isLocalRow) {
+                        if (
+                          r.l.state === 'review' ||
+                          r.l.state === 'removed'
+                        ) {
+                          apiRowActions = (
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              onClick={() => navigate('moderation')}
+                            >
+                              Review in approval
+                            </button>
+                          )
+                        }
+                      } else if (r.l.modHold) {
+                        apiRowActions = (
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() =>
+                              confirmDlg({
+                                title: 'Restore this listing?',
+                                msg: `"${p.name}" goes back to the state it had before it was removed, and the seller is told.`,
+                                yes: 'Restore listing',
+                                no: 'Cancel',
+                                run: () => {
+                                  if (adminRestoreListing(r.l.lid)) {
+                                    toast('Listing restored.')
+                                  }
+                                },
+                              })
+                          }
+                        >
+                          Restore
+                        </button>
+                        )
+                      } else {
+                        apiRowActions = (
+                          <>
+                            {r.l.state === 'live' &&
+                              (r.l.paused ? (
+                                <button
+                                  type="button"
+                                  className="btn ghost sm"
+                                  onClick={() => adminResumeListing(r.l.lid)}
+                                >
+                                  Resume
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn ghost sm"
+                                  onClick={() =>
+                                    confirmDlg({
+                                      title: 'Pause this listing?',
+                                      msg: `"${p.name}" will be temporarily paused and hidden from buyers until resumed. The seller will be notified.`,
+                                      yes: 'Pause listing',
+                                      no: 'Cancel',
+                                      run: () => {
+                                        adminPauseListing(
+                                          r.l.lid,
+                                          'Temporarily paused by administrator for review.',
+                                        )
+                                      },
+                                    })
+                                  }
+                                >
+                                  Pause
+                                </button>
+                              ))}
+                            <button
+                              type="button"
+                              className="btn danger sm"
+                              onClick={() =>
+                                openModal({
+                                  kind: 'admin-remove-listing',
+                                  lid: r.l.lid,
+                                })
+                              }
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )
+                      }
                       return (
                         <tr key={r.l.lid}>
                           <td data-label="Listing">
@@ -538,73 +665,7 @@ export function UsersAuditPage() {
                               >
                                 View
                               </button>
-                              {r.l.modHold ? (
-                                <button
-                                  type="button"
-                                  className="btn sm"
-                                  onClick={() =>
-                                    confirmDlg({
-                                      title: 'Restore this listing?',
-                                      msg: `"${p.name}" goes back to the state it had before it was removed, and the seller is told.`,
-                                      yes: 'Restore listing',
-                                      no: 'Cancel',
-                                      run: () => {
-                                        if (adminRestoreListing(r.l.lid)) {
-                                          toast('Listing restored.')
-                                        }
-                                      },
-                                    })
-                                  }
-                                >
-                                  Restore
-                                </button>
-                              ) : (
-                                <>
-                                  {r.l.state === 'live' &&
-                                    (r.l.paused ? (
-                                      <button
-                                        type="button"
-                                        className="btn ghost sm"
-                                        onClick={() => adminResumeListing(r.l.lid)}
-                                      >
-                                        Resume
-                                      </button>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        className="btn ghost sm"
-                                        onClick={() =>
-                                          confirmDlg({
-                                            title: 'Pause this listing?',
-                                            msg: `"${p.name}" will be temporarily paused and hidden from buyers until resumed. The seller will be notified.`,
-                                            yes: 'Pause listing',
-                                            no: 'Cancel',
-                                            run: () => {
-                                              adminPauseListing(
-                                                r.l.lid,
-                                                'Temporarily paused by administrator for review.',
-                                              )
-                                            },
-                                          })
-                                        }
-                                      >
-                                        Pause
-                                      </button>
-                                    ))}
-                                  <button
-                                    type="button"
-                                    className="btn danger sm"
-                                    onClick={() =>
-                                      openModal({
-                                        kind: 'admin-remove-listing',
-                                        lid: r.l.lid,
-                                      })
-                                    }
-                                  >
-                                    Delete
-                                  </button>
-                                </>
-                              )}
+                              {apiRowActions}
                             </span>
                           </td>
                         </tr>
@@ -620,7 +681,7 @@ export function UsersAuditPage() {
               >
                 <b>No listings match</b>
                 <p className="small muted">
-                  Student listings appear here once members create them.
+                  Campus seller listings appear here once campus sellers create them.
                 </p>
                 {(lst !== 'all' || lq || lkind !== 'all' || lowner) && (
                   <button

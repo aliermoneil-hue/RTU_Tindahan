@@ -192,7 +192,12 @@ export function orderRecordFromApi(row: ApiOrder): OrderRecord {
     ...orderStatusFromApi(row),
     seller: row.seller_name,
     when,
-    stage: row.status === 'completed' ? 3 : row.status === 'accepted' ? 2 : 1,
+    stage:
+      row.status === 'completed'
+        ? 3
+        : row.status === 'accepted' || row.status === 'ready'
+          ? 2
+          : 1,
     tone: 'yellow',
     icon: 'bag',
     buyerEmail: row.buyer_email,

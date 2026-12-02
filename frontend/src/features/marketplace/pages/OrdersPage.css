@@ -163,8 +163,10 @@
   font-weight: 700;
   font-size: 12.5px;
   color: var(--muted);
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
@@ -185,6 +187,21 @@
 .orders-tabs .tab .tnum {
   font-size: 11px;
   font-weight: 700;
+}
+
+.tab-alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red, #c25959);
+  flex: none;
+  display: inline-block;
+}
+
+.orders-tab-option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 @media (max-width: 600px) {

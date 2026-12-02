@@ -45,13 +45,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiRequestError, apiFetch, getToken } from '@/common/api/client'
+import { ApiRequestError, apiFetch, apiUpload, getToken } from '@/common/api/client'
 import {
   API_ID_PREFIX,
   createListing,
+  fetchDecidedListings,
   fetchListings,
   fetchMyListings,
   mergeApiCatalogue,
+  toPrototypeProduct,
   type ApiListing,
   type ApiPage,
 } from '../api/listings'
@@ -640,6 +642,9 @@ interface TindahanContextValue {
   /** The signed-in member's own listings, any moderation state. */
   myListings: ApiListing[]
   refreshMyListings: () => Promise<void>
+  /** Approved or rejected listings a moderator has already decided on. */
+  decidedListings: ApiListing[]
+  refreshDecidedListings: () => Promise<void>
   /** Server-side requests: what I bought and what I sold. */
   apiOrders: ApiOrder[]
   refreshOrders: () => Promise<void>
@@ -1235,6 +1240,28 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Approved or rejected student listings for the Decided tab. Rows the
+  // screening rejected that nobody has confirmed or reversed yet stay in
+  // Waiting, so they are filtered out here and do not appear in both tabs.
+  const [decidedListings, setDecidedListings] = useState<ApiListing[]>([])
+  const refreshDecidedListings = useCallback(async () => {
+    if (!getToken() || !canModerate) return
+    try {
+      const rows = await fetchDecidedListings()
+      const filtered = rows.filter(
+        (dto) =>
+          !(
+            dto.moderation_status === 'rejected' &&
+            dto.screening?.verdict === 'rejected' &&
+            !dto.screening?.decision
+          ),
+      )
+      setDecidedListings(filtered)
+    } catch {
+      /* backend offline: leave the decided list as it was */
+    }
+  }, [canModerate])
+
   // -----------------------------------------------------------------------
   // Load the published catalogue from Django once per page load.
   //
@@ -1253,6 +1280,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         await Promise.allSettled([
           refreshListings(),
           refreshPendingListings(),
+          refreshDecidedListings(),
           refreshMyListings(),
           refreshOrders(),
           refreshConversations(),
@@ -1278,6 +1306,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     [
       refreshListings,
       refreshPendingListings,
+      refreshDecidedListings,
       refreshMyListings,
       refreshOrders,
       setOrderPaymentMethod,
@@ -1385,6 +1414,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       if (!signedIn) return
       void refreshMyListings()
       if (staff) void refreshPendingListings()
+      if (staff) void refreshDecidedListings()
     }, 30000)
     timers.push(forum, catalogue)
 
@@ -1417,6 +1447,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       void refreshMyTickets()
       if (staff) {
         void refreshPendingListings()
+        void refreshDecidedListings()
         void refreshStore()
       }
     }
@@ -1436,6 +1467,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     refreshNotifications,
     refreshOrders,
     refreshPendingListings,
+    refreshDecidedListings,
     refreshMyTickets,
     refreshStore,
     user,
@@ -1475,7 +1507,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           method: 'POST',
           body: decision === 'reject' ? { reason } : {},
         })
-        await Promise.all([refreshPendingListings(), refreshListings()])
+        await Promise.all([refreshPendingListings(), refreshDecidedListings(), refreshListings()])
         toast(
           decision === 'approve'
             ? 'Listing approved and published.'
@@ -1752,7 +1784,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         last: user.display_name.split(' ').slice(1).join(' ') || '',
         sid: email.split('@')[0],
         role: user.role === 'moderator' || user.role === 'administrator' || user.role === 'office_staff' ? 'moderator' : 'student',
-        aff: user.member_type === 'personnel' ? 'Staff' : 'Student',
+        aff: user.member_type === 'faculty' ? 'Faculty' : user.member_type === 'personnel' ? 'Personnel' : 'Student',
         prog: user.college || 'BS Information Technology',
         status: user.status === 'banned' ? 'banned' : user.status === 'suspended' ? 'suspended' : 'active',
         verified: user.is_verified,
@@ -1882,12 +1914,21 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const byId = useCallback(
     (id?: string | null): PrototypeProduct | undefined => {
       if (!id) return undefined
-      return (
+      const local =
         db.official.find((p) => p.id === id) ||
         db.userListings.map((l) => l.product).find((p) => p && p.id === id)
-      )
+      if (local) return local
+      if (id.startsWith(API_ID_PREFIX)) {
+        const slug = id.slice(API_ID_PREFIX.length)
+        const match =
+          myListings.find((l) => l.slug === slug) ||
+          pendingListings.find((l) => l.slug === slug) ||
+          decidedListings.find((l) => l.slug === slug)
+        if (match) return toPrototypeProduct(match)
+      }
+      return undefined
     },
-    [db.official, db.userListings],
+    [db.official, db.userListings, myListings, pendingListings, decidedListings],
   )
 
   const sellerKeyOf = useCallback((p?: PrototypeProduct | null): string => {
@@ -4470,8 +4511,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
                 : 'pickup',
             photos: validImages.map((id) => imgSrc(id)).filter(Boolean),
           })
-          await refreshListings()
-          await refreshMyListings()
+          await Promise.all([refreshListings(), refreshMyListings(), refreshPendingListings()])
           setDraft(blankDraft(isStaffUser))
           setDraftErrs({})
           setListStep(1)
@@ -4933,27 +4973,16 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       const last = tc(parts.slice(1).join(' '))
       const formattedName = `${first} ${last}`.trim()
 
-      // Call real Django backend PATCH /api/v1/auth/me/ if connected with a real token
       const token = getToken()
-      if (token && token !== 'demo-token' && token !== 'demo-student-token') {
+      if (token) {
         try {
-          const baseUrl =
-            (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
-            'http://localhost:8000/api/v1'
           if (profilePhotoFile) {
             const fd = new FormData()
             fd.append('display_name', formattedName)
             fd.append('college', prog)
             if (yearLevel != null) fd.append('year_level', String(yearLevel))
             fd.append('profile_photo', profilePhotoFile)
-            await fetch(`${baseUrl}/auth/me/`, {
-              method: 'PATCH',
-              headers: {
-                Accept: 'application/json',
-                Authorization: `Token ${token}`,
-              },
-              body: fd,
-            })
+            await apiUpload<User>('/auth/me/', fd, 'PATCH')
           } else {
             await apiFetch<User>('/auth/me/', {
               method: 'PATCH',
@@ -4965,8 +4994,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               },
             })
           }
-        } catch {
-          // If backend server is unreachable in offline dev, still update local state cleanly
+        } catch (err) {
+          if (err instanceof ApiRequestError && err.status > 0) {
+            toast(err.message)
+            return false
+          }
+          // err.status === 0 (offline dev): fall through to local update
         }
       }
 
@@ -7263,7 +7296,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         })
         return next
       })
-      toast('Listing removed. The student seller was notified in Notifications and Messages.')
+      toast('Listing removed. The campus seller was notified in Notifications and Messages.')
       return true
     },
     [currentAccount, isStaffUser, toast],
@@ -7375,7 +7408,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         })
         return next
       })
-      toast('Listing paused. The student seller was notified in Notifications and Messages.')
+      toast('Listing paused. The campus seller was notified in Notifications and Messages.')
       return true
     },
     [currentAccount, isStaffUser, toast],
@@ -7487,7 +7520,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       }
       const t = db.txn.find((x) => x.id === txnId)
       if (!t || t.sellerEmail) {
-        toast('A student seller handles this one. Staff can only review it.')
+        toast('A campus seller handles this one. Staff can only review it.')
         return
       }
       const runChange = () => {
@@ -7625,7 +7658,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           rows.map((t) =>
             [
               t.id,
-              t.type === 'official' ? 'Official RTU Store' : 'Student to student',
+              t.type === 'official' ? 'Official RTU Store' : 'Campus sellers',
               stamp(t.created),
               t.summary,
               t.kind,
@@ -9221,6 +9254,8 @@ const value = useMemo<TindahanContextValue>(
       pendingListings,
       myListings,
       refreshMyListings,
+      decidedListings,
+      refreshDecidedListings,
       apiOrders,
       refreshOrders,
       setOrderPaymentMethod,
@@ -9397,6 +9432,8 @@ const value = useMemo<TindahanContextValue>(
       pendingListings,
       myListings,
       refreshMyListings,
+      decidedListings,
+      refreshDecidedListings,
       apiOrders,
       refreshOrders,
       setOrderPaymentMethod,

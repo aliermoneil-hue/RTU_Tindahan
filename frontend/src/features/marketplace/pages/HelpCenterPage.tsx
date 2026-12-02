@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import type { IconName } from '@/common/components/icons'
 import { navigate, useRoute } from '@/common/router/router'
@@ -53,7 +53,7 @@ const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'RTU Tindahan is Pasig Campus only. All transactions happen in person on campus.',
           'Pay in person only after inspecting the item or receiving the service - there are no delivery fees and no online checkout fees.',
-          'Browse Official RTU Store merchandise managed by RTU administrators, Student Seller items, and Student Services.',
+          'Browse Official RTU Store merchandise managed by RTU administrators, Campus Seller items, and Campus Services.',
           'Coordinate campus pickups or campus deliveries directly with fellow RTU members.',
         ],
       },
@@ -76,8 +76,8 @@ const HELP_SECTIONS: HelpSection[] = [
         summary:
           'RTU Tindahan organizes tools into four clear sidebar sections: BUY, SELL, COMMUNITY, and ADMIN (for staff).',
         steps: [
-          'Use BUY → Marketplace, Browse All, Student Sellers, or Official RTU Store to discover items and services.',
-          'Use SELL → Sell an item or My shop (or Admin | RTU Shop for administrators) to post listings and manage incoming buyer requests.',
+          'Use BUY ▸ Marketplace, Browse All, Campus Sellers, or Official RTU Store to discover items and services.',
+          'Use SELL ▸ Sell an item or My shop (or Admin | RTU Shop for administrators) to post listings and manage incoming buyer requests.',
           'Use COMMUNITY for the campus forum, Help Center, and Appeals.',
           'Use ADMIN (staff only) for moderation, store management, and user tools.',
           'Use the topbar for Search, Appearance (Light / Dark / System), Messages, Notifications, Request Cart, and your Profile.',
@@ -168,7 +168,7 @@ const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'After an order is marked Completed, leave a verified 1-5 star rating for the seller.',
           'Ratings help other buyers trust sellers and keep the marketplace honest.',
-          'Open BUY → My Orders to view Active, Completed, and Cancelled orders.',
+          'Open BUY ▸ My Orders to view Active, Completed, and Cancelled orders.',
           'Check the Fulfillment badge (Pickup or Delivery) and scheduled campus location and time on each order.',
           'Use the export option in My Orders to download your completed transaction records as a CSV file.',
         ],
@@ -193,7 +193,7 @@ const HELP_SECTIONS: HelpSection[] = [
         summary:
           'Sellers can list textbooks, uniforms, calculators, supplies, and campus essentials with up to 10 photos.',
         steps: [
-          'Go to SELL → Sell an item and select Sell a product.',
+          'Go to SELL ▸ Sell an item and select Sell a product.',
           'Enter an accurate title, choose the Category and Subcategory (for example, Clothing and Accessories - Uniform), select Condition, and write a clear description (at least 20 characters).',
           'Upload up to 10 photos (displayed as 0/10 Photos up to 10/10 Photos). Use Adjust to crop/zoom without leaving empty space, and use the navigation arrows or Make main to arrange the image order. Photo #1 is your primary marketplace cover.',
           'Optionally enable variations (such as Size or Color) with individual stock counts.',
@@ -218,7 +218,7 @@ const HELP_SECTIONS: HelpSection[] = [
         summary:
           'Pause/resume/edit/delete listings, handle incoming orders, view sales history, and export CSV records.',
         steps: [
-          'Open SELL → My Shop to see your Overview, Incoming orders, Listings, and Shop ratings.',
+          'Open SELL ▸ My Shop to see your Overview, Incoming orders, Listings, and Shop ratings.',
           'Pause, resume, edit, or delete any of your active listings at any time.',
           'In Incoming orders, check whether the buyer selected Pickup or Delivery, then click Accept, Message, or Mark picked up.',
           'Review your sales history to track completed transactions and earnings.',
@@ -230,7 +230,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'services',
     code: 'D',
-    title: 'D. Student Services',
+    title: 'D. Campus Services',
     subtitle:
       'Service type, billing unit, rate, up to 10 sample photos. Advance-only scheduling (no same-day booking). Pickup/Delivery options. Contacting providers.',
     icon: 'print',
@@ -243,9 +243,9 @@ const HELP_SECTIONS: HelpSection[] = [
         id: 'create-and-submit-service',
         title: 'How to create a service listing and submit for approval',
         summary:
-          'Student services such as printing, tutoring, ID photos, repairs, and commissions are listed with their own type, rate, and photos.',
+          'Campus services such as printing, tutoring, ID photos, repairs, and commissions are listed with their own type, rate, and photos.',
         steps: [
-          'Go to SELL → Sell an item and switch the listing type to Offer a service.',
+          'Go to SELL ▸ Sell an item and switch the listing type to Offer a service.',
           'Provide your Service Name, Type of Service, billing unit (per page, per hour, per session, etc.), rate, and up to 10 sample photos.',
           'Select whether your service is fulfilled via Pickup/Meetup only, Campus Delivery only, or Both, along with your location (including Others) and available days.',
           'Submit for approval. RTU administrators review every submission before it goes live publicly (estimated 3-5 working days review period).',
@@ -270,7 +270,7 @@ const HELP_SECTIONS: HelpSection[] = [
     code: 'E',
     title: 'E. Official RTU Store (BAU)',
     subtitle:
-      'Official RTU Store vs. student sellers (including pre-loved uniforms). TXN-... references and queue numbers. Live statuses: Request Received, Confirmed, On Hold, Ready for Pickup, Claimed, Cancelled. Store/item ordering windows and per-student limits. Claim at Pasig Campus Store window with RTU ID and exact cash.',
+      'Official RTU Store vs. campus sellers (including pre-loved uniforms). TXN-... references and queue numbers. Live statuses: Request Received, Confirmed, On Hold, Ready for Pickup, Claimed, Cancelled. Store/item ordering windows and per-member limits. Claim at Pasig Campus Store window with RTU ID and exact cash.',
     icon: 'shield',
     actions: [
       { label: 'Official RTU Store', route: 'official', icon: 'shield' },
@@ -284,8 +284,8 @@ const HELP_SECTIONS: HelpSection[] = [
         summary:
           'The Official RTU Store page exclusively displays authentic university merchandise managed and sold by authorized RTU administrators.',
         steps: [
-          'Open BUY → Official RTU Store from the sidebar. All items are administrator-managed university stock.',
-          'The Official RTU Store is separate from student sellers. Student-sold pre-loved uniforms remain in the Student Marketplace under Browse All or Student Sellers.',
+          'Open BUY ▸ Official RTU Store from the sidebar. All items are administrator-managed university stock.',
+          'The Official RTU Store is separate from campus sellers. Campus-sold pre-loved uniforms remain in the Campus Marketplace under Browse All or Campus Sellers.',
           'Only authorized RTU administrators publish and manage products in the Official RTU Store.',
         ],
       },
@@ -297,7 +297,7 @@ const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Select your size or variation on an Official RTU Store item and click Reserve for pickup or Add to request cart.',
           'Submit your request to receive a TXN-... reference and a queue number for your order.',
-          'Check live statuses in BUY → My Orders: Request Received, Confirmed, On Hold, Ready for Pickup, Claimed, or Cancelled.',
+          'Check live statuses in BUY ▸ My Orders: Request Received, Confirmed, On Hold, Ready for Pickup, Claimed, or Cancelled.',
           'Store ordering windows and per-student limits apply to each item. Check the item page before ordering.',
           'Bring your RTU Student ID and exact cash to the Pasig Campus Store window on your assigned pickup date to claim your order.',
         ],
@@ -445,7 +445,7 @@ const HELP_SECTIONS: HelpSection[] = [
         summary:
           'Report order or meetup issues from My Orders or Incoming Orders.',
         steps: [
-          'Open BUY → My Orders or SELL → My Shop → Incoming Orders.',
+          'Open BUY ▸ My Orders or SELL ▸ My Shop ▸ Incoming Orders.',
           'Find the order with the problem and click Report.',
           'Describe what happened (no-show, wrong item, unsafe meetup, etc.).',
           'Moderators review and may contact both parties.',
@@ -587,7 +587,7 @@ const FAQ_ITEMS: FaqEntry[] = [
     id: 'faq-1',
     category: 'Selling Products',
     q: 'How long does product or service approval take?',
-    a: 'Student product and service submissions are reviewed by RTU administrators before going live. The estimated review period is approximately 3-5 working days (estimated timeframe, not a guaranteed approval time).',
+    a: 'Campus seller product and service submissions are reviewed by RTU administrators before going live. The estimated review period is approximately 3-5 working days (estimated timeframe, not a guaranteed approval time).',
   },
   {
     id: 'faq-2',
@@ -628,8 +628,8 @@ const FAQ_ITEMS: FaqEntry[] = [
   {
     id: 'faq-8',
     category: 'Official RTU Store',
-    q: 'What is the difference between Official RTU Store and student uniforms?',
-    a: 'The Official RTU Store sells brand-new, official university items managed by RTU administrators. Student-sold pre-loved uniforms are in the Student Marketplace under Browse All or Student Sellers.',
+    q: 'What is the difference between Official RTU Store and campus seller uniforms?',
+    a: 'The Official RTU Store sells brand-new, official university items managed by RTU administrators. Campus-sold pre-loved uniforms are in the Campus Marketplace under Browse All or Campus Sellers.',
   },
   {
     id: 'faq-9',
@@ -660,13 +660,11 @@ export function HelpCenterPage() {
     'faq-2': true,
   })
 
-  useEffect(() => {
-    const scrollToTop = () => {
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    }
+  const [catMenuOpen, setCatMenuOpen] = useState(false)
+  const catDropdownRef = useRef<HTMLDivElement | null>(null)
 
+  useEffect(() => {
     const onHashChange = () => {
-      scrollToTop()
       const raw = window.location.hash.replace(/^#\/?/, '')
       const [, query = ''] = raw.split('?')
       const section = new URLSearchParams(query).get('section')
@@ -678,10 +676,26 @@ export function HelpCenterPage() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
-  // Scroll to top whenever the active section changes (mount or section query change)
+  // Close mobile category dropdown on outside mousedown/touchstart and Escape
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [activeSectionId])
+    if (!catMenuOpen) return
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node)) {
+        setCatMenuOpen(false)
+      }
+    }
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCatMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('touchstart', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('touchstart', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [catMenuOpen])
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
 
@@ -720,6 +734,13 @@ export function HelpCenterPage() {
   const labelForNavKey = (key: string) => {
     if (key === 'faq') return 'J. Frequently Asked Questions'
     return HELP_SECTIONS.find((s) => s.id === key)?.title || 'Section'
+  }
+
+  const codeForNavKey = (key: string) => {
+    return (
+      HELP_SECTIONS.find((s) => s.id === key)?.code ||
+      labelForNavKey(key).split('.')[0].trim()
+    )
   }
 
   const toggleFaq = (id: string) => {
@@ -860,7 +881,7 @@ export function HelpCenterPage() {
             <span className="hc-nav-ic">
               <Icon name="info" size="sm" />
             </span>
-            <span className="hc-nav-title">I. Frequently Asked Questions</span>
+            <span className="hc-nav-title">J. Frequently Asked Questions</span>
           </button>
 
           <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '10px 0 6px' }} />
@@ -889,6 +910,71 @@ export function HelpCenterPage() {
             )}
           </div>
         </aside>
+
+        {/* Mobile category dropdown trigger */}
+        <div className="hc-cat-dropdown" ref={catDropdownRef}>
+          <button
+            type="button"
+            className="hc-cat-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={catMenuOpen}
+            onClick={() => setCatMenuOpen((prev) => !prev)}
+          >
+            <span className="hc-cat-label">
+              <span className="hc-cat-badge">
+                <Icon name={currentSection.icon} size="sm" />
+              </span>
+              {labelForNavKey(activeSectionId)}
+            </span>
+            <Icon name="chev" size="sm" className="hc-cat-chevron" />
+          </button>
+          {catMenuOpen && (
+            <div className="hc-cat-menu" role="listbox">
+              {HELP_SECTIONS.map((sec) => {
+                const on = activeSectionId === sec.id
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    role="option"
+                    aria-selected={on}
+                    className={`hc-cat-option ${on ? 'on' : ''}`.trim()}
+                    onClick={() => {
+                      setSearchQuery('')
+                      setActiveSectionId(sec.id)
+                      setCatMenuOpen(false)
+                    }}
+                  >
+                    <span className="hc-cat-option-label">
+                      <span className="hc-cat-option-ic">
+                        <Icon name={sec.icon} size="sm" />
+                      </span>
+                      {sec.title}
+                    </span>
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                role="option"
+                aria-selected={activeSectionId === 'faq'}
+                className={`hc-cat-option ${activeSectionId === 'faq' ? 'on' : ''}`.trim()}
+                onClick={() => {
+                  setSearchQuery('')
+                  setActiveSectionId('faq')
+                  setCatMenuOpen(false)
+                }}
+              >
+                <span className="hc-cat-option-label">
+                  <span className="hc-cat-option-ic">
+                    <Icon name="info" size="sm" />
+                  </span>
+                  J. Frequently Asked Questions
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Right Article & FAQ Reader */}
         <div className="stack" style={{ gap: 14 }}>
@@ -991,7 +1077,7 @@ export function HelpCenterPage() {
                     <Icon name="info" />
                   </span>
                   <div>
-                    <span className="eyebrow">SECTION I</span>
+                    <span className="eyebrow">SECTION J</span>
                     <h2 style={{ fontSize: 19, margin: '2px 0 4px' }}>
                       J. Frequently Asked Questions (FAQ)
                     </h2>
@@ -1079,9 +1165,9 @@ export function HelpCenterPage() {
                   </div>
                 )}
 
-                {currentSection.actions?.length && (
+                {currentSection.actions && currentSection.actions.length > 0 && (
                   <div className="hc-shortcuts" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-                    {currentSection.actions
+                    {currentSection.actions!
                       .filter((a) => !(a.staffOnly && !isStaffUser))
                       .map((action) => (
                         <button
@@ -1120,12 +1206,13 @@ export function HelpCenterPage() {
                 <button
                   type="button"
                   className="btn ghost sm"
+                  aria-label={`Previous section: ${labelForNavKey(prevKey)}`}
                   onClick={() => {
                     setActiveSectionId(prevKey)
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
                 >
-                  ← {labelForNavKey(prevKey)}
+                  <span className="hc-pager-full"><Icon name="triL" size={11} />{labelForNavKey(prevKey)}</span>
+                  <span className="hc-pager-short"><Icon name="triL" size={11} />{codeForNavKey(prevKey)}</span>
                 </button>
               ) : (
                 <span />
@@ -1134,18 +1221,44 @@ export function HelpCenterPage() {
                 <button
                   type="button"
                   className="btn ghost sm"
+                  aria-label={`Next section: ${labelForNavKey(nextKey)}`}
                   onClick={() => {
                     setActiveSectionId(nextKey)
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
                 >
-                  {labelForNavKey(nextKey)} →
+                  <span className="hc-pager-full">{labelForNavKey(nextKey)}<Icon name="triR" size={11} /></span>
+                  <span className="hc-pager-short">{codeForNavKey(nextKey)}<Icon name="triR" size={11} /></span>
                 </button>
               ) : (
                 <span />
               )}
             </div>
           )}
+          {/* Mobile-only direct assistance card (hidden on desktop > 920px) */}
+          <div className="hc-mobile-assist">
+            <b className="tiny">Need direct assistance?</b>
+            <p className="tiny muted" style={{ margin: 0 }}>
+              Reach out to RTU staff or the Campus Store through your Messages Inbox.
+            </p>
+            {user ? (
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => navigate('messages')}
+              >
+                <Icon name="msg" size="sm" />
+                Open Messages
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => navigate('login')}
+              >
+                Sign in to message staff
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

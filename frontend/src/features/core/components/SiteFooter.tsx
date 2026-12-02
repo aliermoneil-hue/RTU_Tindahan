@@ -24,7 +24,7 @@ export function SiteFooter({ variant }: SiteFooterProps) {
             <Logo />
           </div>
           <p className="small muted">
-            A student marketplace for the RTU Pasig Campus. Students buy, sell and offer services,
+            A campus marketplace for the RTU Pasig Campus. Verified RTU students, faculty, and personnel buy, sell and offer services,
             then coordinate campus pickup or campus delivery. Payment is settled in person on campus.
           </p>
         </div>

@@ -111,12 +111,6 @@
 .car-nav.next {
   right: 10px;
 }
-.car-nav.prev .ico {
-  transform: rotate(90deg);
-}
-.car-nav.next .ico {
-  transform: rotate(-90deg);
-}
 .car-bar {
   position: absolute;
   left: 0;

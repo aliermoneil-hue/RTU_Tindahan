@@ -138,14 +138,8 @@
 .shelf-chev-left {
   left: -56px;
 }
-.shelf-chev-left .ico {
-  transform: rotate(90deg);
-}
 .shelf-chev-right {
   right: -56px;
-}
-.shelf-chev-right .ico {
-  transform: rotate(-90deg);
 }
 .shelf-chev .ico {
   display: block;

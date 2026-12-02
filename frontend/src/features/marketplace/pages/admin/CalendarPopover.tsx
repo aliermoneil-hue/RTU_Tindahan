@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react'
+import { Icon } from '@/common/components/Icon'
 
 interface CalendarPopoverProps {
   isOpen: boolean
@@ -415,7 +416,7 @@ export function CalendarPopover({
           }}
           aria-label="Previous month"
         >
-          &lt;
+          <Icon name="triL" size="sm" />
         </button>
         <div
           className="sales-cal-header-center"
@@ -451,7 +452,7 @@ export function CalendarPopover({
           }}
           aria-label="Next month"
         >
-          &gt;
+          <Icon name="triR" size="sm" />
         </button>
       </div>
       <div className="sales-cal-range-strip">

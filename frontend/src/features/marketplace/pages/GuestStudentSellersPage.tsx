@@ -38,10 +38,10 @@ export function GuestStudentSellersPage() {
       <div className="guest-hero" style={{ position: 'relative', overflow: 'hidden' }}>
         <Banderitas variant="corner-right" opacity={0.85} />
         <div className="guest-hero-copy" style={{ position: 'relative', zIndex: 2 }}>
-          <span className="eyebrow">STUDENT SELLERS</span>
-          <h1>Items sold by RTU students</h1>
+          <span className="eyebrow">CAMPUS SELLERS</span>
+          <h1>Items sold by Campus Sellers</h1>
           <p className="muted small">
-            Verified student listings reviewed by RTU staff before going live. Sign in to view
+            Verified campus seller listings reviewed by RTU staff before going live. Sign in to view
             seller details, reserve, or message.
           </p>
         </div>
@@ -69,8 +69,8 @@ export function GuestStudentSellersPage() {
       ) : (
         <div className="card stack" style={{ alignItems: 'center', textAlign: 'center', padding: 36 }}>
           <span style={{ color: 'var(--blue)' }}><Icon name="user" /></span>
-          <b>No student listings yet</b>
-          <p className="small muted">No verified RTU students have posted items here.</p>
+          <b>No campus seller listings yet</b>
+          <p className="small muted">No verified RTU campus sellers have posted items here.</p>
         </div>
       )}
 

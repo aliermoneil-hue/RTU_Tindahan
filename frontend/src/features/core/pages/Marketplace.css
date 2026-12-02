@@ -74,12 +74,6 @@
   box-shadow: var(--shadow);
   transition: opacity 0.15s;
 }
-.catarrow.l .ico {
-  transform: rotate(90deg);
-}
-.catarrow.r .ico {
-  transform: rotate(-90deg);
-}
 .catwrap.at-start .catarrow.l,
 .catwrap.at-end .catarrow.r {
   opacity: 0.3;

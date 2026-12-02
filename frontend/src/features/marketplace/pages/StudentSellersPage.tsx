@@ -157,15 +157,15 @@ export function StudentSellersPage() {
     <>
       <div className="srchead">
         <div style={{ maxWidth: 'none' }}>
-          <span className="eyebrow">STUDENT SELLERS</span>
-          <h1>Items sold by students</h1>
+          <span className="eyebrow">CAMPUS SELLERS</span>
+          <h1>Items sold by Campus Sellers</h1>
           <p className="muted small">
-            Listings posted by verified RTU students. Staff checked each one before it went live.
+            Listings posted by verified RTU students, faculty, and personnel. Staff checked each one before it went live.
             Official school products are in the{' '}
             <button type="button" className="link" onClick={() => navigate('store')}>
               Official RTU Store
             </button>
-            , and student services are in{' '}
+            , and campus services are in{' '}
             <button
               type="button"
               className="link"
@@ -184,13 +184,13 @@ export function StudentSellersPage() {
 
       {sellerNames.length > 0 && (
         <div className="card stack">
-          <b>Student sellers</b>
+          <b>Campus sellers</b>
           <div className="seller-wrap">
             <div
               ref={sellerRowRef}
               className="seller-row"
               tabIndex={0}
-              aria-label="Student sellers, scroll sideways for more"
+              aria-label="Campus sellers, scroll sideways for more"
               onMouseEnter={() => {
                 isPausedRef.current = true
               }}
@@ -280,9 +280,9 @@ export function StudentSellersPage() {
           <span style={{ color: 'var(--blue)' }}>
             <Icon name="user" />
           </span>
-          <b>No student listings yet</b>
+          <b>No campus seller listings yet</b>
           <p className="small muted" style={{ maxWidth: '48ch' }}>
-            Approved student listings show up here. Be the first to sell something.
+            Approved campus seller listings show up here. Be the first to sell something.
           </p>
           <button type="button" className="btn yellow" onClick={() => navigate('create')}>
             Sell an item

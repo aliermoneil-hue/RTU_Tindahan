@@ -170,7 +170,7 @@ export function MarketplacePage() {
     nudgeOffset(dir * 260)
   }
 
-  const firstName = currentAccount?.first || 'Student'
+  const firstName = currentAccount?.first || 'Member'
   const greeting = (() => {
     const h = new Date().getHours()
     return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
@@ -252,7 +252,7 @@ export function MarketplacePage() {
           aria-label="Scroll categories left"
           onClick={() => scrollCats(-1)}
         >
-          <Icon name="chev" size="sm" />
+          <Icon name="triL" size="sm" />
         </button>
         <div
           ref={catRowRef}
@@ -303,7 +303,7 @@ export function MarketplacePage() {
           aria-label="Scroll categories right"
           onClick={() => scrollCats(1)}
         >
-          <Icon name="chev" size="sm" />
+          <Icon name="triR" size="sm" />
         </button>
       </div>
 
@@ -332,13 +332,13 @@ export function MarketplacePage() {
         viewMoreLabel="View more"
         onViewMore={() => browseFor({ sortBy: 'Best-Selling' })}
         emptyTitle="No best sellers yet"
-        emptySubtitle="This list fills in after students complete their first pickups. Requests and messages do not count."
+        emptySubtitle="This list fills in after members complete their first pickups. Requests and messages do not count."
       />
 
-      {/* Student Services */}
+      {/* Campus Services */}
       <MarketplaceProductShelf
-        title="Student Services"
-        subtitle="Printing, tutoring, rentals and other services offered by students. Open one to see details or request a booking."
+        title="Campus Services"
+        subtitle="Printing, tutoring, rentals and other services offered by campus sellers. Open one to see details or request a booking."
         items={svcs}
         viewMoreLabel="View more"
         onViewMore={() => browseFor({ cats: [SERVICES_CAT] })}

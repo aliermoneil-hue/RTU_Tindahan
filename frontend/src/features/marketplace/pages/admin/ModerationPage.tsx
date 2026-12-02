@@ -4,7 +4,7 @@ import { Icon } from '@/common/components/Icon'
 import type { IconName } from '@/common/components/icons'
 import { navigate } from '@/common/router/router'
 import { catOf, peso, subOf } from '../../constants'
-import { API_ID_PREFIX } from '../../api/listings'
+import { API_ID_PREFIX, type ApiListing, toPrototypeProduct } from '../../api/listings'
 import { useTindahan } from '../../context/TindahanContext'
 import { IMG_RULES, imgsOf, imgSrc, imgSrcAt } from '../../imageStore'
 import './ModerationPage.css'
@@ -14,6 +14,7 @@ export function ModerationPage() {
     db,
     canModerate,
     pendingListings,
+    decidedListings,
     moderateListing,
     modTab,
     setModTab,
@@ -76,19 +77,50 @@ export function ModerationPage() {
         risky: dto.screening ? dto.screening.verdict !== 'clean' : false,
       }) as (typeof db.flags)[number],
   )
+  // Decided listings straight from Django: approved or rejected student
+  // submissions, shaped like a flag so they render in the Decided tab.
+  const doneApiRows = decidedListings.map(
+    (dto) =>
+      ({
+        id: `api-flag:${dto.slug}`,
+        lid: `${API_ID_PREFIX}${dto.slug}`,
+        state: dto.moderation_status === 'approved' ? 'approved' : 'removed',
+        title: dto.title,
+        price: Number(dto.price),
+        seller: dto.seller_name,
+        risky: dto.screening ? dto.screening.verdict !== 'clean' : false,
+        note: dto.rejection_reason || '',
+        decidedAt: dto.screening?.at || dto.published_at || dto.created_at,
+      }) as (typeof db.flags)[number],
+  )
   const openFlags = [...apiRows, ...db.flags.filter((x) => x.state === 'open')]
-  const doneFlags = db.flags.filter((x) => x.state !== 'open')
+  const doneFlags = [
+    ...doneApiRows,
+    ...db.flags.filter(
+      (x) =>
+        x.state !== 'open' &&
+        !doneApiRows.some((a) => a.title === x.title && a.seller === x.seller),
+    ),
+  ]
   const list = modTab === 'open' ? openFlags : doneFlags
   const f = list.find((x) => x.id === selectedFlagId) || list[0]
   const apiSlug =
     f && String(f.id).startsWith('api-flag:') ? String(f.id).slice('api-flag:'.length) : ''
   const idx = f ? list.findIndex((x) => x.id === f.id) : -1
   const nextFlag = list.length > 1 && idx !== -1 ? list[(idx + 1) % list.length] : null
+  // Find the backend DTO for an api-flag row, waiting or decided, so photos and
+  // details display even before a local snapshot entry exists.
+  const dtoFor = (lid: string): ApiListing | undefined => {
+    const slug = lid.replace(API_ID_PREFIX, '')
+    return (
+      pendingListings.find((d) => d.slug === slug) ??
+      decidedListings.find((d) => d.slug === slug)
+    )
+  }
   const lst = f ? db.userListings.find((l) => l.lid === f.lid) : undefined
-  const p = lst?.product
-  const screeningNow = f
-    ? pendingListings.find((d) => `${API_ID_PREFIX}${d.slug}` === f.lid)?.screening ?? null
-    : null
+  const dto = f ? dtoFor(f.lid) : undefined
+  const p = lst?.product ?? (dto ? toPrototypeProduct(dto) : undefined)
+  const screeningNow = dto?.screening ?? null
   const screeningRejected = screeningNow?.verdict === 'rejected'
 
   // Reset image index when switching selected flag
@@ -102,7 +134,10 @@ export function ModerationPage() {
   }, [f?.id])
 
   const submittedImgIds = p ? imgsOf(p) : []
-  const submittedUrls = submittedImgIds.map((id) => imgSrc(id)).filter(Boolean)
+  let submittedUrls = submittedImgIds.map((id) => imgSrc(id)).filter(Boolean)
+  if (submittedUrls.length === 0 && dto) {
+    submittedUrls = dto.photos.map((photo) => photo.url)
+  }
   const safeIdx =
     submittedUrls.length > 0 ? Math.min(activeImgIdx, submittedUrls.length - 1) : 0
   const currentImgUrl = submittedUrls[safeIdx] || ''
@@ -137,7 +172,7 @@ export function ModerationPage() {
                         )
                       }}
                     >
-                      <Icon name="chev" size="sm" />
+                      <Icon name="triL" size="sm" />
                     </button>
                     <button
                       type="button"
@@ -148,7 +183,7 @@ export function ModerationPage() {
                         setActiveImgIdx((idx) => (idx + 1) % submittedUrls.length)
                       }}
                     >
-                      <Icon name="chev" size="sm" />
+                      <Icon name="triR" size="sm" />
                     </button>
                   </>
                 )}
@@ -341,90 +376,107 @@ export function ModerationPage() {
 
   const decidedBlock = f && f.state !== 'open' ? (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="note green">
-        <Icon name="check" />
-        <span className="grow">
-          Decision:{' '}
-          <b>
-            {lst?.modHold
-              ? 'Removed by staff (sent to student Inbox)'
-              : lst?.paused
-                ? 'Paused by staff (sent to student Inbox)'
-                : f.state === 'approved'
-                  ? 'Approved and published'
-                  : f.state === 'removed'
-                    ? 'Rejected (sent to student Inbox)'
-                    : 'Needs review'}
-          </b>
-          {f.note ? `. Note: ${f.note}` : ''}
-        </span>
-        <button
-          type="button"
-          className="link"
-          onClick={() => reopenFlag()}
-        >
-          Reopen
-        </button>
-      </div>
-
-      {lst && f.state === 'approved' && !lst.modHold && (
-        <div className="card flat stack" style={{ background: 'var(--bg)', gap: 8 }}>
-          <b className="small">Manage approved student listing</b>
-          <span className="tiny muted">
-            Pause or delete this published student listing. The student seller will be
-            notified and receive your reason in their Messages Inbox.
-          </span>
-          <input
-            className="input mod-reason-input"
-            placeholder="Reason to send to the student seller (at least 5 characters for delete)..."
-            value={modNote}
-            onChange={(e) => setModNote(e.target.value)}
-          />
-          <div className="row wrap" style={{ gap: 8 }}>
-            {lst.paused ? (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => adminResumeListing(lst.lid)}
-              >
-                Resume listing
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn yellow sm"
-                onClick={() => {
-                  if (
-                    adminPauseListing(
-                      lst.lid,
-                      modNote.trim() ||
-                        'Temporarily paused by administrator for review.',
-                    )
-                  ) {
-                    setModNote('')
-                  }
-                }}
-              >
-                Pause listing &amp; notify student
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn danger sm"
-              onClick={() => {
-                if (modNote.trim().length < 5) {
-                  openModal({ kind: 'admin-remove-listing', lid: lst.lid })
-                  return
-                }
-                if (adminRemoveListing(lst.lid, modNote.trim())) {
-                  setModNote('')
-                }
-              }}
-            >
-              Delete listing &amp; notify student
+      {/* API-backed decided listing: show the decision note only. No local Reopen or pause/delete controls - those belong to prototype-only rows. */}
+      {apiSlug ? (
+        <>
+          <div className="note green">
+            <Icon name="check" />
+            <span className="grow">
+              Decision:{' '}
+              <b>{f.state === 'approved' ? 'Approved and published' : 'Rejected'}</b>
+              {f.note ? `. Note: ${f.note}` : ''}
+            </span>
+          </div>
+          {f.state === 'approved' && (
+            <button type="button" className="btn" onClick={() => navigate(`product?id=${f.lid}`)}>
+              View live listing
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="note green">
+            <Icon name="check" />
+            <span className="grow">
+              Decision:{' '}
+              <b>
+                {lst?.modHold
+                  ? 'Removed by staff (sent to student Inbox)'
+                  : lst?.paused
+                    ? 'Paused by staff (sent to student Inbox)'
+                    : f.state === 'approved'
+                      ? 'Approved and published'
+                      : f.state === 'removed'
+                        ? 'Rejected (sent to student Inbox)'
+                        : 'Needs review'}
+              </b>
+              {f.note ? `. Note: ${f.note}` : ''}
+            </span>
+            <button type="button" className="link" onClick={() => reopenFlag()}>
+              Reopen
             </button>
           </div>
-        </div>
+
+          {lst && f.state === 'approved' && !lst.modHold && (
+            <div className="card flat stack" style={{ background: 'var(--bg)', gap: 8 }}>
+              <b className="small">Manage approved campus seller listing</b>
+              <span className="tiny muted">
+                Pause or delete this published campus seller listing. The campus seller will be
+                notified and receive your reason in their Messages Inbox.
+              </span>
+              <input
+                className="input mod-reason-input"
+                placeholder="Reason to send to the campus seller (at least 5 characters for delete)..."
+                value={modNote}
+                onChange={(e) => setModNote(e.target.value)}
+              />
+              <div className="row wrap" style={{ gap: 8 }}>
+                {lst.paused ? (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => adminResumeListing(lst.lid)}
+                  >
+                    Resume listing
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn yellow sm"
+                    onClick={() => {
+                      if (
+                        adminPauseListing(
+                          lst.lid,
+                          modNote.trim() ||
+                            'Temporarily paused by administrator for review.',
+                        )
+                      ) {
+                        setModNote('')
+                      }
+                    }}
+                  >
+                    Pause listing &amp; notify student
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn danger sm"
+                  onClick={() => {
+                    if (modNote.trim().length < 5) {
+                      openModal({ kind: 'admin-remove-listing', lid: lst.lid })
+                      return
+                    }
+                    if (adminRemoveListing(lst.lid, modNote.trim())) {
+                      setModNote('')
+                    }
+                  }}
+                >
+                  Delete listing &amp; notify student
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   ) : null
@@ -507,8 +559,8 @@ export function ModerationPage() {
 
   const stats: [string, number][] = [
     ['Waiting for approval', openFlags.length],
-    ['Approved', db.flags.filter((x) => x.state === 'approved').length],
-    ['Rejected', db.flags.filter((x) => x.state === 'removed').length],
+    ['Approved', doneFlags.filter((x) => x.state === 'approved').length],
+    ['Rejected', doneFlags.filter((x) => x.state === 'removed').length],
     ['Members', db.accounts.filter((a) => a.role !== 'moderator').length],
   ]
 
@@ -526,7 +578,7 @@ export function ModerationPage() {
       <div className="row between wrap">
         <div>
           <span className="eyebrow">STAFF · LISTING APPROVAL</span>
-          <h1>Approve student listings</h1>
+          <h1>Approve campus seller listings</h1>
           <p className="muted small">
             Every new listing waits here. Inspect the submitted photos and details before approving
             or rejecting.
@@ -591,7 +643,7 @@ export function ModerationPage() {
           <b>{modTab === 'open' ? 'Nothing is waiting' : 'No decisions yet'}</b>
           <p className="small muted" style={{ maxWidth: '48ch' }}>
             {modTab === 'open'
-              ? 'When a student submits a listing, it shows up here for you to approve or reject.'
+              ? 'When a campus seller submits a listing, it shows up here for you to approve or reject.'
               : 'Approved and rejected listings are kept here.'}
           </p>
         </div>
@@ -600,8 +652,11 @@ export function ModerationPage() {
           <div className="mod-queue-col stack" style={{ gap: 8 }}>
             {list.map((x) => {
               const rowListing = db.userListings.find((l) => l.lid === x.lid)?.product
+              const rowDto = String(x.id).startsWith('api-flag:') ? dtoFor(x.lid) : undefined
               const rowImgs = rowListing ? imgsOf(rowListing) : []
-              const rowThumb = rowImgs.length ? imgSrc(rowImgs[0]) : ''
+              const rowThumb = rowImgs.length
+                ? imgSrc(rowImgs[0])
+                : rowDto?.photos?.[0]?.url || ''
               return (
                 <button
                   key={x.id}
@@ -759,7 +814,7 @@ export function ModerationPage() {
                                     )
                                   }}
                                 >
-                                  ‹
+                                  <Icon name="triL" />
                                 </button>
                               )}
                               <img
@@ -780,7 +835,7 @@ export function ModerationPage() {
                                     )
                                   }}
                                 >
-                                  ›
+                                  <Icon name="triR" />
                                 </button>
                               )}
                               <span className="mod-lightbox-counter">

@@ -286,7 +286,7 @@ export function ProductPage() {
         <div className="pdp-shell">
       <div className="crumbs-row">
         <button type="button" className="back-btn" onClick={handleGoBack}>
-          ← Back
+          <Icon name="triL" /> Back
         </button>
         <div className="crumbs">
           <button type="button" onClick={() => navigate('marketplace')}>
@@ -389,7 +389,7 @@ export function ProductPage() {
                       Official RTU Store
                     </>
                   ) : (
-                    'Student seller'
+                    'Campus seller'
                   )}
                 </span>
                 {svc ? (
@@ -757,7 +757,7 @@ export function ProductPage() {
                 style={{ background: 'var(--bg)', padding: '10px 12px', gap: 8 }}
               >
                 <span className="tiny muted">
-                  <b>Admin moderation:</b> Pause or delete this student listing
+                  <b>Admin moderation:</b> Pause or delete this campus seller listing
                 </span>
                 <button
                   type="button"
@@ -794,7 +794,7 @@ export function ProductPage() {
                 <div className="small muted">
                   {p.cat === 'Official'
                     ? 'Official Pasig Campus Store'
-                    : 'Verified RTU student seller'}
+                    : 'Verified RTU campus seller'}
                 </div>
                 <div className="small">
                   <RatingText kind="seller" targetKey={skey} />
@@ -1031,7 +1031,7 @@ export function ProductPage() {
                   setLightboxIdx((i) => (i > 0 ? i - 1 : 0))
                 }}
               >
-                ‹
+                <Icon name="triL" />
               </button>
               <img
                 className="lightbox-img"
@@ -1053,7 +1053,7 @@ export function ProductPage() {
                   setLightboxIdx((i) => (i < list.length - 1 ? i + 1 : i))
                 }}
               >
-                ›
+                <Icon name="triR" />
               </button>
               <span className="lightbox-counter">
                 {lightboxIdx + 1} / {imgsOf(p).length}

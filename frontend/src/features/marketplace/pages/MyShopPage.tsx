@@ -5,12 +5,11 @@ import { Icon } from '@/common/components/Icon'
 import { apiDownload } from '@/common/api/client'
 import { navigate } from '@/common/router/router'
 import { baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
-import { isSvc, peso } from '../constants'
+import { peso } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
-import { API_ID_PREFIX, type ApiListing } from '../api/listings'
+import { API_ID_PREFIX, type ApiListing, deleteListing, updateListing } from '../api/listings'
 import type { ApiOrder } from '../api/orders'
-import type { SellerListingSummary } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { RatingText, StarsDisplay } from '../components/StarRating'
 import { SalesSummaryCard } from './admin/SalesSummaryCard'
@@ -223,41 +222,39 @@ useEffect(() => {
   }
 }, [openBottomSheetId, openReqSheetId, previewListing])
 
+  const sellerKey = isStaffUser ? 'official' : currentAccount?.email ?? ''
+  const myListingIds = useMemo(
+    () =>
+      new Set([
+        ...db.userListings
+          .filter((l) => l.ownerEmail === currentAccount?.email)
+          .map((l) => l.lid),
+        ...myListings.map((l) => `${API_ID_PREFIX}${l.slug}`),
+        ...(isStaffUser ? db.official.map((p) => p.id) : []),
+      ]),
+    [db.userListings, myListings, currentAccount?.email, isStaffUser, db.official],
+  )
+
+  const shopReviews = useMemo(
+    () =>
+      db.reviews
+        .filter(
+          (r) =>
+            (r.kind === 'seller' && r.sellerKey === sellerKey) ||
+            (r.kind === 'item' && r.pid && myListingIds.has(r.pid)),
+        )
+        .sort((a, b) => b.ts - a.ts),
+    [db.reviews, sellerKey, myListingIds],
+  )
+
+  const sellerDirectReviews = useMemo(
+    () => db.reviews.filter((r) => r.kind === 'seller' && r.sellerKey === sellerKey),
+    [db.reviews, sellerKey],
+  )
+
   if (!currentAccount) return null
 
-  // The Listings table reads the server, not the prototype snapshot.
-  // `currentAccount.sellerList` is a localStorage-era field that the API never
-  // fills, so a seller who posted through the site saw "You have no listings
-  // yet" while `/listings/?seller=me` returned their rows. Snapshot rows are
-  // still used for accounts that only ever existed in the prototype.
-  const sellerList = useMemo((): SellerListingSummary[] => {
-    if (myListings.length) {
-      const wanted = new Set(
-        apiOrders.flatMap((order) => (order.lines || []).map((line) => line.listing)),
-      )
-      return myListings.map((listing) => {
-        const moderation = listing.moderation_status
-        const status: SellerListingSummary['status'] =
-          moderation === 'rejected'
-            ? 'Rejected'
-            : moderation === 'needs_review' || moderation === 'pending_screening'
-              ? 'Pending approval'
-              : listing.availability_status === 'paused'
-                ? 'Paused'
-                : 'Active'
-        return {
-          lid: String(listing.id),
-          name: listing.title,
-          status,
-          views: listing.view_count ?? 0,
-          req: wanted.has(listing.id) ? 1 : 0,
-          price: Number(listing.price) || 0,
-        }
-      })
-    }
-    return currentAccount.sellerList || []
-  }, [myListings, apiOrders, currentAccount.sellerList])
-
+  const sellerList = currentAccount.sellerList || []
   const sellerReq = currentAccount.sellerReq || []
   // Requests that reached the server. These are what the seller actually
   // receives; the prototype's sellerReq only ever holds same-browser rows.
@@ -265,10 +262,6 @@ useEffect(() => {
     (o) => o.seller_email === currentAccount.email,
   )
   const openApi = incomingApi.filter((o) => o.is_open)
-
-  const views = sellerList.reduce((a, l) => a + l.views, 0)
-  const reqs = sellerList.reduce((a, l) => a + l.req, 0)
-  const rate = views ? Math.round((reqs / views) * 100) + '%' : '0%'
 
   // ── Staff: Official RTU Store tickets (BAO) as Incoming orders ──
   const staffTxns = isStaffUser
@@ -303,6 +296,7 @@ useEffect(() => {
     { key: 'ready', label: 'Awaiting to be claimed', count: readyStaffTxns.length },
     { key: 'past', label: 'Past', count: pastStaffTxns.length },
   ]
+  const staffNewCount = newStaffTxns.length
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns
@@ -311,7 +305,6 @@ useEffect(() => {
         : reqFilter === 'ready'
           ? readyStaffTxns
           : pastStaffTxns
-  const staffNewCount = newStaffTxns.length
 
   const openReqs = sellerReq.filter(
     (r) => r.state === 'new' || r.state === 'accepted',
@@ -347,9 +340,20 @@ useEffect(() => {
       : reqFilter === 'accepted'
         ? 'No orders currently awaiting pickup or delivery.'
         : 'Completed and declined requests are kept here.'
-  const completedCount = sellerReq.filter((r) => r.state === 'done').length
-  const pendingApproval = sellerList.filter((l) => l.status === 'Pending approval')
-  const rejected = sellerList.filter((l) => l.status === 'Rejected')
+  const openOrdersCount =
+    openApi.length +
+    openReqs.filter((r) => !incomingApi.some((a) => a.reference === r.orderId)).length
+  const completedCount =
+    incomingApi.filter((o) => o.status === 'completed').length +
+    sellerReq.filter(
+      (r) => r.state === 'done' && !incomingApi.some((a) => a.reference === r.orderId),
+    ).length
+  const pendingApproval = myListings.filter(
+    (l) =>
+      l.moderation_status === 'pending_screening' ||
+      l.moderation_status === 'needs_review',
+  )
+  const rejected = myListings.filter((l) => l.moderation_status === 'rejected')
   // Listings still awaiting RTU staff review (screening / needs review).
   // Approved (Live) listings are excluded so they leave this card once approved.
   const pendingMyListings = myListings.filter(
@@ -357,44 +361,125 @@ useEffect(() => {
       listing.moderation_status === 'pending_screening' ||
       listing.moderation_status === 'needs_review',
   )
-  const maxViews = Math.max(1, ...sellerList.map((l) => l.views))
 
-  const sellerKey = isStaffUser ? 'official' : currentAccount.email
   const sellerRating = ratingOf('seller', sellerKey)
-  const myListingIds = useMemo(
-    () =>
-      new Set([
-        ...db.userListings
-          .filter((l) => l.ownerEmail === currentAccount.email)
-          .map((l) => l.lid),
-        ...(isStaffUser ? db.official.map((p) => p.id) : []),
-      ]),
-    [db.userListings, db.official, currentAccount.email, isStaffUser],
+
+  // Unified student listings: API-backed rows (myListings) take priority,
+  // local-only sellerList rows are appended only when they don't duplicate
+  // an API listing and actually resolve via byId().
+  const apiStudentListings = myListings.filter((listing) => !listing.is_official)
+  const apiListingNames = new Set(
+    apiStudentListings.map((l) => l.title.toLowerCase().trim()),
   )
 
-  const shopReviews = useMemo(
-    () =>
-      db.reviews
-        .filter(
-          (r) =>
-            (r.kind === 'seller' && r.sellerKey === sellerKey) ||
-            (r.kind === 'item' && r.pid && myListingIds.has(r.pid)),
-        )
-        .sort((a, b) => b.ts - a.ts),
-    [db.reviews, sellerKey, myListingIds],
-  )
+  const resolvedStudentListings: Array<{
+    lid: string
+    name: string
+    price: number
+    isService: boolean
+    available: number | null
+    sold: number
+    views: number
+    req: number
+    thumb: string | undefined
+    status:
+      | 'Active'
+      | 'Paused'
+      | 'Pending approval'
+      | 'Rejected'
+      | 'Sold'
+      | 'Draft'
+    isApi: boolean
+    listing?: ApiListing
+    localIndex?: number
+  }> = (() => {
+    const resolved: Array<{
+      lid: string
+      name: string
+      price: number
+      isService: boolean
+      available: number | null
+      sold: number
+      views: number
+      req: number
+      thumb: string | undefined
+      status:
+        | 'Active'
+        | 'Paused'
+        | 'Pending approval'
+        | 'Rejected'
+        | 'Sold'
+        | 'Draft'
+      isApi: boolean
+      listing?: ApiListing
+      localIndex?: number
+    }> = []
 
-  const sellerDirectReviews = useMemo(
-    () => db.reviews.filter((r) => r.kind === 'seller' && r.sellerKey === sellerKey),
-    [db.reviews, sellerKey],
-  )
+    for (const listing of apiStudentListings) {
+      const lid = `${API_ID_PREFIX}${listing.slug}`
+      const variants = (listing.variants ?? []).filter((v) => v.is_active)
+      const available = variants.length > 0
+        ? variants.reduce((sum, v) => sum + v.available, 0)
+        : listing.quantity
+      const sold = listing.sold_count ?? salesIndex.get(lid)?.units ?? 0
+      const views = listing.view_count ?? 0
+      const thumb = listing.photos?.[0]?.url || byId(lid)?.imgs?.[0]
 
-  const totalListingsCount = isStaffUser
-    ? db.official.length + sellerList.filter((l) => !db.official.some((o) => o.id === l.lid)).length
-    : sellerList.length
-  const studentListings = isStaffUser
-    ? sellerList.filter((l) => !db.official.some((o) => o.id === l.lid))
-    : sellerList
+      let status: 'Active' | 'Paused' | 'Pending approval' | 'Rejected' | 'Sold' | 'Draft'
+      if (listing.moderation_status === 'rejected') status = 'Rejected'
+      else if (listing.moderation_status === 'pending_screening' || listing.moderation_status === 'needs_review')
+        status = 'Pending approval'
+      else if (listing.availability_status === 'sold') status = 'Sold'
+      else if (listing.availability_status !== 'available') status = 'Paused'
+      else if (listing.moderation_status === 'draft') status = 'Draft'
+      else status = 'Active'
+
+      resolved.push({
+        lid,
+        name: listing.title,
+        price: Number(listing.price),
+        isService: listing.listing_type === 'service',
+        available,
+        sold,
+        views,
+        req: 0,
+        thumb,
+        status,
+        isApi: true,
+        listing,
+      })
+    }
+
+    for (const l of sellerList) {
+      if (l.lid.startsWith(API_ID_PREFIX)) continue
+      if (apiListingNames.has(l.name.toLowerCase().trim())) continue
+      const p = byId(l.lid)
+      if (!p) continue
+
+      resolved.push({
+        lid: l.lid,
+        name: l.name,
+        price: l.price,
+        isService: false,
+        available: p.left,
+        sold: salesIndex.get(l.lid)?.units ?? 0,
+        views: l.views,
+        req: l.req,
+        thumb: p.imgs?.[0],
+        status: l.status as 'Active' | 'Paused',
+        isApi: false,
+        localIndex: sellerList.findIndex((x) => x.lid === l.lid),
+      })
+    }
+
+    return resolved
+  })()
+
+  const totalListingsCount = resolvedStudentListings.length
+  const views = resolvedStudentListings.reduce((a, l) => a + l.views, 0)
+  const reqs = resolvedStudentListings.reduce((a, l) => a + l.req, 0)
+  const rate = views ? Math.round((reqs / views) * 100) + '%' : '0%'
+  const maxViews = Math.max(1, ...resolvedStudentListings.map((l) => l.views))
 
   const renderReqRow = (r: (typeof sellerReq)[number]) => {
   const menuOpen = openMenuId === r.id
@@ -773,10 +858,10 @@ useEffect(() => {
       'orders',
       'Incoming orders',
       isStaffUser
-        ? String(staffNewCount || openReqs.length)
-        : newReqs.length
-          ? `${newReqs.length} new`
-          : String(openApi.length || openReqs.length),
+        ? String(staffNewCount || openOrdersCount)
+        : newApiReqs.length + newReqs.length > 0
+          ? `${newApiReqs.length + newReqs.length} new`
+          : String(openOrdersCount),
     ],
     [
       'listings',
@@ -817,7 +902,7 @@ useEffect(() => {
               aria-selected={shopTab === t[0]}
               onClick={() => setShopTab(t[0])}
             >
-              {t[0] === 'orders' && (isStaffUser ? staffNewCount : openReqs.length) > 0 && (
+              {t[0] === 'orders' && (isStaffUser ? staffNewCount : openOrdersCount) > 0 && (
                 <span className="tab-alert-dot" aria-hidden="true" />
               )}
               {t[1]}{' '}
@@ -889,7 +974,7 @@ useEffect(() => {
                   {pendingApproval.length} listing
                   {pendingApproval.length === 1 ? ' is' : 's are'} waiting for staff approval:
                 </b>{' '}
-                {pendingApproval.map((l) => l.name).join(', ')}. Buyers will see{' '}
+                {pendingApproval.map((l) => l.title).join(', ')}. Buyers will see{' '}
                 {pendingApproval.length === 1 ? 'it' : 'them'} once a moderator approves{' '}
                 {pendingApproval.length === 1 ? 'it' : 'them'}.
               </span>
@@ -907,7 +992,7 @@ useEffect(() => {
                 <b>
                   {rejected.length} listing{rejected.length === 1 ? ' was' : 's were'} not approved:
                 </b>{' '}
-                {rejected.map((l) => l.name).join(', ')}. Check your Messages inbox or notifications to read the administrator’s review and reply.
+                {rejected.map((l) => l.title).join(', ')}. Check your Messages inbox or notifications to read the administrator’s review and reply.
               </span>
             </div>
           )}
@@ -957,8 +1042,8 @@ useEffect(() => {
                       ],
                       [
                         'Open orders',
-                        String(openReqs.length),
-                        openReqs.length ? 'Waiting in Incoming orders' : 'Nothing waiting',
+                        String(openOrdersCount),
+                        openOrdersCount > 0 ? 'Waiting in Incoming orders' : 'Nothing waiting',
                       ],
                       ['Completed pickups', String(completedCount), 'Confirmed on campus'],
                     ] as const)
@@ -1073,7 +1158,7 @@ useEffect(() => {
                         className={`pill ${
                           order.status === 'requested'
                             ? 'yellow'
-                            : order.status === 'accepted' || order.status === 'ready'
+                            : order.status === 'accepted'
                               ? 'green'
                               : order.status === 'completed'
                                 ? 'navy'
@@ -1142,10 +1227,10 @@ useEffect(() => {
               <b>Views by listing</b>
               <span className="tiny muted">Since you posted each item</span>
             </div>
-            {sellerList.length ? (
+            {resolvedStudentListings.length ? (
               <div className="stack" style={{ gap: 10 }}>
-                {sellerList.map((l, i) => (
-                  <div key={`${l.lid || l.name}-${i}`} className="stack" style={{ gap: 4 }}>
+                {resolvedStudentListings.map((l) => (
+                  <div key={l.lid} className="stack" style={{ gap: 4 }}>
                     <div className="row between small">
                       <span style={{ overflowWrap: 'anywhere' }}>
   <ItemTitleWithVariant title={l.name} />
@@ -1361,7 +1446,7 @@ useEffect(() => {
                 {activeStaffTxns.length > 0 ? (
                   activeStaffTxns.map((t) => {
                     const st = baoStatusOf(t)
-                    const buyerName = t.buyerName || 'Student'
+                    const buyerName = t.buyerName || 'Member'
                     const buyerSid = t.buyerSid ? ` (${t.buyerSid})` : ''
                     const meetupLabel = (() => {
                       if (t.meetup) {
@@ -1379,7 +1464,7 @@ useEffect(() => {
                         : st === 'Confirmed'
                           ? 'Ready for Pickup'
                           : st === 'Ready for Pickup'
-                            ? '→ Claimed'
+                            ? '▸ Claimed'
                             : null
                     const nextTarget =
                       st === 'Request Received'
@@ -1991,7 +2076,7 @@ useEffect(() => {
                     aria-pressed={prodFilter === 'all'}
                     onClick={() => setProdFilter('all')}
                   >
-                    All · {studentListings.length}
+                    All · {resolvedStudentListings.length}
                   </button>
                   <button
                     type="button"
@@ -1999,7 +2084,7 @@ useEffect(() => {
                     aria-pressed={prodFilter === 'active'}
                     onClick={() => setProdFilter('active')}
                   >
-                    Active · {studentListings.filter((l) => l.status === 'Active').length}
+                    Active · {resolvedStudentListings.filter((l) => l.status === 'Active').length}
                   </button>
                   <button
                     type="button"
@@ -2007,13 +2092,12 @@ useEffect(() => {
                     aria-pressed={prodFilter === 'hidden'}
                     onClick={() => setProdFilter('hidden')}
                   >
-                    Paused · {studentListings.filter((l) => l.status !== 'Active').length}
+                    Paused · {resolvedStudentListings.filter((l) => l.status !== 'Active').length}
                   </button>
                 </div>
               </div>
 
-              {sellerList.filter((l) => !isStaffUser || !db.official.some((o) => o.id === l.lid))
-                .length ? (
+              {resolvedStudentListings.length ? (
                 <div className="shop-prod-list">
                   <div className="shop-prod-head">
                     <div className="col item">Item</div>
@@ -2023,178 +2107,215 @@ useEffect(() => {
                     <div className="col price">Price</div>
                     <div className="col shop-prod-actions">Actions</div>
                   </div>
-                  {sellerList
+                  {resolvedStudentListings
                     .filter((l) => {
-                      if (isStaffUser && db.official.some((o) => o.id === l.lid)) return false
                       if (prodFilter === 'active') return l.status === 'Active'
                       if (prodFilter === 'hidden') return l.status !== 'Active'
                       return true
                     })
-                    .map((l, i) => {
-                    const p = l.lid ? byId(l.lid) : undefined
-                    const sv = p && isSvc(p)
-                    const available = sv ? null : p ? p.left : 0
-                    const reserved = l.lid
-                      ? db.txn
-                          .filter(
-                            (t) =>
-                              t.status === 'Pending' || t.status === 'Confirmed',
-                          )
-                          .reduce(
-                            (acc, t) =>
-                              acc +
-                              (t.lines || [])
-                                .filter((ln) => ln.pid === l.lid)
-                                .reduce((s, ln) => s + ln.qty, 0),
-                            0,
-                          )
-                      : 0
-                    const sold = l.lid ? salesIndex.get(l.lid)?.units || 0 : 0
-                    const menuOpen = openProdMenuId === `${l.lid || l.name}-${i}`
-                    const firstImg = p?.imgs?.[0]
-                    return (
-                      <div
-                        key={`${l.lid || l.name}-${i}`}
-                        className={`shop-prod-row ${menuOpen ? 'menu-open' : ''}`}
-                        style={
-                          menuOpen
-                            ? { position: 'relative', zIndex: 50 }
-                            : { position: 'relative', zIndex: 'auto' }
+                    .map((l) => {
+                      const sv = l.isService
+                      const available = sv ? null : l.available
+                      const sold = l.sold
+                      const menuOpen = openProdMenuId === l.lid
+                      const firstImg = l.thumb
+                      const isPausedOrHidden =
+                        l.status === 'Paused' || l.status === 'Rejected' || l.status === 'Draft'
+
+                      // Pause / resume an API-backed listing via the backend PATCH endpoint.
+                      const handleTogglePause = async () => {
+                        if (l.isApi && l.listing) {
+                          try {
+                            await updateListing(l.listing.slug, {
+                              availability_status: l.status === 'Active' ? 'unavailable' : 'available',
+                            })
+                            await refreshMyListings()
+                          } catch (err) {
+                            toast(
+                              err instanceof Error ? err.message : 'That listing could not be paused.',
+                            )
+                            return
+                          }
+                          setOpenProdMenuId(null)
+                          setOpenBottomSheetId(null)
+                          return
                         }
-                      >
-                        <div className="col item">
-                          <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-                            <div className="shop-prod-thumb">
-                              {firstImg ? (
-                                <img src={imgSrcAt(firstImg, 192)} alt="Item" loading="lazy" decoding="async" />
-                              ) : (
-                                <div className="shop-prod-thumb-empty">
-                                  <Icon name={sv ? 'print' : 'tag'} />
+                        if (typeof l.localIndex === 'number') {
+                          toggleSellerListingPause(l.localIndex)
+                        }
+                        setOpenProdMenuId(null)
+                        setOpenBottomSheetId(null)
+                      }
+
+                      // Remove an API-backed listing via the backend DELETE endpoint.
+                      const handleRemove = async () => {
+                        if (l.isApi && l.listing) {
+                          try {
+                            await deleteListing(l.listing.slug)
+                            await refreshMyListings()
+                          } catch (err) {
+                            toast(
+                              err instanceof Error ? err.message : 'That listing could not be removed.',
+                            )
+                            return
+                          }
+                          setOpenProdMenuId(null)
+                          setOpenBottomSheetId(null)
+                          return
+                        }
+                        if (typeof l.localIndex === 'number') {
+                          deleteSellerListing(l.localIndex)
+                        }
+                        setOpenProdMenuId(null)
+                        setOpenBottomSheetId(null)
+                      }
+
+                      return (
+                        <div
+                          key={l.lid}
+                          className={`shop-prod-row ${menuOpen ? 'menu-open' : ''}`}
+                          style={
+                            menuOpen
+                              ? { position: 'relative', zIndex: 50 }
+                              : { position: 'relative', zIndex: 'auto' }
+                          }
+                        >
+                          <div className="col item">
+                            <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+                              <div className="shop-prod-thumb">
+                                {firstImg ? (
+                                  <img src={imgSrcAt(firstImg, 192)} alt="Item" loading="lazy" decoding="async" />
+                                ) : (
+                                  <div className="shop-prod-thumb-empty">
+                                    <Icon name={sv ? 'print' : 'tag'} />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="shop-prod-item-info">
+                                <b style={{ overflowWrap: 'anywhere' }}>{l.name}</b>
+                                <span className="tiny muted shop-prod-subline shop-prod-hide-mobile">
+                                  {sv ? 'Service' : 'Product'} · {l.views} views
+                                </span>
+                                <div className="shop-prod-price-status shop-prod-hide-desktop">
+                                  <b className="tnum shop-prod-price">{peso(l.price)}</b>
+                                  <span
+                                    className={`shop-status-dot ${
+                                      l.status === 'Active' ? 'active' : 'inactive'
+                                    }`}
+                                  >
+                                    <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                                    {l.status}
+                                  </span>
                                 </div>
-                              )}
-                            </div>
-                            <div className="shop-prod-item-info">
-                              <b style={{ overflowWrap: 'anywhere' }}>{l.name}</b>
-                              <span className="tiny muted shop-prod-subline shop-prod-hide-mobile">
-                                {sv ? 'Service' : 'Product'} · {l.views} views
-                              </span>
-                              <div className="shop-prod-price-status shop-prod-hide-desktop">
-                                <b className="tnum shop-prod-price">{peso(l.price)}</b>
-                                <span
-                                  className={`shop-status-dot ${
-                                    l.status === 'Active' ? 'active' : 'inactive'
-                                  }`}
-                                >
-                                  <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
-                                  {l.status}
+                                <span className="shop-prod-meta shop-prod-hide-desktop">
+                                  {sv ? (
+                                    <>By schedule · {sold} sold</>
+                                  ) : (
+                                    <>
+                                      {available?.toLocaleString()} available
+                                      {sold > 0 && ` · ${sold} sold`}
+                                    </>
+                                  )}
                                 </span>
                               </div>
-                              <span className="shop-prod-meta shop-prod-hide-desktop">
-                                {sv ? (
-                                  <>By schedule · {sold} sold</>
-                                ) : (
-                                  <>
-                                    {available?.toLocaleString()} available
-                                    {reserved > 0 && (
-                                      <>
-                                        · <span className="shop-reserved-inline">{reserved} reserved</span>
-                                      </>
-                                    )}
-                                    · {sold} sold
-                                  </>
-                                )}
-                              </span>
                             </div>
                           </div>
-                        </div>
-                        <div className="col status shop-prod-hide-mobile">
-                          <span
-                            className={`shop-status-dot ${
-                              l.status === 'Active' ? 'active' : 'inactive'
-                            }`}
-                          >
-                            <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
-                            {l.status}
-                          </span>
-                        </div>
-                        <div className="col available shop-prod-hide-mobile">
-                          <span className="shop-prod-stat-label">Available</span>
-                          <div>
-                            {sv ? (
-                              <span className="tiny muted">By schedule</span>
-                            ) : (
-                              <>
-                                <b className="tnum">{available?.toLocaleString()}</b>
-                                {reserved > 0 && (
-                                  <span className="shop-reserved-note">
-                                    {reserved} reserved
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </div>
-                        <div className="col sold shop-prod-hide-mobile">
-                          <span className="shop-prod-stat-label">Sold</span>
-                          <span className="tnum">{sold}</span>
-                        </div>
-                        <div className="col price shop-prod-hide-mobile">
-                          <span className="shop-prod-stat-label">Price</span>
-                          <b className="tnum">{peso(l.price)}</b>
-                        </div>
-                        <div className="col shop-prod-actions">
-                          <div className="shop-prod-more-wrap">
-                            <button
-                              type="button"
-                              className="shop-prod-more"
-                              aria-label="More actions"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
-                                  setOpenProdMenuId(null)
-                                  setOpenBottomSheetId(`${l.lid || l.name}-${i}`)
-                                } else {
-                                  setOpenProdMenuId(
-                                    menuOpen ? null : `${l.lid || l.name}-${i}`,
-                                  )
-                                }
-                              }}
+                          <div className="col status shop-prod-hide-mobile">
+                            <span
+                              className={`shop-status-dot ${
+                                l.status === 'Active' ? 'active' : 'inactive'
+                              }`}
                             >
-                              •••
-                            </button>
-                          {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
-                            <div className="shop-prod-menu">
-                              {l.lid && (
+                              <span className="shop-status-indicator" style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }} />
+                              {l.status}
+                            </span>
+                          </div>
+                          <div className="col available shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Available</span>
+                            <div>
+                              {sv ? (
+                                <span className="tiny muted">By schedule</span>
+                              ) : (
                                 <>
+                                  <b className="tnum">{available?.toLocaleString()}</b>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div className="col sold shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Sold</span>
+                            <span className="tnum">{sold}</span>
+                          </div>
+                          <div className="col price shop-prod-hide-mobile">
+                            <span className="shop-prod-stat-label">Price</span>
+                            <b className="tnum">{peso(l.price)}</b>
+                          </div>
+                          <div className="col shop-prod-actions">
+                            <div className="shop-prod-more-wrap">
+                              <button
+                                type="button"
+                                className="shop-prod-more"
+                                aria-label="More actions"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+                                    setOpenProdMenuId(null)
+                                    setOpenBottomSheetId(l.lid)
+                                  } else {
+                                    setOpenProdMenuId(menuOpen ? null : l.lid)
+                                  }
+                                }}
+                              >
+                                •••
+                              </button>
+                              {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
+                                <div className="shop-prod-menu">
                                   <button
                                     type="button"
                                     className="shop-prod-menu-item"
                                     onClick={() => {
                                       setOpenProdMenuId(null)
-                                      navigate(`product?id=${l.lid}`)
+                                      if (l.isApi && (l.status === 'Pending approval' || l.status === 'Rejected') && l.listing) {
+                                        setPreviewListing(l.listing)
+                                      } else {
+                                        navigate(`product?id=${l.lid}`)
+                                      }
                                     }}
                                   >
                                     <Icon name="external" size="sm" />
                                     <span className="menu-item-label">View</span>
                                   </button>
+                                  {l.isApi ? (
+                                    <button
+                                      type="button"
+                                      className="shop-prod-menu-item"
+                                      onClick={() => {
+                                        setOpenProdMenuId(null)
+                                        startEditListing(l.lid)
+                                      }}
+                                    >
+                                      <Icon name="edit" size="sm" />
+                                      <span className="menu-item-label">Edit</span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="shop-prod-menu-item"
+                                      onClick={() => {
+                                        setOpenProdMenuId(null)
+                                        if (typeof l.localIndex === 'number') {
+                                          startEditListing(l.lid)
+                                        }
+                                      }}
+                                    >
+                                      <Icon name="edit" size="sm" />
+                                      <span className="menu-item-label">Edit</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     className="shop-prod-menu-item"
-                                    onClick={() => {
-                                      setOpenProdMenuId(null)
-                                      startEditListing(l.lid!)
-                                    }}
-                                  >
-                                    <Icon name="edit" size="sm" />
-                                    <span className="menu-item-label">Edit</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="shop-prod-menu-item"
-                                    onClick={() => {
-                                      setOpenProdMenuId(null)
-                                      toggleSellerListingPause(i)
-                                    }}
+                                    onClick={handleTogglePause}
                                   >
                                     <Icon name="x" size="sm" />
                                     <span className="menu-item-label">
@@ -2205,47 +2326,46 @@ useEffect(() => {
                                   <button
                                     type="button"
                                     className="shop-prod-menu-item shop-prod-menu-item-danger"
-                                    onClick={() => {
-                                      setOpenProdMenuId(null)
-                                      deleteSellerListing(i)
-                                    }}
+                                    onClick={handleRemove}
                                   >
                                     <Icon name="trash" size="sm" />
                                     <span className="menu-item-label">Remove</span>
                                   </button>
-                                </>
+                                </div>
                               )}
+                              </div>
+                              {openBottomSheetId === l.lid ? (
+                                <ShopProdBottomSheet
+                                  onClose={() => setOpenBottomSheetId(null)}
+                                  onEdit={() => {
+                                    setOpenBottomSheetId(null)
+                                    startEditListing(l.lid)
+                                  }}
+                                  onView={() => {
+                                    setOpenBottomSheetId(null)
+                                    if (l.isApi && (l.status === 'Pending approval' || l.status === 'Rejected') && l.listing) {
+                                      setPreviewListing(l.listing)
+                                    } else {
+                                      navigate(`product?id=${l.lid}`)
+                                    }
+                                  }}
+                                  onToggleHide={() => {
+                                    setOpenBottomSheetId(null)
+                                    handleTogglePause()
+                                  }}
+                                  onRemove={() => {
+                                    setOpenBottomSheetId(null)
+                                    handleRemove()
+                                  }}
+                                  itemName={l.name}
+                                  isHidden={isPausedOrHidden}
+                                  isStudentListing
+                                />
+                              ) : null}
                             </div>
-                          )}
                           </div>
-                          {openBottomSheetId === `${l.lid || l.name}-${i}` ? (
-                            <ShopProdBottomSheet
-                              onClose={() => setOpenBottomSheetId(null)}
-                              onEdit={() => {
-                                setOpenBottomSheetId(null)
-                                startEditListing(l.lid!)
-                              }}
-                              onView={() => {
-                                setOpenBottomSheetId(null)
-                                navigate(`product?id=${l.lid}`)
-                              }}
-                              onToggleHide={() => {
-                                setOpenBottomSheetId(null)
-                                toggleSellerListingPause(i)
-                              }}
-                              onRemove={() => {
-                                setOpenBottomSheetId(null)
-                                deleteSellerListing(i)
-                              }}
-                              itemName={l.name}
-                              isHidden={l.status !== 'Active'}
-                              isStudentListing
-                            />
-                          ) : null}
-                        </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    })}
                 </div>
                 ) : (
                   <p className="small muted">
@@ -2507,111 +2627,7 @@ function SalesHistoryCard({
     [orders, sellerEmail],
   )
 
-  // TODO: remove DEV_SAMPLE_ORDERS preview
-  const devSampleOrders: ApiOrder[] = [
-    {
-      id: 1001,
-      reference: 'ORD-2024-001',
-      buyer: 1,
-      buyer_name: 'Maria Clara',
-      buyer_email: 'maria@student.rtu.edu.ph',
-      buyer_contact: null,
-      seller: 1,
-      seller_name: 'Shop Owner',
-      seller_email: sellerEmail,
-      seller_contact: null,
-      status: 'requested',
-      status_display: 'Requested',
-      payment_method: 'cash',
-      payment_method_display: 'Cash at meetup',
-      expires_at: null,
-      fulfillment: 'pickup',
-      meetup_place: 'RTU Main Gate',
-      meetup_date: null,
-      meetup_time: '10:00 AM',
-      note: '',
-      lines: [
-        { id: 1, listing: 50, listing_slug: 'rtu-pe-uniform-m', title: 'RTU PE Uniform (M)', quantity: 1, unit_price: '150.00', line_total: '150.00' },
-      ],
-      total_amount: '150.00',
-      is_open: true,
-      buyer_confirmed_at: null,
-      seller_confirmed_at: null,
-      awaiting_confirmation: null,
-      decided_at: null,
-      created_at: '2024-02-10T09:30:00Z',
-      updated_at: '2024-02-10T09:30:00Z',
-    },
-    {
-      id: 1002,
-      reference: 'ORD-2024-002',
-      buyer: 2,
-      buyer_name: 'Jose Rizal',
-      buyer_email: 'jose@student.rtu.edu.ph',
-      buyer_contact: null,
-      seller: 1,
-      seller_name: 'Shop Owner',
-      seller_email: sellerEmail,
-      seller_contact: null,
-      status: 'accepted',
-      status_display: 'Accepted',
-      payment_method: 'cash',
-      payment_method_display: 'Cash at meetup',
-      expires_at: null,
-      fulfillment: 'delivery',
-      meetup_place: 'RTU Main Building Lobby',
-      meetup_date: null,
-      meetup_time: '2:00 PM',
-      note: 'Please deliver to the guard.',
-      lines: [
-        { id: 2, listing: 51, listing_slug: 'casio-fx-991es-plus', title: 'Casio fx-991ES Plus', quantity: 1, unit_price: '650.00', line_total: '650.00' },
-      ],
-      total_amount: '650.00',
-      is_open: true,
-      buyer_confirmed_at: null,
-      seller_confirmed_at: null,
-      awaiting_confirmation: 'buyer',
-      decided_at: null,
-      created_at: '2024-02-11T14:15:00Z',
-      updated_at: '2024-02-11T14:15:00Z',
-    },
-    {
-      id: 1003,
-      reference: 'ORD-2024-003',
-      buyer: 3,
-      buyer_name: 'Andres Bonifacio',
-      buyer_email: 'andres@student.rtu.edu.ph',
-      buyer_contact: null,
-      seller: 1,
-      seller_name: 'Shop Owner',
-      seller_email: sellerEmail,
-      seller_contact: null,
-      status: 'completed',
-      status_display: 'Completed',
-      payment_method: 'cash',
-      payment_method_display: 'Cash at meetup',
-      expires_at: null,
-      fulfillment: 'pickup',
-      meetup_place: 'RTU Main Gate',
-      meetup_date: null,
-      meetup_time: '11:00 AM',
-      note: '',
-      lines: [
-        { id: 3, listing: 52, listing_slug: 'calculus-1-reviewer', title: 'Calculus 1 Reviewer', quantity: 2, unit_price: '120.00', line_total: '240.00' },
-      ],
-      total_amount: '240.00',
-      is_open: false,
-      buyer_confirmed_at: '2024-02-12T11:30:00Z',
-      seller_confirmed_at: '2024-02-12T11:30:00Z',
-      awaiting_confirmation: null,
-      decided_at: '2024-02-12T11:30:00Z',
-      created_at: '2024-02-12T08:00:00Z',
-      updated_at: '2024-02-12T11:30:00Z',
-    },
-  ]
-
-  // Preview fallback: when there are no real orders, show sample rows so the UI can be reviewed.
-  const displayMine = mine.length > 0 ? mine : devSampleOrders
+  const displayMine = mine
 
   /* ---------- period + date-range state ---------- */
   const [customFrom, setCustomFrom] = useState<string>('')

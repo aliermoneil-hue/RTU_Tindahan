@@ -179,7 +179,11 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; filename:
  * listing with photos. The browser sets the Content-Type (with its boundary),
  * so this must not set it by hand.
  */
-export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+export async function apiUpload<T>(
+  path: string,
+  form: FormData,
+  method: 'POST' | 'PATCH' = 'POST',
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   const token = getToken()
   if (token) headers.Authorization = `Token ${token}`
@@ -187,7 +191,7 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
-      method: 'POST',
+      method,
       headers,
       body: form,
     })

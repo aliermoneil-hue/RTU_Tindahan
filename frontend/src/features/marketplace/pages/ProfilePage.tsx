@@ -16,9 +16,9 @@ export function ProfilePage() {
     openModal,
   } = useTindahan()
 
-  if (!currentAccount) return null
+  const { privacy } = useProfileSettings(currentAccount?.email || '')
 
-  const { privacy } = useProfileSettings(currentAccount.email)
+  if (!currentAccount) return null
 
   const ann = db.ann || []
   const pickedOrders = (currentAccount.orders || []).filter(
@@ -45,7 +45,7 @@ export function ProfilePage() {
         <span className="eyebrow">CAMPUS PROFILE</span>
         <h1>Your verified RTU profile</h1>
         <p className="muted small">
-          Shown to other verified RTU students when you buy or sell on campus.
+          Shown to other verified RTU members when you buy or sell on campus.
         </p>
       </div>
 

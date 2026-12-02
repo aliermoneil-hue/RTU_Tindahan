@@ -262,7 +262,7 @@ h3 {
   gap: 12px;
 }
 /* RULE: .eyebrow
-   TARGETS: the small uppercase label above page headings, for example "COMMUNITY · FORUM", "STAFF · TRANSACTIONS", "STUDENT SELLERS".
+   TARGETS: the small uppercase label above page headings, for example "COMMUNITY · FORUM", "STAFF · TRANSACTIONS", "CAMPUS SELLERS".
    EFFECT: 11px bold text, 0.09em letter spacing, uppercase, blue color (--blue). */
 .eyebrow {
   font-size: 11px;

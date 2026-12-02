@@ -3,6 +3,7 @@ import { Icon } from '@/common/components/Icon'
 import { playMessage, playPop } from '@/common/sounds'
 import { navigate } from '@/common/router/router'
 import { ago, isSvc, refLabel, stamp } from '../constants'
+import { API_ID_PREFIX } from '../api/listings'
 import { useTindahan } from '../context/TindahanContext'
 import type { Conversation, MessageRef } from '../types'
 import {
@@ -26,6 +27,7 @@ export function MessagesPage() {
     myConversations,
     unreadMessagesCount,
     unreadInConv,
+    myListings,
     byId,
     acctByEmail,
     openProduct,
@@ -106,13 +108,14 @@ export function MessagesPage() {
   const peerEmail = (c: Conversation) =>
     currentAccount.email === c.buyer ? c.seller : c.buyer
 
+  const isMyListing = (id: string) =>
+    myListings.some((l) => `${API_ID_PREFIX}${l.slug}` === id) ||
+    currentAccount.sellerList?.some((l) => l.lid === id)
+
   const renderCtxChip = (r: MessageRef, c: Conversation) => {
     const isOrder = r.type === 'order'
     const listing = !isOrder && r.id ? byId(r.id) : undefined
-    const isMyRejectedOrDraft =
-      !isOrder &&
-      r.id &&
-      currentAccount.sellerList?.some((l) => l.lid === r.id)
+    const isMyRejectedOrDraft = !isOrder && r.id && isMyListing(r.id)
     return (
       <div className="m-ctx">
         <span className="refchip">
@@ -280,9 +283,7 @@ export function MessagesPage() {
                   (!cur.seller && currentAccount.email === cur.buyer) ||
                   peerAcct?.role === 'moderator'
                 const listing = cur.ref.pid ? byId(cur.ref.pid) : undefined
-                const canEditRejectedListing =
-                  cur.ref.pid &&
-                  currentAccount.sellerList?.some((l) => l.lid === cur.ref.pid)
+                const canEditRejectedListing = cur.ref.pid && isMyListing(cur.ref.pid)
 
                 return (
                   <div className="m-head">

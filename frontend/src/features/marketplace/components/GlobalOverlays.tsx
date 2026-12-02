@@ -28,6 +28,9 @@ import {
 } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt, imgValidate } from '../imageStore'
+import { API_ID_PREFIX } from '../api/listings'
+import type { ApiOrder } from '../api/orders'
+import type { ListingKind, TransactionLine, TransactionRecord } from '../types'
 import { AvatarBadge } from './AvatarBadge'
 import { AvatarAdjustModal } from './PhotoUploader'
 import { RatingText } from './StarRating'
@@ -63,6 +66,7 @@ export function GlobalOverlays() {
     adminActTransaction,
     resetEverything,
     bumpImgVersion,
+    apiOrders,
   } = useTindahan()
 
   useEffect(() => {
@@ -188,6 +192,7 @@ export function GlobalOverlays() {
             adminSetUserStatus={adminSetUserStatus}
             adminRemoveListing={adminRemoveListing}
             adminActTransaction={adminActTransaction}
+            apiOrders={apiOrders}
             resetEverything={resetEverything}
             bumpImgVersion={bumpImgVersion}
             setProofPhotoPreview={setProofPhotoPreview}
@@ -265,6 +270,7 @@ interface ModalContentProps {
   resetEverything: ReturnType<typeof useTindahan>['resetEverything']
   bumpImgVersion: () => void
   setProofPhotoPreview: (src: string | null) => void
+  apiOrders: ReturnType<typeof useTindahan>['apiOrders']
 }
 
 function DialogShell({
@@ -304,6 +310,7 @@ function TxnDetailDialog({
   setProofPhotoPreview,
   adminActTransaction,
   db,
+  apiOrders,
   isBaoTicket = false,
   extraContent,
   extraFooterActions,
@@ -316,13 +323,64 @@ function TxnDetailDialog({
     action: 'Confirmed' | 'Completed' | 'Cancelled',
   ) => void
   db: ReturnType<typeof useTindahan>['db']
+  apiOrders: ReturnType<typeof useTindahan>['apiOrders']
   isBaoTicket?: boolean
   extraContent?: React.ReactNode
   extraFooterActions?: React.ReactNode
 }) {
-  const t = db.txn.find((x) => x.id === txnId)
-  if (!t) return null
-
+  const dbTxn = db.txn.find((x) => x.id === txnId)
+  let tx: ReturnType<typeof db.txn.find> | null = dbTxn
+  if (!tx) {
+    const apiOrder = apiOrders.find((o) => o.reference === txnId)
+    if (!apiOrder) return null
+    const statusMap: Record<ApiOrder['status'], TransactionRecord['status']> = {
+      requested: 'Pending',
+      accepted: 'Confirmed',
+      ready: 'Confirmed',
+      completed: 'Completed',
+      declined: 'Cancelled',
+      cancelled: 'Cancelled',
+    }
+    const lines: TransactionLine[] = apiOrder.lines.map((line) => ({
+      pid: API_ID_PREFIX + line.listing_slug,
+      name: line.title,
+      qty: line.quantity,
+      price: Number(line.unit_price),
+      kind: 'product' as ListingKind,
+    }))
+    const qty = lines.reduce((a, l) => a + l.qty, 0)
+    const first = lines[0]?.name ?? 'Order'
+    const summary = lines.length > 1 ? `${first} + ${lines.length - 1} more` : first
+    tx = {
+      id: apiOrder.reference,
+      orderId: apiOrder.reference,
+      type: 'student',
+      kind: 'product',
+      lines,
+      summary,
+      qty,
+      total: Number(apiOrder.total_amount),
+      buyerEmail: apiOrder.buyer_email,
+      buyerName: apiOrder.buyer_name,
+      buyerSid: '',
+      sellerEmail: apiOrder.seller_email,
+      sellerName: apiOrder.seller_name,
+      sellerSid: '',
+      meetup: apiOrder.meetup_place || 'Campus meetup',
+      created: apiOrder.created_at,
+      updated: apiOrder.updated_at,
+      status: statusMap[apiOrder.status],
+      history: [
+        {
+          status: statusMap[apiOrder.status],
+          ts: apiOrder.created_at,
+          by: apiOrder.seller_name,
+          note: 'Order created',
+        },
+      ],
+    } as unknown as ReturnType<typeof db.txn.find>
+  }
+  const t = tx!
   const st = baoStatusOf(t)
   const isOfficial = baoIsOfficialTxn(t)
   const displayStatus = isBaoTicket ? st : t.status
@@ -397,7 +455,7 @@ function TxnDetailDialog({
       <div className="row wrap" style={{ gap: 6 }}>
         <span className={`pill ${statusPillClass}`.trim()}>{displayStatus}</span>
         <span className={`srcpill ${isOfficial ? 'school' : 'student'}`}>
-          {isOfficial ? 'Official RTU Store' : 'Student Seller'}
+          {isOfficial ? 'Official RTU Store' : 'Campus Seller'}
         </span>
         {t.kind !== 'product' && <span className="srcpill svc">Service</span>}
       </div>
@@ -511,7 +569,7 @@ function TxnDetailDialog({
               ? 'This is an Official RTU Store / BAU ticket. The BAU will update its status.'
               : mine
                 ? 'This record is closed.'
-                : 'A student seller handles this one. The status changes when the seller or buyer confirms it. Staff can review it here.'}
+                : 'A campus seller handles this one. The status changes when the seller or buyer confirms it. Staff can review it here.'}
           </span>
         </div>
       ))}
@@ -527,7 +585,7 @@ function TxnDetailDialog({
 }
 
 function ModalContent(props: ModalContentProps) {
-  const { activeModal, closeModal, setProofPhotoPreview } = props
+  const { activeModal, closeModal, setProofPhotoPreview, apiOrders } = props
 
   switch (activeModal.kind) {
     case 'gate':
@@ -898,6 +956,7 @@ function ModalContent(props: ModalContentProps) {
         setProofPhotoPreview,
         adminActTransaction: props.adminActTransaction,
         db: props.db,
+        apiOrders,
       })
 
     case 'bao-ticket':
@@ -1720,7 +1779,7 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
     ['Email', t.email],
     ['Student number', t.sid || 'Not set'],
     ['Program', t.prog || 'Not set'],
-    ['Role', t.role === 'moderator' ? 'Staff' : 'Student'],
+    ['Role', t.role === 'moderator' ? 'Staff' : 'Member'],
     [
       'Joined',
       t.since
@@ -1883,7 +1942,7 @@ function AdminRemoveListingDialog(props: ModalContentProps & { lid: string }) {
 
   const handleAction = (mode: 'pause' | 'remove') => {
     if (reason.trim().length < 5) {
-      setErr('Write a short reason (at least 5 characters) so the student seller knows what to fix.')
+      setErr('Write a short reason (at least 5 characters) so the campus seller knows what to fix.')
       return
     }
     const ok =
@@ -1894,7 +1953,7 @@ function AdminRemoveListingDialog(props: ModalContentProps & { lid: string }) {
   }
 
   return (
-    <DialogShell title="Pause or delete student listing" onClose={props.closeModal}>
+    <DialogShell title="Pause or delete campus seller listing" onClose={props.closeModal}>
       <form
         className="stack"
         style={{ gap: 12 }}
@@ -1909,7 +1968,7 @@ function AdminRemoveListingDialog(props: ModalContentProps & { lid: string }) {
           seller will receive a notification and a two-way message in their Inbox with your reason.
         </p>
         <div className="field">
-          <label htmlFor="adm-lreason">Reason to send to the student seller</label>
+          <label htmlFor="adm-lreason">Reason to send to the campus seller</label>
           <textarea
             className="input"
             id="adm-lreason"
@@ -1991,6 +2050,7 @@ function BaoTicketDialog(props: ModalContentProps & { txnId: string }) {
       setProofPhotoPreview={setProofPhotoPreview}
       adminActTransaction={props.adminActTransaction}
       db={db}
+      apiOrders={props.apiOrders}
       isBaoTicket={true}
     />
   )
