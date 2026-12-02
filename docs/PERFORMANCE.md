@@ -173,6 +173,98 @@ animation) into its own long-cached chunk so a deploy does not invalidate it, an
 drop any animation library the landing page no longer uses. Both need a visual
 pass afterwards, so they are a decision, not a patch.
 
+## The campus run, and the three things it exposed (2026-12-02)
+
+The PF-01 run the SRS actually asks for, taken on the pilot network at last:
+SMART mobile data, inside the campus, 13:40 (lunch break), ten cold loads.
+
+| | p50 | p95 | p99 | worst |
+| --- | --- | --- | --- | --- |
+| full page load | 2.30 s | 5.85 s | 5.85 s | 5.85 s |
+| first byte | 0.38 s | 0.80 s | 0.80 s | 0.80 s |
+
+237 KB, 17 assets, 0 failed, 8 of 10 runs inside three seconds — **80 %, against a
+95 % bar. Not met at peak.** The same tool run from the house fibre connection a
+minute later reported p50 0.57 s / p95 0.67 s on the identical 17 assets and the
+identical 237 KB, so nothing about the build differed between the two networks:
+the campus figure is the network, not the deploy.
+
+### What the tool could not see
+
+`page_timing.py` measures the HTML and the files the HTML names. A real browser,
+read over CDP with the cache disabled, downloaded **419 KB before any font** — and
+two of the largest assets were invisible to the script because nothing in
+`index.html` names them:
+
+| asset | bytes | what it was |
+| --- | --- | --- |
+| `logo-removebg-preview.png` | 127,739 | a 631x326 PNG drawn at 52-88 px, imported from a JS chunk |
+| `Inter` latin-ext `.woff2` | 85,272 | fetched to draw **one character**: the peso sign |
+
+The peso sign is U+20B1. Google puts it in the `latin-ext` subset, whose file is
+85 KB, so every page that shows a price pulled 85 KB for a glyph — and every page
+in this app shows prices. Add the `latin` file (48 KB) and the fonts alone were
+134 KB of a ~553 KB cold load.
+
+### The three changes
+
+Commit `fa6a021`, live the same day.
+
+1. **Inter is self-hosted** (`frontend/scripts/selfhost-fonts.py`). The Google
+   Fonts `<link>` was a render-blocking request to a third-party origin — two
+   extra DNS+TLS round trips before first paint — and it contradicted our own
+   `font-src 'self'` CSP. The script vendors the same seven subsets Google serves
+   and trims `latin-ext` to Latin Extended-A plus the currency block: 85 KB to
+   20 KB, with the peso sign kept. `index.html` preloads the latin file
+   (`crossorigin`, or the browser fetches it twice).
+2. **The logo is re-encoded once**, at 440x227 with a 128-colour palette:
+   127 KB to 12.7 KB, still 2.5x the largest place it is drawn, checked against
+   the original at display size. Palette PNG rather than WebP because the art is
+   flat — same quality at a third of the WebP bytes.
+3. **`/assets/*` is cached `immutable` for a year** (`frontend/vercel.json`).
+   Vercel's build default was `public, max-age=0, must-revalidate`, so a returning
+   visitor revalidated fifteen content-hashed files whose URLs cannot change —
+   each one a round trip, each one gating a module. On the campus link that was
+   most of a second per visit spent proving nothing had changed.
+
+### After
+
+Same CDP measurement, cache disabled, deployed build:
+
+| | before | after |
+| --- | --- | --- |
+| static bytes on the wire | 553 KB | **341 KB** (-38 %) |
+| requests | 34 | 34 |
+| full load, house fibre, desktop viewport | 626 ms | **347 ms** |
+| returning visit, warm cache | — | **91 ms, 7.5 KB moved** |
+
+Wire cost is now: `index-*.js` 156 KB, `Inter` latin 48 KB, `Button-*.js` 33 KB,
+`index-*.css` 25 KB, `Inter` latin-ext 20 KB, logo 12.7 KB, everything else
+under 8 KB each.
+
+`page_timing.py` will now print **284 KB over 18 assets** rather than 237 KB over
+17 — the number went *up* while the page got 38 % lighter, because the latin font
+is a preload the script can see and it cannot see the font subsets the browser
+fetches by `unicode-range`, nor images named inside JS chunks. Compare like with
+like: the script's figure is the HTML-referenced subset, and the browser's network
+tab is the truth.
+
+### What is left
+
+* **The campus runs must be repeated.** The 13:40 numbers above describe the
+  build before `fa6a021`; quoting them as the result would describe a page that
+  no longer exists. Re-run on SMART and TNT at the same spot, ideally once at peak
+  and once off it, so the report can separate the network from the hour.
+* **`index-*.js` is still 156 KB** (65 % of the weight) and is the only remaining
+  lever that moves a *cold* load. `TindahanContext.tsx` alone is 9,556 lines and
+  sits in the entry chunk. Splitting it is a refactor with a visual pass, not a
+  patch — and at 341 KB the page fits the three-second bar at 1 Mbps now, so it
+  is not urgent.
+* **36 UI icons are `.ico` files of 8-29 KB each** (`src/assets/icons/`), loaded
+  one at a time as screens open. An 18 KB `.ico` for a 16 px glyph is the same
+  mistake as the logo in miniature; a shared SVG sprite would remove the whole
+  class of them. Lazy, so it costs nothing on the landing page.
+
 ## The pilot network is mobile data
 
 There is no campus Wi-Fi. That changes what PF-01 means here rather than excusing
@@ -198,9 +290,11 @@ measuring through a relay would time the relay.
 Two consequences worth stating in the defence, because they follow from the same
 fact:
 
-* **The page weight is the specification.** 229 KB over 22 requests is the whole
-  argument for keeping the SPA lazy-loaded; on a phone at a bad moment in the
-  canteen, at 1.5 Mbps, it is 3.0-3.8 s — measured above.
+* **The page weight is the specification.** The whole argument for keeping the SPA
+  lazy-loaded is that a phone at a bad moment in the canteen gets whatever the
+  cold load weighs: 341 KB as of `fa6a021` (was ~553 KB), which is 2.7 s at
+  1 Mbps, against 3.0-3.8 s when the page was 229 KB by the script's counting and
+  553 KB by the browser's. Quote the browser figure.
 * **The API is reached from a phone, not a laptop.** The funnel terminates TLS at
   `kallisto-1.tail69492d.ts.net`; a mobile round trip to that endpoint is what the
   screening and ordering paths pay, and the campus run measures it end to end

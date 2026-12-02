@@ -221,6 +221,16 @@ def main() -> int:
           f"{percentile(ttfb, 0.99):8.2f}{max(ttfb):8.2f}")
     print(f"\npage weight    {statistics.mean(sizes):.0f} KB on the wire on average")
     print(f"runs failed    {failures}")
+    # The one caveat that matters when quoting this number, because it is wrong in
+    # both directions and both have bitten already: an image imported from a JS
+    # chunk (the 127 KB logo) was never counted, while a font preload now is even
+    # though the browser only fetches the unicode-range subset its text needs.
+    print(
+        "what this misses  assets named inside JS chunks, and the font subsets a\n"
+        "                  browser picks by unicode-range (this counts the preload).\n"
+        "                  Cross-check against the browser's network tab before\n"
+        "                  quoting the weight."
+    )
     print(
         f"\nPF-01 ({args.target:.0f} s, 95% of loads): "
         f"{under}/{len(loads)} runs inside it ({share:.0%}) — "
