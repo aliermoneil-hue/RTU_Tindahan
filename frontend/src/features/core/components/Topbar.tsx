@@ -8,7 +8,7 @@ import type { User } from '@/common/types'
 import { ago, initialsOf } from '@/features/marketplace/constants'
 import { useTindahan } from '@/features/marketplace/context/TindahanContext'
 import { imgSrc } from '@/features/marketplace/imageStore'
-import logoImg from '@/assets/logo-removebg-preview.png'
+import logoImg from '@/assets/logo-tindahan.png'
 import './Topbar.css'
 
 const MEMBER_LABEL: Record<User['member_type'], string> = {

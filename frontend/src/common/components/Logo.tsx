@@ -1,5 +1,5 @@
 import { navigate } from '@/common/router/router'
-import logoImg from '@/assets/logo-removebg-preview.png'
+import logoImg from '@/assets/logo-tindahan.png'
 import './Logo.css'
 
 export function Logo() {

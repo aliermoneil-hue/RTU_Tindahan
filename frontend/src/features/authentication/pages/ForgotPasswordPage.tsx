@@ -3,7 +3,7 @@ import { navigate } from '@/common/router/router'
 import { apiFetch } from '@/common/api/client'
 import { Icon } from '@/common/components/Icon'
 import { Banderitas } from '@/common/components/Banderitas'
-import logoImg from '@/assets/logo-removebg-preview.png'
+import logoImg from '@/assets/logo-tindahan.png'
 import './ForgotPasswordPage.css'
 
 type Step = 'email' | 'code' | 'done'

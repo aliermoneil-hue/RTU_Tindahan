@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { navigate } from '@/common/router/router'
 import { Icon } from '@/common/components/Icon'
 import { VerifyForm } from '../components/VerifyForm'
-import logoImg from '@/assets/logo-removebg-preview.png'
+import logoImg from '@/assets/logo-tindahan.png'
 import { Banderitas } from '@/common/components/Banderitas'
 import './VerifyPage.css'
 
