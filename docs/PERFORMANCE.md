@@ -260,10 +260,13 @@ tab is the truth.
   sits in the entry chunk. Splitting it is a refactor with a visual pass, not a
   patch — and at 341 KB the page fits the three-second bar at 1 Mbps now, so it
   is not urgent.
-* **36 UI icons are `.ico` files of 8-29 KB each** (`src/assets/icons/`), loaded
-  one at a time as screens open. An 18 KB `.ico` for a 16 px glyph is the same
-  mistake as the logo in miniature; a shared SVG sprite would remove the whole
-  class of them. Lazy, so it costs nothing on the landing page.
+* **36 `.ico` files of 8-29 KB each live in `src/assets/icons/` — they are
+  per-route *tab* icons, not layout icons** (`PAGE_FAVICONS` in `AppRoutes.tsx`
+  swaps the favicon as the route changes, so a student can tell their tabs apart).
+  An 18 KB favicon is still an 18 KB favicon, but it is fetched once per route,
+  the URLs are now immutable for a year, and a ten-route session costs roughly
+  150 KB once. Listed here so nobody redesigns the icon set on the strength of a
+  number that was misread the first time: it is not a load-path problem.
 
 ## The photographs were the load (2026-12-02, later the same day)
 
@@ -300,11 +303,24 @@ guards the original (a held photo is still 404 to a stranger, `?w=` or not), and
 `/media/.renditions/w192/listings/…` would have been published by the branch for
 "anything not under listings/". Deleting a photo deletes its copies.
 
-**What this exposed about the backend's own egress.** Fetching the original
-through the public origin took 2.7 s for 510 KB — about 190 KB/s through the
-Cloudflare Funnel to the home box, which is a ceiling on the photo path that no
-frontend change can lift. It is also why the renditions matter more than their
-percentage suggests: at that rate the grid was 15 s of photographs and is now 2 s.
+**What this exposed about the backend's own egress.** Fetching a *cache-miss*
+through the public origin took 2.7 s for 510 KB — about 190 KB/s on the
+Vercel-to-tunnel leg. That leg is not the whole story, and the first version of
+this paragraph overstated it: Vercel's edge caches the rewritten media response,
+so the tunnel is paid once per (photo, width) and every visitor after that is
+served from Singapore. Measured on the same file, same minute:
+
+| | first request | second request |
+| --- | --- | --- |
+| `x-vercel-cache` | MISS | HIT |
+| time for 205 KB (`w=768`) | 1.45 s (141 KB/s) | 0.19 s (1.03 MB/s) |
+
+So the tunnel is a cold-start cost, not a ceiling, and what made the renditions
+worth doing is the byte count after all — 2.9 MB of originals is 2.9 MB whether
+the edge is warm or not. **Caveat worth knowing:** because the backend sends
+`max-age=604800`, a photo removed from a listing can stay readable in the edge
+cache, at five widths, for up to a week. Purging on delete needs Cloudflare or
+Vercel cache invalidation, which this deployment does not do.
 
 ## The pilot network is mobile data
 
