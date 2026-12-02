@@ -7,7 +7,7 @@
  * never left it.
  */
 
-import { apiFetch } from '@/common/api/client'
+import { apiFetch, apiUpload } from '@/common/api/client'
 
 import type { OrderLine, OrderRecord } from '../types'
 import { API_ID_PREFIX } from './listings'
@@ -61,6 +61,11 @@ export interface ApiOrder {
   buyer_confirmed_at: string | null
   seller_confirmed_at: string | null
   awaiting_confirmation: 'buyer' | 'seller' | null
+  /** OT-10: the handover photo, if either side took one. Served to the two
+   *  parties only, so the <img> carries the token like any other media URL. */
+  proof_photo_url: string | null
+  proof_uploaded_by_name: string | null
+  proof_at: string | null
   decided_at: string | null
   created_at: string
   updated_at: string
@@ -111,9 +116,18 @@ export async function createOrder(input: {
 }
 
 /** OT-06: either party may agree how to pay, while the order is open. */
-/** OT-10: this side confirms the meet-up. Both sides complete the order. */
-export async function confirmOrder(reference: string): Promise<ApiOrder> {
-  return apiFetch<ApiOrder>(`/orders/${reference}/confirm/`, { method: 'POST' })
+/**
+ * OT-10: this side confirms the meet-up. Both sides complete the order.
+ *
+ * The photo is optional and travels as multipart; without one the confirmation
+ * still stands, it simply leaves no picture on the record.
+ */
+export async function confirmOrder(reference: string, proof?: File | null): Promise<ApiOrder> {
+  const path = `/orders/${encodeURIComponent(reference)}/confirm/`
+  if (!proof) return apiFetch<ApiOrder>(path, { method: 'POST' })
+  const form = new FormData()
+  form.append('proof_photo', proof)
+  return apiUpload<ApiOrder>(path, form)
 }
 
 export async function setOrderPayment(
@@ -204,6 +218,11 @@ export function orderRecordFromApi(row: ApiOrder): OrderRecord {
     sellerEmail: row.seller_email,
     buyerContact: row.buyer_contact,
     sellerContact: row.seller_contact,
+    // The order's own photo, so the proof card shows what the server has rather
+    // than whatever the last browser left in localStorage.
+    proofPhoto: row.proof_photo_url,
+    proofBy: row.proof_uploaded_by_name,
+    proofAt: row.proof_at,
     lines,
     fulfillment: row.fulfillment === 'both' ? 'pickup' : row.fulfillment,
   }

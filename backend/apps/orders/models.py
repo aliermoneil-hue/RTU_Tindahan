@@ -1,7 +1,9 @@
 from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
-from apps.catalog.models import Listing
+from apps.catalog.models import Listing, validate_image_size
 
 
 class Order(models.Model):
@@ -68,6 +70,23 @@ class Order(models.Model):
     # cancellation puts it back exactly once, and so an order accepted before
     # this rule existed still completes without decrementing twice.
     stock_held_at = models.DateTimeField(null=True, blank=True)
+    # OT-10: the photo taken at the handover, if either side takes one. It is
+    # what a dispute is settled with, so it belongs to the order and not to a
+    # phone's camera roll. Served only to the two parties (see serve_media).
+    proof_photo = models.ImageField(
+        upload_to="order-proofs/%Y/%m/",
+        null=True,
+        blank=True,
+        validators=[validate_image_size],
+    )
+    proof_uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="order_proofs_uploaded",
+    )
+    proof_at = models.DateTimeField(null=True, blank=True)
     # OT-12: when this request stops waiting for an answer. Set at creation from
     # ORDER_REQUEST_TTL_HOURS; null means the clock is switched off.
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
@@ -146,3 +165,14 @@ class OrderLine(models.Model):
     @property
     def line_total(self):
         return self.unit_price * self.quantity
+
+
+@receiver(post_delete, sender=Order)
+def remove_proof_photo(sender, instance, **kwargs):
+    """The handover photo goes when the order does.
+
+    It is served from MEDIA_ROOT to the two parties, so a file left behind by a
+    deleted order stays readable at its old URL to whoever kept the link.
+    """
+    if instance.proof_photo:
+        instance.proof_photo.delete(save=False)

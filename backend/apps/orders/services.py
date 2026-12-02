@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.catalog.models import Listing
+from apps.catalog.models import Listing, validate_image_size
 from apps.notifications.services import notify
 
 from .models import Order, OrderLine
@@ -269,7 +269,7 @@ def set_payment_method(order, method, *, by):
     return order
 
 
-def confirm_handover(order, *, by):
+def confirm_handover(order, *, by, proof=None):
     """OT-10: one side says the meet-up happened. It takes both to finish.
 
     Each party stamps its own half and the order stays Accepted until the other
@@ -286,9 +286,19 @@ def confirm_handover(order, *, by):
     if order.status not in {Order.Status.ACCEPTED, Order.Status.READY}:
         raise ValidationError("Confirm the handover after the request is accepted.")
 
+    if proof is not None:
+        # Same rule as a listing photo: 5 MB, at least 100 x 100, and readable.
+        # A handover photo nobody can open is worse than none, because the order
+        # then claims to have evidence it does not have.
+        validate_image_size(proof)
+
     with transaction.atomic():
         locked = Order.objects.select_for_update().get(pk=order.pk)
         now = timezone.now()
+        if proof is not None:
+            locked.proof_photo = proof
+            locked.proof_uploaded_by = by
+            locked.proof_at = now
         if is_seller:
             if locked.seller_confirmed_at is None:
                 locked.seller_confirmed_at = now
@@ -319,6 +329,9 @@ def confirm_handover(order, *, by):
                 "seller_confirmed_at",
                 "status",
                 "decided_at",
+                "proof_photo",
+                "proof_uploaded_by",
+                "proof_at",
                 "updated_at",
             ]
         )

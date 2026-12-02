@@ -98,7 +98,7 @@ DECIDED = {
     "OT-03": ("verified", "requested, accepted, ready for meet-up, declined, cancelled, completed \u2014 all six, with the ladder enforced server-side: the seller moves request to accepted/declined and accepted to ready/completed, either side may cancel while the order is open, and Ready is a state of its own rather than a label over Accepted"),
     "OT-06": ("verified", "cash at the meet-up or a person-to-person transfer, recorded on the order and changeable while open; nothing is processed"),
     "OT-07": ("verified", "the order payload shares the other party's number only while the order is Accepted or Ready for Meet-up, and stops the moment it closes"),
-    "OT-10": ("verified", "each side confirms the meet-up and the order completes only when both have; the units left the listing at acceptance (OT-11), so completing moves no quantity and counts the sale once"),
+    "OT-10": ("verified", "each side confirms the meet-up and the order completes only when both have; the units left the listing at acceptance (OT-11), so completing moves no quantity and counts the sale once; either side may attach one handover photo to their half, stored with the order and served to those two people only"),
     "OT-11": ("verified", "accepting holds the units out of the listing (quantity falls, the listing reads Sold at zero) and a decline or cancel puts them back; a second acceptance of the last unit is refused rather than oversold"),
     "OT-12": ("verified", "ORDER_REQUEST_TTL_HOURS (48) stamps expires_at; swept on read and by cron at 04:00, both parties notified"),
     "MS-01": ("verified", "threads tied to a listing, unread counts, polls"),

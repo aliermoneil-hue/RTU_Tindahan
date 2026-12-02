@@ -177,10 +177,16 @@ class OrderViewSet(
 
     @action(detail=True, methods=["post"])
     def confirm(self, request, reference=None):
-        """OT-10: this side says the meet-up happened. Both sides make it final."""
+        """OT-10: this side says the meet-up happened. Both sides make it final.
+
+        `proof_photo` is optional and multipart; without one the confirmation
+        still stands, it simply leaves no picture behind.
+        """
         order = self.get_object()
         try:
-            order = confirm_handover(order, by=request.user)
+            order = confirm_handover(
+                order, by=request.user, proof=request.FILES.get("proof_photo")
+            )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(details(exc))
         return Response(OrderSerializer(order, context=self.get_serializer_context()).data)

@@ -43,6 +43,11 @@ class OrderSerializer(serializers.ModelSerializer):
     seller_contact = serializers.SerializerMethodField()
     # OT-10: whose half of the handover is still missing.
     awaiting_confirmation = serializers.CharField(read_only=True)
+    # OT-10: the handover photo, if either side took one, and who took it.
+    proof_photo_url = serializers.SerializerMethodField()
+    proof_uploaded_by_name = serializers.CharField(
+        source="proof_uploaded_by.display_name", read_only=True, default=None
+    )
 
     class Meta:
         model = Order
@@ -73,6 +78,9 @@ class OrderSerializer(serializers.ModelSerializer):
             "buyer_confirmed_at",
             "seller_confirmed_at",
             "awaiting_confirmation",
+            "proof_photo_url",
+            "proof_uploaded_by_name",
+            "proof_at",
             "decided_at",
             "created_at",
             "updated_at",
@@ -99,6 +107,12 @@ class OrderSerializer(serializers.ModelSerializer):
         if user.id not in (obj.buyer_id, obj.seller_id):
             return None
         return (getattr(party, "contact_number", "") or "").strip() or None
+
+    def get_proof_photo_url(self, obj):
+        """The /media path, gated on the two parties by serve_media."""
+        if not obj.proof_photo:
+            return None
+        return f"/media/{obj.proof_photo.name}"
 
     def get_buyer_contact(self, obj):
         # The buyer's number goes to the seller.

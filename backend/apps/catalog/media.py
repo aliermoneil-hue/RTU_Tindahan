@@ -146,6 +146,29 @@ def serve_media(request, path):
             .first()
         )
 
+    # A handover photo is private to the two people in the trade. Without this
+    # branch it would fall through to "anything not under listings/ is public",
+    # which is exactly the file a dispute would turn on.
+    if path.startswith("order-proofs/"):
+        from apps.orders.models import Order
+
+        proof_order = Order.objects.filter(proof_photo=path).first()
+        viewer = _viewer(request)
+        allowed = proof_order is not None and viewer is not None and (
+            viewer.id in (proof_order.buyer_id, proof_order.seller_id)
+            or viewer.role in {User.Role.MODERATOR, User.Role.ADMINISTRATOR}
+            or viewer.is_staff
+        )
+        if not allowed:
+            raise Http404("Not found")
+        response = FileResponse(open(target, "rb"))
+        response["Cache-Control"] = "private, no-store"
+        content_type, _ = mimetypes.guess_type(str(target))
+        if content_type:
+            response["Content-Type"] = content_type
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
     public = True
     if listing_photo is not None:
         listing = listing_photo.listing

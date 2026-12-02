@@ -73,6 +73,7 @@ export function OrdersPage() {
     byId,
     proposeOrderMeetup,
     confirmOrderPickup,
+    confirmHandover,
     confirmDlg,
     cancelOrderRequest,
     cancelMultipleOrders,
@@ -88,6 +89,9 @@ export function OrdersPage() {
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set())
   const [isMobile, setIsMobile] = useState(window.matchMedia('(max-width: 1000px)').matches)
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
+  // OT-10: the optional photo picked for the order currently open in the sheet,
+  // kept with the order id so a photo never travels to the wrong trade.
+  const [proofFile, setProofFile] = useState<{ id: string; file: File } | null>(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
   const ordersTabsRef = useRef<HTMLDivElement>(null)
@@ -535,6 +539,22 @@ export function OrdersPage() {
         </div>
       </div>
 
+      {s.tab === 'Active' && !sIsOfficial && (
+        <label className="tiny muted" style={{ display: 'block', marginTop: 10 }}>
+          Meetup photo (optional, kept with the order)
+          <input
+            type="file"
+            accept="image/*"
+            className="input"
+            style={{ marginTop: 6 }}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null
+              setProofFile(file ? { id: s.id, file } : null)
+            }}
+          />
+        </label>
+      )}
+
       {s.tab === 'Active' && (
         <>
           <div className="order-actions">
@@ -556,7 +576,15 @@ export function OrdersPage() {
                       no: 'Not yet',
                       danger: false,
                       run: () => {
-                        confirmOrderPickup(s.id, s.proofPhoto || null)
+                        // OT-10 on the server when the order has a reference;
+                        // the local snapshot path stays for prototype orders.
+                        const chosen = proofFile?.id === s.id ? proofFile.file : null
+                        if (/^ORD-\d/.test(s.id)) {
+                          void confirmHandover(s.id, chosen)
+                        } else {
+                          confirmOrderPickup(s.id, s.proofPhoto || null)
+                        }
+                        setProofFile(null)
                         setMobileDetailOpen(false)
                       },
                     })

@@ -660,8 +660,9 @@ interface TindahanContextValue {
     reference: string,
     status: 'accepted' | 'ready' | 'declined' | 'completed' | 'cancelled',
   ) => Promise<boolean>
-  /** OT-10: this side confirms the meet-up; the order completes when both have. */
-  confirmHandover: (reference: string) => Promise<boolean>
+  /** OT-10: this side confirms the meet-up; the order completes when both have.
+   *  `proof` is an optional photo of the handover, kept with the order. */
+  confirmHandover: (reference: string, proof?: File | null) => Promise<boolean>
   /** Approve or reject a listing in Django, then refresh the queue and catalogue. */
   moderateListing: (slug: string, decision: 'approve' | 'reject', reason?: string) => Promise<boolean>
   hasSettledInitialFetch: boolean
@@ -9221,9 +9222,9 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   )
 
   const confirmHandover = useCallback(
-    async (reference: string): Promise<boolean> => {
+    async (reference: string, proof?: File | null): Promise<boolean> => {
       try {
-        const updated = await confirmApiOrder(reference)
+        const updated = await confirmApiOrder(reference, proof)
         await refreshOrders()
         toast(
           updated.status === 'completed'
