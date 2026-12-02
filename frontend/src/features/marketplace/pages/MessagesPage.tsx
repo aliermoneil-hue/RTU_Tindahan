@@ -499,7 +499,7 @@ export function MessagesPage() {
                     <div className="row between wrap">
                       <p className="small" role="status" style={{ margin: 0 }}>
                         <Icon name="check" size="sm" /> Reported. A moderator sees only the
-                        message you reported — the rest of this conversation stays private.
+                        message you reported - the rest of this conversation stays private.
                       </p>
                       <button
                         type="button"

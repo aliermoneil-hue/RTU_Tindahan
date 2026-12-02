@@ -1,7 +1,482 @@
 /* ==========================================================================
-   BAO STORE INVENTORY PAGE (v1.6: Stock, Stock Ledger, Item Types, Windows & Limits, Daily Count)
+   STORE INVENTORY PAGE - mobile-responsive admin page
    ========================================================================== */
 
+/* Page wrapper: vertical rhythm matching other admin pages */
+.inv-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Stock summary: 2×2 grid on mobile */
+@media screen and (max-width: 768px) {
+  .inv-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* Tabs: wrap or scroll without breaking at 375px / 320px */
+.inv-tabs {
+  display: flex;
+  gap: 6px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.inv-tabs .tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s, color 0.15s;
+}
+.inv-tabs .tab:hover {
+  color: var(--ink);
+  background: rgba(26, 47, 87, 0.06);
+}
+.inv-tabs .tab.on,
+.inv-tabs .tab.on:hover {
+  background: var(--navy);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(26, 47, 87, 0.25);
+}
+:root[data-theme='dark'] .inv-tabs .tab.on,
+:root[data-theme='dark'] .inv-tabs .tab.on:hover {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+/* Stock search bar: stacks without overflow at 320px */
+@media screen and (max-width: 320px) {
+  .row.between.wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .field {
+    min-width: 0 !important;
+    flex: 1 1 220px !important;
+  }
+}
+
+/* ===== Responsive stacked cards for all 4 tables (<= 768px) ===== */
+@media screen and (max-width: 768px) {
+  .inv-table-card {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .inv-table-card .scroll-x {
+    overflow: visible;
+    margin: 0;
+  }
+  .inv-tbl thead {
+    display: none;
+  }
+  .inv-tbl,
+  .inv-tbl tbody {
+    display: block;
+    width: 100%;
+  }
+  .inv-tbl tr {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+  }
+  .inv-tbl td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .inv-tbl td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  /* Hide empty Status / Ticket / Difference / Reason cells on mobile cards */
+  .inv-tbl td.inv-hide-empty-mobile {
+    display: none;
+  }
+  /* Stack label above full-width input/select in Item types card */
+  #types-table .inv-tbl td {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  #types-table .inv-tbl td .input,
+  #types-table .inv-tbl td select.input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Desktop: keep min-width on tables so columns stay readable */
+@media (min-width: 769px) {
+  #inv-table {
+    min-width: 880px;
+  }
+  #ledger-table {
+    min-width: 980px;
+  }
+  #types-table {
+    min-width: 640px;
+  }
+  #recon-table {
+    min-width: 820px;
+  }
+}
+
+/* Desktop-only / mobile-only text spans for variation rows */
+.inv-desktop-only {
+  display: inline;
+}
+.inv-mobile-only {
+  display: none;
+}
+@media screen and (max-width: 768px) {
+  .inv-desktop-only {
+    display: none;
+  }
+  .inv-mobile-only {
+    display: inline;
+  }
+}
+
+/* Item types: match SelectDropdown to table input width/height */
+#types-table .select-dropdown-wrap {
+  width: 100%;
+  display: block;
+}
+#types-table .select-dropdown-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+/* Item types: custom rounded checkbox for Active toggle */
+.inv-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.45;
+  margin-top: 0;
+}
+.inv-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.inv-checkbox:hover {
+  border-color: var(--navy);
+}
+.inv-checkbox:checked {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.inv-checkbox:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(45deg) scale(1);
+}
+.inv-checkbox:not(:checked)::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(45deg) scale(0);
+}
+.inv-checkbox:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(26, 47, 87, 0.25);
+}
+.inv-checkbox:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: var(--line);
+  background: var(--soft);
+}
+:root[data-theme='dark'] .inv-checkbox {
+  border-color: #4b5262;
+  background: #181a1f;
+}
+:root[data-theme='dark'] .inv-checkbox:hover {
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .inv-checkbox:checked {
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .inv-checkbox:checked::after {
+  border-color: var(--yellow-ink, #16171a);
+}
+:root[data-theme='dark'] .inv-checkbox:focus-visible {
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.28);
+}
+
+/* Item types: Delete button - red text/border on hover */
+#types-table .inv-type-delete {
+  color: var(--red);
+  border-color: transparent;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#types-table .inv-type-delete:hover:not(.disabled) {
+  background: var(--red-bg);
+  color: var(--red);
+}
+#types-table .inv-type-delete.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+:root[data-theme='dark'] #types-table .inv-type-delete {
+  color: var(--red);
+}
+:root[data-theme='dark'] #types-table .inv-type-delete:hover:not(.disabled) {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+/* Item types: Actions column on mobile - sits bottom-right of each card with top divider */
+@media screen and (max-width: 768px) {
+  #types-table .inv-td-actions {
+    justify-content: flex-end;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+    width: 100%;
+  }
+}
+
+/* Stock ledger: clean 4-column filter grid (replaces conflicting tx-filters/bao-filters) */
+.inv-page .inv-ledger-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.inv-page .inv-ledger-filters .field {
+  min-width: 0;
+  width: 100%;
+}
+.inv-page .inv-ledger-filters .field:first-child {
+  grid-column: 1 / -1;
+}
+.inv-page .inv-ledger-filters .select-dropdown-wrap {
+  width: 100%;
+  display: block;
+}
+.inv-page .inv-ledger-filters .select-dropdown-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+/* Tablet: 2 columns */
+@media (max-width: 1024px) {
+  .inv-page .inv-ledger-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile: 1 column */
+@media (max-width: 640px) {
+  .inv-page .inv-ledger-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* 3-dot row actions menu button */
+.inv-more-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  line-height: 1;
+  padding: 0;
+}
+.inv-more-btn:hover {
+  border-color: var(--navy);
+}
+.inv-more-btn:active {
+  border-color: var(--navy);
+}
+:root[data-theme='dark'] .inv-more-btn {
+  border-color: var(--line);
+}
+:root[data-theme='dark'] .inv-more-btn:hover {
+  border-color: var(--yellow);
+}
+
+/* Portaled 3-dot menu */
+.inv-row-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 150px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  outline: none;
+  user-select: none;
+}
+.inv-row-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.inv-row-menu-item:hover {
+  background: var(--soft);
+  color: var(--navy);
+}
+:root[data-theme='dark'] .inv-row-menu-item:hover {
+  background: var(--soft);
+  color: var(--yellow);
+}
+
+/* Item settings button: match 3-dot button size */
+.inv-settings-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Desktop: actions cell is a normal table cell; ⋮ pinned to right edge */
+@media (min-width: 769px) {
+  td.inv-row-actions {
+    white-space: nowrap;
+    text-align: right;
+    vertical-align: middle;
+    padding: 8px 10px;
+  }
+  .inv-row-actions-inner {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+    white-space: nowrap;
+  }
+}
+
+/* Mobile stacked cards: keep actions right-aligned */
+@media screen and (max-width: 768px) {
+  td.inv-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .inv-row-actions-inner {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+    white-space: nowrap;
+  }
+}
+
+/* Print: hide action buttons entirely */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Existing styles kept from original */
 .inv-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

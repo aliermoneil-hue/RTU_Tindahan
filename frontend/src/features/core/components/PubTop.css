@@ -1,5 +1,5 @@
 /* ==========================================================================
-  PUBLIC PAGES (top bar and split layouts) — matches prototype exactly
+  PUBLIC PAGES (top bar and split layouts) - matches prototype exactly
   ========================================================================== */
 
 /* RULE: .pub-top  (PUBLIC PAGES: top bar) */
@@ -19,7 +19,7 @@
   color: #fff;
 }
 
-/* RULE: .pub-top nav — centered between logo (left) and auth buttons (right) */
+/* RULE: .pub-top nav - centered between logo (left) and auth buttons (right) */
 .pub-top nav {
   display: flex;
   gap: 4px;
@@ -58,13 +58,13 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* RULE: .pub-top nav button.on  (selected tab — yellow) */
+/* RULE: .pub-top nav button.on  (selected tab - yellow) */
 .pub-top nav button.on {
   color: var(--yellow);
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Spacer hidden — logo/auto-margins handle centering instead */
+/* Spacer hidden - logo/auto-margins handle centering instead */
 .pub-top-spacer {
   display: none;
 }
@@ -108,7 +108,7 @@
   border-radius: 8px;
 }
 
-/* .btn.ghost — Sign in (ghostly white border on navy) */
+/* .btn.ghost - Sign in (ghostly white border on navy) */
 .pub-top .btn.ghost {
   background: transparent;
   color: #fff;
@@ -120,7 +120,7 @@
   border-color: #fff;
 }
 
-/* .btn:not(.ghost) — Create account (yellow) */
+/* .btn:not(.ghost) - Create account (yellow) */
 .pub-top .btn:not(.ghost) {
   background: var(--yellow);
   color: var(--yellow-ink);
@@ -160,7 +160,7 @@
   flex: none;
 }
 
-/* AWNING STRIPE — yellow / cream / red scallops under the pub-top bar */
+/* AWNING STRIPE - yellow / cream / red scallops under the pub-top bar */
 .pub-top::after {
   content: "";
   position: absolute;
@@ -227,7 +227,7 @@ repeat-x;
     min-height: 36px;
   }
 
-  /* Mobile menu button — sits on the right side next to auth buttons */
+  /* Mobile menu button - sits on the right side next to auth buttons */
   .mobile-menu-btn {
     background: none;
     border: 1px solid rgba(255, 255, 255, 0.45);
@@ -245,7 +245,7 @@ repeat-x;
     background: rgba(255, 255, 255, 0.12);
   }
 
-  /* Dropdown panel — full-width floating card matching signed-in profile dropdown */
+  /* Dropdown panel - full-width floating card matching signed-in profile dropdown */
   .mobile-menu-panel {
     position: fixed;
     top: calc(var(--pub-top-height, 64px) + 12px);
@@ -307,7 +307,7 @@ repeat-x;
     margin: 0;
   }
 
-  /* Appearance switcher inside mobile menu — matches signed-in profile dropdown */
+  /* Appearance switcher inside mobile menu - matches signed-in profile dropdown */
   .mobile-menu-appearance {
     display: flex;
     align-items: center;
@@ -419,7 +419,7 @@ repeat-x;
   margin-top: 6px;
 }
 
-/* Dropdown items — dark text on white card, visible hover */
+/* Dropdown items - dark text on white card, visible hover */
 .pub-top nav .nav-dropdown-item {
   display: block;
   width: 100%;

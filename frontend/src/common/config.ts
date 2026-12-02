@@ -1,5 +1,5 @@
 /* ============================================================
-   CONFIG — public site details
+   CONFIG - public site details
    ============================================================
    Email is no longer handled here. The 6-digit sign-up code is
    sent by the Django backend (see apps/accounts/verification.py)

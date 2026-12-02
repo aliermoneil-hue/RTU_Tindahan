@@ -25,7 +25,7 @@
 }
 
 /* ==========================================================================
-   STUDENT SELLERS — mobile 2-column product grid (matches BrowsePage)
+   STUDENT SELLERS - mobile 2-column product grid (matches BrowsePage)
    Desktop (> 600px) untouched; prototype.css .pgrid keeps auto-fill columns.
    Uses !important to beat global prototype.css .pgrid rules.
    ========================================================================== */
@@ -96,7 +96,7 @@
 }
 
 /* ==========================================================================
-   STUDENT SELLERS — single-line moving marquee strip
+   STUDENT SELLERS - single-line moving marquee strip
    Matches the Marketplace category strip motion pattern (auto-scroll,
    pause on hover/focus/touch, edge fade masks).
    ========================================================================== */
@@ -106,7 +106,7 @@
   overflow: hidden;
 }
 
-/* Edge fade masks — match card background in both light and dark mode */
+/* Edge fade masks - match card background in both light and dark mode */
 .seller-wrap::before {
   content: "";
   position: absolute;
@@ -130,7 +130,7 @@
   background: linear-gradient(to left, var(--card), transparent);
 }
 
-/* Scrollable row — single horizontal line, no visible scrollbar, edge-to-edge */
+/* Scrollable row - single horizontal line, no visible scrollbar, edge-to-edge */
 .seller-row {
   position: relative;
   display: block;
@@ -146,7 +146,7 @@
   display: none;
 }
 
-/* Single-line track — chips never wrap or squish */
+/* Single-line track - chips never wrap or squish */
 .seller-track {
   display: flex;
   flex-wrap: nowrap;
@@ -161,7 +161,7 @@
   flex-wrap: nowrap;
 }
 
-/* Each seller chip — fixed size, no wrapping */
+/* Each seller chip - fixed size, no wrapping */
 .seller-chip {
   flex: 0 0 auto;
   scroll-snap-align: start;
@@ -171,7 +171,7 @@
   white-space: nowrap;
 }
 
-/* Chip link button inside the strip — keep existing interactions intact */
+/* Chip link button inside the strip - keep existing interactions intact */
 .seller-chip .row {
   background: none;
   border: 0;
@@ -180,7 +180,7 @@
   cursor: pointer;
 }
 
-/* Reduced motion — disable auto-movement, keep horizontal scroll functional */
+/* Reduced motion - disable auto-movement, keep horizontal scroll functional */
 @media (prefers-reduced-motion: reduce) {
   .seller-track {
     animation: none !important;

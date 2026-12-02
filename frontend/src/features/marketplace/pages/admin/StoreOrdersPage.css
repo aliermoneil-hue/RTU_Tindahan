@@ -24,16 +24,6 @@
   box-shadow: inset 0 0 0 1px var(--blue);
 }
 
-.bao-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.bao-filters .field:first-child {
-  grid-column: 1 / -1;
-}
-
 .bao-matrix th,
 .bao-matrix td {
   white-space: nowrap;
@@ -194,7 +184,7 @@
     color: #111 !important;
   }
 
-  /* Collapse sidebar space completely — hide sidebar and top navbar */
+  /* Collapse sidebar space completely - hide sidebar and top navbar */
   .side,
   .top,
   .no-print,
@@ -202,7 +192,6 @@
   .menu-btn,
   .scrim,
   .sitefoot,
-  .bao-actions,
   .bao-stats,
   .bao-stat,
   .bao-tabs,
@@ -285,14 +274,14 @@
     box-sizing: border-box !important;
   }
 
-  /* Left corner bunting — tucked in top-left corner */
+  /* Left corner bunting - tucked in top-left corner */
   .page-banderitas-left {
     left: 0 !important;
     right: auto !important;
     width: 130px !important;
   }
 
-  /* Right corner bunting — tucked in top-right corner */
+  /* Right corner bunting - tucked in top-right corner */
   .page-banderitas-right {
     left: auto !important;
     right: 0 !important;
@@ -306,7 +295,7 @@
     display: block !important;
   }
 
-  /* Store orders header — sits above the bunting strip, starts near top of Page 1 */
+  /* Store orders header - sits above the bunting strip, starts near top of Page 1 */
   .bao-header {
     position: relative !important;
     z-index: 1 !important;
@@ -389,10 +378,10 @@
 }
 
 /* ==========================================================================
-   STORE ORDERS — HEADER & KPI BAR & TABS (refactored)
+   STORE ORDERS - HEADER & KPI BAR & TABS (refactored)
    ========================================================================== */
 
-/* Header — align eyebrow, title, subtitle, action buttons */
+/* Header - align eyebrow, title, subtitle, action buttons */
 .bao-header {
   display: flex;
   align-items: flex-start;
@@ -411,13 +400,6 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.bao-actions {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 /* Mobile header: stack, matching button heights */
 @media (max-width: 640px) {
   .bao-header {
@@ -428,21 +410,10 @@
   .bao-header > div:first-child {
     flex: none;
   }
-  .bao-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .bao-actions .btn {
-    width: 100%;
-    min-height: 40px;
-    border-radius: 10px;
-    box-sizing: border-box;
-    text-align: center;
-  }
 }
 
 /* ==========================================================================
-   KPI STATUS BAR — 6 cards
+   KPI STATUS BAR - 6 cards
    ========================================================================== */
 .bao-stats {
   display: grid;
@@ -452,7 +423,7 @@
 .bao-stat {
   display: flex;
   flex-direction: column;
-  gap: 2;
+  gap: 2px;
   padding: 12px 10px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -522,9 +493,9 @@
 }
 
 /* ==========================================================================
-   STORE ORDERS — SCOPED 6-TAB BAR (does not leak to other pages)
+   STORE ORDERS - SCOPED 6-TAB BAR (does not leak to other pages)
    ========================================================================== */
-/* Desktop: scoped .bao-tabs — soft track with pill segments */
+/* Desktop: scoped .bao-tabs - soft track with pill segments */
 .bao-tabs {
   display: flex;
   gap: 4px;
@@ -579,7 +550,7 @@
 }
 
 /* ==========================================================================
-   FILTERS & FIELDS — unified label + input styling
+   FILTERS & FIELDS - unified label + input styling
    ========================================================================== */
 .bao-filters {
   display: grid;
@@ -595,7 +566,7 @@
   flex-direction: column;
   gap: 4px;
 }
-.field label {
+.field > label:not(.uadd):not(.btn):not(.check) {
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink);
@@ -663,7 +634,62 @@
 }
 
 /* ==========================================================================
-   CUSTOM CHECKBOX — app-wide rounded design
+   ORDER SHEET FILTER BAR - balanced 4-col row (Order sheet tab only)
+   ========================================================================== */
+.bao-sheet-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.bao-sheet-filters .field:first-child {
+  grid-column: auto;
+}
+
+@media (max-width: 1024px) {
+  .bao-sheet-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bao-sheet-filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* Stretch SelectDropdowns inside .bao-filters, .bao-sheet-filters, and .filters-popover */
+.bao-filters .field,
+.bao-sheet-filters .field {
+  min-width: 0;
+  width: 100%;
+}
+.bao-filters .select-dropdown-wrap,
+.bao-sheet-filters .select-dropdown-wrap,
+.filters-popover .select-dropdown-wrap {
+  width: 100%;
+  display: block;
+}
+.bao-filters .select-dropdown-trigger,
+.bao-sheet-filters .select-dropdown-trigger,
+.filters-popover .select-dropdown-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  justify-content: space-between;
+  box-sizing: border-box;
+  border-radius: 10px;
+}
+.bao-filters .select-dropdown-menu,
+.bao-sheet-filters .select-dropdown-menu,
+.filters-popover .select-dropdown-menu {
+  width: 100%;
+  min-width: 100%;
+}
+
+/* ==========================================================================
+   CUSTOM CHECKBOX - app-wide rounded design
    ========================================================================== */
 .bao-checkbox-row {
   display: inline-flex;
@@ -743,7 +769,7 @@
 }
 
 /* ==========================================================================
-   TABLES — scroll wrapper + cell padding + dark borders
+   TABLES - scroll wrapper + cell padding + dark borders
    ========================================================================== */
 .scroll-x {
   width: 100%;
@@ -821,7 +847,7 @@
 }
 
 /* ==========================================================================
-   STORE ORDERS — COMPACT TOOLBAR (search + filters + chips)
+   STORE ORDERS - COMPACT TOOLBAR (search + filters + chips)
    ========================================================================== */
 .bao-toolbar {
   padding: 10px 14px;
@@ -835,7 +861,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10;
+  gap: 10px;
   flex-wrap: wrap;
 }
 .toolbar-search {
@@ -860,7 +886,7 @@
 }
 .toolbar-top .toolbar-actions {
   display: flex;
-  gap: 8;
+  gap: 8px;
   flex: none;
   flex-wrap: wrap;
 }
@@ -898,7 +924,7 @@
   color: var(--yellow-ink);
 }
 
-/* Filters popover — floating panel anchored under the Filters button */
+/* Filters popover - floating panel anchored under the Filters button */
 .filters-popover {
   position: absolute;
   top: calc(100% + 8px);
@@ -972,13 +998,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8;
+  gap: 8px;
   flex-wrap: wrap;
   margin-top: 6px;
 }
 .toolbar-chips {
   display: flex;
-  gap: 6;
+  gap: 6px;
   flex-wrap: wrap;
   align-items: center;
 }
@@ -1048,7 +1074,7 @@
 }
 
 /* ==========================================================================
-   STORE ORDERS — ROW ACTIONS OVERFLOW MENU (matches Incoming orders menu)
+   STORE ORDERS - ROW ACTIONS OVERFLOW MENU (matches Incoming orders menu)
    ========================================================================== */
 .bao-row-actions-wrap {
   position: relative;
@@ -1127,7 +1153,7 @@
 }
 
 /* ==========================================================================
-   FACE TO FACE — 2-column desktop layout (Student card | Items card)
+   FACE TO FACE - 2-column desktop layout (Student card | Items card)
    ========================================================================== */
 .f2f-two-col {
   display: grid;
@@ -1143,7 +1169,7 @@
 }
 
 /* ==========================================================================
-   FACE TO FACE — Items picker row & Qty stepper
+   FACE TO FACE - Items picker row & Qty stepper
    ========================================================================== */
 .f2f-item-row {
   display: flex;
@@ -1248,7 +1274,7 @@
 .f2f-banner {
   display: flex;
   align-items: flex-start;
-  gap: 8;
+  gap: 8px;
 }
 .f2f-explain-toggle {
   background: transparent;
@@ -1294,7 +1320,7 @@
 }
 
 /* ==========================================================================
-   FACE TO FACE — Summary card (sticky on desktop)
+   FACE TO FACE - Summary card (sticky on desktop)
    ========================================================================== */
 .f2f-summary {
   position: sticky;
@@ -1391,7 +1417,7 @@
   }
 }
 
-/* 768px: tablet — stack, summary no longer sticky */
+/* 768px: tablet - stack, summary no longer sticky */
 @media (max-width: 768px) {
   .f2f-two-col {
     grid-template-columns: 1fr;
@@ -1410,7 +1436,7 @@
   }
 }
 
-/* 375px: mobile — tight spacing */
+/* 375px: mobile - tight spacing */
 @media (max-width: 375px) {
   .f2f-two-col {
     gap: 10px;
@@ -1455,7 +1481,7 @@
   }
 }
 
-/* 320px: extra tight — no horizontal overflow */
+/* 320px: extra tight - no horizontal overflow */
 @media (max-width: 320px) {
   .f2f-two-col {
     gap: 8px;
@@ -1483,7 +1509,7 @@
     height: 30px;
     font-size: 13px;
   }
-  .field label {
+  .field > label:not(.uadd):not(.btn):not(.check) {
     font-size: 12px;
   }
   .field .input,

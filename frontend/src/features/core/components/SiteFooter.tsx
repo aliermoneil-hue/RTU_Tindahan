@@ -1,7 +1,6 @@
 import { Logo } from '@/common/components/Logo'
-import { Link } from '@/common/router/router'
+import { Link, navigate } from '@/common/router/router'
 import { scrollToSection } from '@/common/utils/scrollToSection'
-import { useTindahan } from '@/features/marketplace/context/TindahanContext'
 import { Banderitas } from '@/common/components/Banderitas'
 import './SiteFooter.css'
 
@@ -13,7 +12,6 @@ interface SiteFooterProps {
 /** Footer shown at the bottom of every page. Links differ for guests and members. */
 export function SiteFooter({ variant }: SiteFooterProps) {
   const guest = variant === 'guest'
-  const { openModal } = useTindahan()
 
   return (
     <footer className={`sitefoot ${guest ? 'sf-guest' : ''}`} aria-label="Site footer">
@@ -117,20 +115,28 @@ export function SiteFooter({ variant }: SiteFooterProps) {
             {guest ? (
               <>
                 <li>
-                  <Link className="flink" to="help">
+                  <button
+                    type="button"
+                    className="flink"
+                    onClick={() => navigate('help')}
+                  >
                     Help Center & User Manual
-                  </Link>
-                </li>
-                <li>
-                  <Link className="flink" to="register">
-                    Need help verifying?
-                  </Link>
+                  </button>
                 </li>
                 <li>
                   <button
                     type="button"
                     className="flink"
-                    onClick={() => scrollToSection('help')}
+                    onClick={() => navigate('register')}
+                  >
+                    Need help verifying?
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="flink"
+                    onClick={() => navigate('help?section=guidelines')}
                   >
                     Community guidelines
                   </button>
@@ -139,7 +145,7 @@ export function SiteFooter({ variant }: SiteFooterProps) {
                   <button
                     type="button"
                     className="flink"
-                    onClick={() => scrollToSection('help')}
+                    onClick={() => navigate('help?section=guidelines')}
                   >
                     Prohibited items policy
                   </button>
@@ -161,7 +167,7 @@ export function SiteFooter({ variant }: SiteFooterProps) {
                   <button
                     type="button"
                     className="flink"
-                    onClick={() => openModal({ kind: 'guidelines' })}
+                    onClick={() => navigate('help?section=guidelines')}
                   >
                     Campus guidelines
                   </button>
@@ -170,7 +176,7 @@ export function SiteFooter({ variant }: SiteFooterProps) {
                   <button
                     type="button"
                     className="flink"
-                    onClick={() => openModal({ kind: 'policy' })}
+                    onClick={() => navigate('help?section=guidelines')}
                   >
                     Listing policy
                   </button>
@@ -179,7 +185,7 @@ export function SiteFooter({ variant }: SiteFooterProps) {
                   <button
                     type="button"
                     className="flink"
-                    onClick={() => openModal({ kind: 'rules' })}
+                    onClick={() => navigate('help?section=guidelines')}
                   >
                     Selling rules
                   </button>

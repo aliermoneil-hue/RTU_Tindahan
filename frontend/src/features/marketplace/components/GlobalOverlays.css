@@ -142,7 +142,7 @@
 }
 
 /* ==========================================================================
-   ORDER REPORT MODAL — mobile bottom sheet + custom dropdown
+   ORDER REPORT MODAL - mobile bottom sheet + custom dropdown
    ========================================================================== */
 
 /* Mobile bottom-sheet presentation */
@@ -325,7 +325,7 @@
   font-weight: 700;
 }
 
-/* Mobile textarea styling — matches design system */
+/* Mobile textarea styling - matches design system */
 .report-modal-sheet textarea {
   width: 100%;
   min-height: 92px;
@@ -372,7 +372,7 @@
 }
 
 /* ==========================================================================
-   TRANSACTION TICKET — Pickup proof beside Status history
+   TRANSACTION TICKET - Pickup proof beside Status history
    ========================================================================== */
 .txn-history-grid {
   display: grid;
@@ -443,7 +443,7 @@
 }
 
 /* ==========================================================================
-   CLAIM PROOF PHOTO — optional upload inside BaoTicketDialog
+   CLAIM PROOF PHOTO - optional upload inside BaoTicketDialog
    ========================================================================== */
 .claim-proof-drop {
   border: 2px dashed var(--line);
@@ -510,7 +510,7 @@
 }
 
 /* ==========================================================================
-   BAO DIALOGS — bottom sheet on mobile (BaoTicketDialog, BaoEmailPreviewDialog)
+   BAO DIALOGS - bottom sheet on mobile (BaoTicketDialog, BaoEmailPreviewDialog)
    ========================================================================== */
 
 /* Mobile bottom-sheet presentation for BAO dialogs */
@@ -704,4 +704,439 @@
   background: #000;
   display: block;
   margin: 0 auto;
+}
+
+/* ==========================================================================
+   BAO ITEM SETTINGS MODAL (.bao-item-modal)
+   Scoped redesign: shell + GENERAL section
+   ========================================================================== */
+
+.bao-item-modal {
+  position: fixed;
+  z-index: 95;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
+  animation: dlgEntrance 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bao-item-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  background: var(--card);
+}
+
+.bao-item-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bao-item-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.bao-item-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.bao-item-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--soft);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.bao-item-close:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.bao-item-body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.bao-item-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bao-item-footer {
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  background: var(--card);
+  flex-shrink: 0;
+}
+
+.bao-item-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.bao-item-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.bao-item-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bao-item-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bao-item-helper {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.bao-item-input {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+}
+
+.bao-item-select-wrap {
+  width: 100%;
+  display: block;
+}
+
+.bao-item-select-wrap .select-dropdown-trigger {
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   BAO ITEM SETTINGS - ORDERING WINDOW TOGGLE & CLAIM NOTES
+   ========================================================================== */
+
+.bao-item-win-card {
+  /* placeholder to force edit - will be replaced below */
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bao-item-win-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bao-item-win-title {
+  font-weight: 800;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.bao-item-win-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.bao-item-win-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bao-item-win-field .input {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+}
+
+/* Pill toggle switch */
+.bao-item-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--line);
+  border: 0;
+  cursor: pointer;
+  display: inline-block;
+  transition: background-color 0.2s ease;
+}
+
+.bao-item-toggle.on {
+  background: var(--navy);
+}
+
+:root[data-theme="dark"] .bao-item-toggle.on {
+  background: var(--yellow);
+}
+
+.bao-item-toggle .thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bao-item-toggle.on .thumb {
+  transform: translateX(20px);
+}
+
+.bao-item-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bao-item-disabled {
+  background: var(--soft) !important;
+  opacity: 0.7 !important;
+  cursor: not-allowed !important;
+}
+
+.bao-item-disabled input,
+.bao-item-disabled textarea,
+.bao-item-disabled .select-dropdown-trigger {
+  background: var(--soft) !important;
+  opacity: 0.7 !important;
+  cursor: not-allowed !important;
+}
+
+.bao-item-claim-helper {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.bao-item-claim-textarea {
+  resize: vertical;
+  min-height: 76px;
+  border-radius: 10px;
+}
+
+/* ==========================================================================
+   BAO ITEM SETTINGS - VARIATION CARDS + MOBILE
+   ========================================================================== */
+
+.bao-item-variations-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bao-item-variations-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.bao-item-variation-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--card);
+}
+
+.bao-item-variation-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bao-item-variation-name {
+  font-weight: 800;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.bao-item-remove-btn {
+  background: var(--red-bg);
+  color: var(--red);
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bao-item-remove-btn:hover {
+  background: var(--red);
+  color: #fff;
+}
+
+.bao-item-variation-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bao-item-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bao-item-stat-tile {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-width: 78px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bao-item-stat-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.bao-item-stat-value {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bao-item-low-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bao-item-low-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bao-item-low-input {
+  width: 112px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.bao-item-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.bao-item-add-btn {
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .bao-item-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .bao-item-win-cols {
+    grid-template-columns: 1fr !important;
+  }
+
+  .bao-item-variation-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bao-item-stat-tile {
+    flex: 1 1 auto;
+    min-width: auto;
+    max-width: none;
+  }
+
+  .bao-item-low-input {
+    width: 100% !important;
+  }
+
+  .bao-item-add-row {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+  }
+
+  .bao-item-add-btn {
+    width: 100% !important;
+  }
+
+  .bao-item-modal {
+    width: min(100%, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 32px) !important;
+  }
 }

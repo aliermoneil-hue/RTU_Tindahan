@@ -4,6 +4,8 @@ import { Link } from '@/common/router/router'
 import type { Role } from '@/common/types'
 import { baoIsOfficialTxn, baoLowUnits, baoStatusOf } from '@/features/marketplace/baoHelpers'
 import { FR_STATUS } from '@/features/marketplace/constants'
+import { fetchAppeals } from '@/features/marketplace/api/appeals'
+import { fetchMessageReports } from '@/features/marketplace/api/messages'
 import { useTindahan } from '@/features/marketplace/context/TindahanContext'
 import { APP_PAGES, NAV_SECTIONS, canSeeAdmin } from '../routes'
 import './Sidebar.css'
@@ -31,6 +33,7 @@ const PATH_ALIASES: Record<string, string> = {
   'store-inventory': 'baostock',
   post: 'forum',
   confirm: 'orders',
+  'msgreports': 'message-reports',
 }
 
 /**
@@ -39,7 +42,7 @@ const PATH_ALIASES: Record<string, string> = {
  * Sections are collapsible accordions; the yellow scrollbar appears on hover.
  */
 export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: SidebarProps) {
-  const { db, currentAccount, isStaffUser, canModerate, clearBrowseFilters } = useTindahan()
+  const { db, currentAccount, isStaffUser, isAdminUser, canModerate, clearBrowseFilters, pendingListings } = useTindahan()
 
   const normalizedActive = PATH_ALIASES[activePath] || activePath
   const showAdmin = isStaffUser || canSeeAdmin(role)
@@ -50,6 +53,9 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
   /** Tracks hover-to-open state. Triggered only by hovering the sidebar rail,
    * NOT the toggle button or its surrounding buffer. */
   const [isHoverOpen, setIsHoverOpen] = useState(false)
+  /** Live badge counts for moderator queues (fetched on demand). */
+  const [pendingAppealsCount, setPendingAppealsCount] = useState<number | null>(null)
+  const [openMessageReportsCount, setOpenMessageReportsCount] = useState<number | null>(null)
   /** Debounce timer for hover-to-open so quick passes don't flash the sidebar open. */
   const hoverTimerRef = useRef<number | null>(null)
 
@@ -60,6 +66,34 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
       setIsHoverOpen(false)
     }
   }, [isOpen])
+
+  /** Fetch live badge counts for moderator queues when the user can moderate.
+   * Re-fetches on mount and when navigating to/from appeals or message-reports
+   * so resolving an item updates the badge without a full page reload. */
+  useEffect(() => {
+    if (!canModerate) return
+    let alive = true
+
+    async function fetchCounts() {
+      try {
+        const appeals = await fetchAppeals('pending').catch(() => [] as never[])
+        if (alive) setPendingAppealsCount(appeals.length)
+      } catch {
+        // silent: offline/dev sessions never throw
+      }
+      try {
+        const reports = await fetchMessageReports('received').catch(() => [] as never[])
+        if (alive) setOpenMessageReportsCount(reports.length)
+      } catch {
+        // silent
+      }
+    }
+
+    void fetchCounts()
+    return () => {
+      alive = false
+    }
+  }, [canModerate, normalizedActive])
 
   const handleToggle = () => {
     setUserClosed(!isOpen)
@@ -98,7 +132,7 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
 
   const activeOrders = (currentAccount?.orders || []).filter((o) => o.tab === 'Active').length
   const newSellerReqs = (currentAccount?.sellerReq || []).filter((r) => r.state === 'new' || r.state === 'accepted').length
-  const openFlags = db.flags.filter((f) => f.state === 'open').length
+  const openFlags = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
   const openForumReports = db.freports.filter((r) => r.status === FR_STATUS.pending).length
   const baoWaitingCount = db.txn
     .filter(baoIsOfficialTxn)
@@ -112,6 +146,8 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
     if (path === 'baoorders') return baoWaitingCount
     if (path === 'baostock') return baoLowCount
     if (path === 'forum-reports') return openForumReports
+    if (path === 'appeals') return pendingAppealsCount ?? 0
+    if (path === 'message-reports') return openMessageReportsCount ?? 0
     return 0
   }
 
@@ -192,7 +228,21 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
                   id={`section-${section}`}
                   className={`section-content ${isSectionCollapsed(section) ? 'collapsed-section' : ''}`}
                 >
-                  {APP_PAGES.filter((p) => p.section === section && (p.path !== 'moderation' || canModerate)).map((p) => {
+                  {APP_PAGES.filter((p) => {
+                  if (p.section !== section) return false
+                  if (section !== 'ADMIN') return true
+                  // Role-based visibility for ADMIN links:
+                  // administrators always see all 12 links.
+                  const modOnly = ['moderation', 'forum-reports', 'message-reports', 'appeals']
+                  const adminOnly = ['categories', 'screening-rules']
+                  const officeOrAdmin = ['outbox']
+                  const allStaff = ['baoorders', 'baostock', 'transactions', 'users', 'staff']
+                  if (modOnly.includes(p.path)) return canModerate
+                  if (adminOnly.includes(p.path)) return isAdminUser
+                  if (officeOrAdmin.includes(p.path)) return isAdminUser || role === 'office_staff'
+                  if (allStaff.includes(p.path)) return showAdmin
+                  return false
+                }).map((p) => {
                     const badge = badgeFor(p.path)
                     const isOn = normalizedActive === p.path
                     return (

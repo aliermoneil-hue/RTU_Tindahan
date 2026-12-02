@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MARKETPLACE PRODUCT SHELF — 5-on-2 horizontally scrollable showcase grid
+   MARKETPLACE PRODUCT SHELF - 5-on-2 horizontally scrollable showcase grid
    Used by Latest Items, Best-Selling Items, Student Services.
    ========================================================================== */
 
@@ -91,7 +91,7 @@
   white-space: nowrap;
 }
 
-/* Chevron scroll buttons — appear only when section overflows */
+/* Chevron scroll buttons - appear only when section overflows */
 .shelf-chev {
   position: absolute;
   top: 50%;

@@ -753,28 +753,61 @@
 .btn-mini {
   cursor: pointer;
 }
+.field label.uadd,
+label.uadd,
 .uadd {
-  width: 96px;
-  height: 96px;
+  width: 108px;
+  height: 108px;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
   border: 2px dashed var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 6px;
   cursor: pointer;
+  background: transparent;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
   text-align: center;
 }
+.field label.uadd:hover,
+label.uadd:hover,
 .uadd:hover,
+.field label.uadd:focus-within,
+label.uadd:focus-within,
 .uadd:focus-within {
   border-color: var(--blue);
   color: var(--blue);
 }
+:root[data-theme="dark"] .field label.uadd:hover,
+:root[data-theme="dark"] label.uadd:hover,
+:root[data-theme="dark"] .uadd:hover,
+:root[data-theme="dark"] .field label.uadd:focus-within,
+:root[data-theme="dark"] label.uadd:focus-within,
+:root[data-theme="dark"] .uadd:focus-within {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+.field label.uadd.busy,
+label.uadd.busy,
 .uadd.busy {
   opacity: 0.6;
   cursor: progress;
+}
+.field label.uadd .ico,
+label.uadd .ico,
+.uadd .ico {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 /* ----- CATEGORY STRIP ----- */
@@ -1148,7 +1181,7 @@
   flex-shrink: 0;
 }
 
-/* Overflow button (⋮) — applies on both desktop and mobile */
+/* Overflow button (⋮) - applies on both desktop and mobile */
 .m-overflow-btn {
   background: transparent;
   border: none;
@@ -1168,7 +1201,7 @@
   color: var(--ink);
 }
 
-/* Pinned order / listing strip — full-width row below m-head on both desktop and mobile */
+/* Pinned order / listing strip - full-width row below m-head on both desktop and mobile */
 .m-order-strip {
   display: flex;
   align-items: center;
@@ -1343,7 +1376,7 @@
   display: none;
 }
 
-/* Quick-reply chips — global (desktop + mobile) */
+/* Quick-reply chips - global (desktop + mobile) */
 .m-quick-replies {
   flex-shrink: 0;
   min-height: 44px;
@@ -1412,7 +1445,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Date & order dividers — centered, global (desktop + mobile) */
+/* Date & order dividers - centered, global (desktop + mobile) */
 .m-date-divider {
   width: 100%;
   text-align: center;
@@ -1622,7 +1655,7 @@
   }
 }
 
-/* Marketplace shelf section header — title + subtitle left, View more right (desktop + mobile) */
+/* Marketplace shelf section header - title + subtitle left, View more right (desktop + mobile) */
 .shelf-header-left {
   flex: 1 1 auto;
   min-width: 0;
@@ -2476,7 +2509,7 @@ button.adm-stat:hover {
 }
 
 /* ==========================================================================
-   DROPDOWN MENU CLAMPING (<= 360px) — user menu, notifications, portalled menus
+   DROPDOWN MENU CLAMPING (<= 360px) - user menu, notifications, portalled menus
    Keeps triggers shrinking and menus within viewport edges.
    ========================================================================== */
 @media (max-width: 360px) {

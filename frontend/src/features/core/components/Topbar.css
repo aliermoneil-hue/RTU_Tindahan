@@ -139,7 +139,7 @@
   flex-shrink: 0;
 }
 
-/* Appearance toggle — blend with signed-in icon buttons */
+/* Appearance toggle - blend with signed-in icon buttons */
 .top .theme-toggle {
   width: 36px;
   height: 36px;
@@ -263,7 +263,7 @@
 }
 
 /* ==========================================================================
-   320px TOPBAR TIGHTENING — icon buttons fit on one row at 320px
+   320px TOPBAR TIGHTENING - icon buttons fit on one row at 320px
    ========================================================================== */
 @media (max-width: 360px) {
   .top {
@@ -355,7 +355,7 @@
 }
 
 /* ==========================================================================
-   SIGNED-IN MOBILE NAVBAR (<= 768px) — evenly spaced 7 controls
+   SIGNED-IN MOBILE NAVBAR (<= 768px) - evenly spaced 7 controls
    Desktop (> 768px) and logged-out navbar completely untouched.
    ========================================================================== */
 
@@ -410,7 +410,7 @@
     display: flex;
   }
 
-  /* Uniform icon buttons — 36px × 36px, radius 10px */
+  /* Uniform icon buttons - 36px × 36px, radius 10px */
   .top .iconbtn,
   .menu-btn,
   .top .theme-toggle,
@@ -424,7 +424,7 @@
     border-radius: 10px !important;
   }
 
-  /* Menu button — match other icon buttons */
+  /* Menu button - match other icon buttons */
   .menu-btn {
     background: rgba(255, 255, 255, 0.08);
     border: 0;
@@ -438,7 +438,7 @@
     color: var(--yellow);
   }
 
-  /* Mobile search button — ghost/icon-only style matching Messages, Notifications, Cart */
+  /* Mobile search button - ghost/icon-only style matching Messages, Notifications, Cart */
   .mobile-search-btn {
     background: transparent;
     border: none;
@@ -476,7 +476,7 @@
     right: 2px !important;
   }
 
-  /* Avatar button — 34px × 34px circular */
+  /* Avatar button - 34px × 34px circular */
   .avw {
     width: 34px !important;
     height: 34px !important;
@@ -488,7 +488,7 @@
     border-radius: 50% !important;
   }
 
-  /* Mobile search container — swooshes from 36px icon button to full-width pill */
+  /* Mobile search container - swooshes from 36px icon button to full-width pill */
   .mobile-search-container {
     display: flex;
     align-items: center;
@@ -577,7 +577,7 @@
     transition: opacity 220ms ease 80ms;
   }
 
-  /* Close button — clean ghost style inside the pill */
+  /* Close button - clean ghost style inside the pill */
   .mobile-search-close {
     width: 32px;
     height: 32px;
@@ -627,7 +627,7 @@
                 transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Reduced motion — disable transitions/transforms */
+  /* Reduced motion - disable transitions/transforms */
   @media (prefers-reduced-motion: reduce) {
     .mobile-search-container,
     .mobile-search-btn,
@@ -665,7 +665,7 @@
 }
 
 /* ==========================================================================
-   MOBILE POPUP CENTERING (<= 768px) — Theme & Notifications popovers
+   MOBILE POPUP CENTERING (<= 768px) - Theme & Notifications popovers
    Centers both popovers horizontally below the mobile navbar so they never
    clip off the left or right edge of the viewport.
    Desktop (> 768px) positioning completely untouched.
@@ -685,7 +685,7 @@
     z-index: 110;
   }
 
-  /* Compact Notifications popup height — card size, not full-screen stretch */
+  /* Compact Notifications popup height - card size, not full-screen stretch */
   .notif-popover {
     display: flex !important;
     flex-direction: column !important;
@@ -695,7 +695,7 @@
 }
 
 /* ==========================================================================
-   PROFILE POPUP — Appearance switcher (compact single-row segmented pill)
+   PROFILE POPUP - Appearance switcher (compact single-row segmented pill)
    Light Mode + Dark Mode, works on both mobile and desktop.
    ========================================================================== */
 .profile-appearance-row {

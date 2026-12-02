@@ -10,6 +10,8 @@ import {
 import { hasVars, varLabel } from '../constants'
 import { useEffect, useId, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { DatePicker } from '@/common/components/DatePicker'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { setAfterLogin } from '@/common/utils/afterLogin'
 import { navigate } from '@/common/router/router'
 import { useAuth } from '@/features/authentication'
@@ -528,79 +530,6 @@ function ModalContent(props: ModalContentProps) {
   const { activeModal, closeModal, setProofPhotoPreview } = props
 
   switch (activeModal.kind) {
-    case 'guidelines':
-      return (
-        <DialogShell title="Community guidelines" onClose={closeModal}>
-          <ul className="small dlg-ul">
-            <li>Be honest about what you sell, including its condition.</li>
-            <li>Meet only at visible spots inside Pasig Campus.</li>
-            <li>Pay in person. RTU Tindahan never handles money or delivery.</li>
-            <li>No exam answers, vaping products, medicines, resale tickets or weapons.</li>
-            <li>Treat every student and staff member with respect.</li>
-          </ul>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-
-    case 'policy':
-      return (
-        <DialogShell title="Prohibited items policy" onClose={closeModal}>
-          <ul className="small dlg-ul">
-            <li>Exam answers, test papers and similar material</li>
-            <li>Medicines, supplements and regulated health products</li>
-            <li>Vaping products and tobacco</li>
-            <li>Tickets sold above face value</li>
-            <li>Weapons and dangerous items</li>
-            <li>Anything that cannot be handed over safely on campus</li>
-          </ul>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-
-    case 'rules':
-      return (
-        <DialogShell title="Prohibited items guide" onClose={closeModal}>
-          <ul className="small dlg-ul">
-            <li>No exam answers or test papers</li>
-            <li>No vaping products or tobacco</li>
-            <li>No medicines, supplements or regulated health products</li>
-            <li>No tickets above face value</li>
-            <li>No weapons or dangerous items</li>
-            <li>Risky-looking listings are held for a moderator before they go live</li>
-          </ul>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-
-    case 'modguide':
-      return (
-        <DialogShell title="Moderation guide" onClose={closeModal}>
-          <ul className="small dlg-ul">
-            <li>Read the listing and the screening evidence before deciding.</li>
-            <li>Approve when the item is allowed and the details are honest. It goes live right away.</li>
-            <li>Reject when it breaks the prohibited items policy. The seller is told.</li>
-            <li>Write a short note. It is kept in the audit log and sent to the seller.</li>
-          </ul>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-
     case 'gate':
       return (
         <DialogShell title="Sign in to continue" onClose={closeModal}>
@@ -653,37 +582,6 @@ function ModalContent(props: ModalContentProps) {
           </div>
         </DialogShell>
       )
-
-    case 'section-tips': {
-      const isBooks = activeModal.section === 'books'
-      return (
-        <DialogShell
-          title={isBooks ? 'Before you buy a used book or manual' : 'Uniform size guide'}
-          onClose={closeModal}
-        >
-          {isBooks ? (
-            <ul className="small dlg-ul">
-              <li>Check that the edition matches your syllabus.</li>
-              <li>Flip through every page. Look for torn or missing sheets.</li>
-              <li>Ask the seller for extra photos if you cannot meet right away.</li>
-              <li>Meet at the library entrance or main lobby.</li>
-              <li>Pay only after you have checked the item.</li>
-            </ul>
-          ) : (
-            <p className="small" style={{ lineHeight: 1.6 }}>
-              The campus store posts its own size chart at the claim window. Ask the staff to
-              measure you before you reserve a uniform. If you are between sizes, choose the larger
-              one.
-            </p>
-          )}
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-    }
 
     case 'seller-profile': {
       const name = activeModal.sellerName
@@ -2139,7 +2037,7 @@ function BaoMoveDialog(
         <p className="small muted" style={{ margin: 0 }}>
           A walk-in sale at the window: on hand and available both drop by the
           number sold, and the item's best-selling count moves. Naming the student
-          is optional — with an address or student number the sale is theirs, and
+          is optional, with an address or student number the sale is theirs, and
           their limit is checked (the ordering window never applies at the counter).
         </p>
       )}
@@ -2187,7 +2085,7 @@ function BaoMoveDialog(
       >
         {props.moveType === 'Sold' && (
           <div className="field">
-            <label htmlFor="mv-buyer">Student (email or student number) — optional</label>
+            <label htmlFor="mv-buyer">Student (email or student number) - optional</label>
             <input
               id="mv-buyer"
               className="input"
@@ -2321,204 +2219,256 @@ function BaoItemSettingsDialog(props: ModalContentProps & { pid: string }) {
   }
 
   return (
-    <DialogShell title={`Item settings: ${p.name}`} wide onClose={props.closeModal}>
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          const parsedRowLows: Record<string, number | null> = {}
-          Object.entries(rowLows).forEach(([rid, val]) => {
-            parsedRowLows[rid] = parseIntOrNull(val)
-          })
-          const ok = baoSaveItemSettings(p.id, {
-            typeId,
-            low: parseIntOrNull(lowText),
-            limit: parseInt(limitText, 10) || 0,
-            claimNote,
-            win: {
-              enabled: winEnabled,
-              start: winStart,
-              end: winEnd,
-              message: winMsg,
-            },
-            varAttrName: varName,
-            rowLows: parsedRowLows,
-          })
-          if (ok) props.closeModal()
-        }}
-      >
-        <div className="grid2">
-          <div className="field">
-            <label htmlFor="is-type">Item type</label>
-            <select
-              className="input"
-              id="is-type"
-              value={typeId}
-              onChange={(e) => setTypeId(e.target.value)}
-            >
-              {props.db.bao.types
-                .filter((x) => x.active || (curType && curType.id === x.id))
-                .map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                    {x.active ? '' : ' (off)'}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="is-low">Low stock at (blank = no warning)</label>
-            <input
-              className="input tnum"
-              id="is-low"
-              type="number"
-              min="0"
-              value={lowText}
-              onChange={(e) => setLowText(e.target.value)}
-            />
-          </div>
+    <div className="bao-item-modal" role="dialog" aria-modal="true" aria-labelledby="bao-item-dlg-title">
+      <header className="bao-item-header">
+        <div className="bao-item-head-text">
+          <div className="bao-item-eyebrow">Item settings</div>
+          <div id="bao-item-dlg-title" className="bao-item-title">{p.name}</div>
         </div>
+        <button
+          type="button"
+          className="bao-item-close"
+          aria-label="Close"
+          onClick={props.closeModal}
+        >
+          <Icon name="x" />
+        </button>
+      </header>
+      <div className="bao-item-body">
+        <form
+          id="bao-item-settings-form"
+          className="bao-item-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            const parsedRowLows: Record<string, number | null> = {}
+            Object.entries(rowLows).forEach(([rid, val]) => {
+              parsedRowLows[rid] = parseIntOrNull(val)
+            })
+            const ok = baoSaveItemSettings(p.id, {
+              typeId,
+              low: parseIntOrNull(lowText),
+              limit: parseInt(limitText, 10) || 0,
+              claimNote,
+              win: {
+                enabled: winEnabled,
+                start: winStart,
+                end: winEnd,
+                message: winMsg,
+              },
+              varAttrName: varName,
+              rowLows: parsedRowLows,
+            })
+            if (ok) props.closeModal()
+          }}
+        >
+          <section className="bao-item-section">
+            <div className="bao-item-section-label">GENERAL</div>
+            <div className="bao-item-grid">
+              <div className="bao-item-field">
+                <label htmlFor="is-type">Item type</label>
+                <SelectDropdown
+                  id="is-type"
+                  value={typeId}
+                  options={
+                    props.db.bao.types
+                      .filter(
+                        (x) => x.active || (curType && curType.id === x.id),
+                      )
+                      .map((x) => ({
+                        label: x.name + (x.active ? '' : ' (off)'),
+                        value: x.id,
+                      }))
+                  }
+                  onChange={(v) => setTypeId(v)}
+                  portal
+                  className="bao-item-select-wrap"
+                />
+              </div>
+              <div className="bao-item-field">
+                <label htmlFor="is-low">Low stock alert at</label>
+                <input
+                  className="input tnum bao-item-input"
+                  id="is-low"
+                  type="number"
+                  min="0"
+                  placeholder="e.g. 10"
+                  value={lowText}
+                  onChange={(e) => setLowText(e.target.value)}
+                />
+                <span className="bao-item-helper">
+                  Leave blank for no warning
+                </span>
+              </div>
+              <div className="bao-item-field">
+                <label htmlFor="is-lim">Limit per student</label>
+                <input
+                  className="input tnum bao-item-input"
+                  id="is-lim"
+                  type="number"
+                  min="0"
+                  value={limitText}
+                  onChange={(e) => setLimitText(e.target.value)}
+                />
+                <span className="bao-item-helper">0 means no limit</span>
+              </div>
+              <div className="bao-item-field">
+                <label htmlFor="is-vn">Variation name</label>
+                <input
+                  className="input bao-item-input"
+                  id="is-vn"
+                  maxLength={20}
+                  value={varName}
+                  onChange={(e) => setVarName(e.target.value)}
+                />
+                <span className="bao-item-helper">
+                  What the options are called, e.g. Size
+                </span>
+              </div>
+            </div>
+          </section>
 
-        <div className="card flat stack" style={{ background: 'var(--bg)' }}>
-          <b className="small">Ordering window for this item</b>
-          <label className="row small" style={{ gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={winEnabled}
-              onChange={(e) => setWinEnabled(e.target.checked)}
-            />
-            Use an ordering window
-          </label>
-          <div className="grid2">
-            <div className="field">
-              <label htmlFor="is-ws">Opens</label>
+          <div className="bao-item-win-card">
+            <div className="bao-item-win-header">
+              <div>
+                <div className="bao-item-win-title">Ordering window</div>
+                <div className="bao-item-win-subtitle">
+                  Only allow orders between two dates
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`bao-item-toggle ${winEnabled ? 'on' : ''}`}
+                onClick={() => setWinEnabled(!winEnabled)}
+                aria-pressed={winEnabled}
+                aria-label="Use an ordering window"
+              >
+                <span className="thumb" />
+              </button>
+            </div>
+            <div className="bao-item-win-cols">
+              <div className="bao-item-win-field field">
+                <label htmlFor="is-ws">Opens</label>
+                <DatePicker
+                  id="is-ws"
+                  value={winStart}
+                  onChange={(v) => setWinStart(v)}
+                  showTime
+                  aria-label="Ordering window opens"
+                  disabled={!winEnabled}
+                />
+              </div>
+              <div className="bao-item-win-field field">
+                <label htmlFor="is-wd">Closes</label>
+                <DatePicker
+                  id="is-wd"
+                  value={winEnd}
+                  onChange={(v) => setWinEnd(v)}
+                  showTime
+                  aria-label="Ordering window closes"
+                  disabled={!winEnabled}
+                />
+              </div>
+            </div>
+            <div className={`field ${!winEnabled ? 'bao-item-disabled' : ''}`}>
+              <label htmlFor="is-wm">Message shown to students (optional)</label>
               <input
                 className="input"
-                id="is-ws"
-                type="datetime-local"
-                value={winStart}
-                onChange={(e) => setWinStart(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="is-wd">Closes</label>
-              <input
-                className="input"
-                id="is-wd"
-                type="datetime-local"
-                value={winEnd}
-                onChange={(e) => setWinEnd(e.target.value)}
+                id="is-wm"
+                maxLength={140}
+                value={winMsg}
+                disabled={!winEnabled}
+                onChange={(e) => setWinMsg(e.target.value)}
               />
             </div>
           </div>
+
           <div className="field">
-            <label htmlFor="is-wm">Message shown to students (optional)</label>
-            <input
-              className="input"
-              id="is-wm"
-              maxLength={140}
-              value={winMsg}
-              onChange={(e) => setWinMsg(e.target.value)}
+            <label htmlFor="is-cn">Claim notes</label>
+            <textarea
+              className={`input bao-item-claim-textarea`}
+              id="is-cn"
+              rows={3}
+              maxLength={300}
+              placeholder="Leave empty until the BAU gives the wording"
+              value={claimNote}
+              onChange={(e) => setClaimNote(e.target.value)}
             />
+            <span className="bao-item-claim-helper">
+              Shown on the product page and on tickets
+            </span>
           </div>
-        </div>
 
-        <div className="field">
-          <label htmlFor="is-lim">Limit per student (0 = none)</label>
-          <input
-            className="input tnum"
-            id="is-lim"
-            type="number"
-            min="0"
-            value={limitText}
-            style={{ maxWidth: 160 }}
-            onChange={(e) => setLimitText(e.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="is-cn">
-            Claim notes for this item (shown on the product page and on tickets)
-          </label>
-          <textarea
-            className="input"
-            id="is-cn"
-            maxLength={300}
-            placeholder="Leave empty until the BAU gives the wording"
-            value={claimNote}
-            onChange={(e) => setClaimNote(e.target.value)}
-          />
-        </div>
-
-        {vr && p.vars ? (
-          <>
-            <div className="field">
-              <label htmlFor="is-vn">What the variations are called</label>
-              <input
-                className="input"
-                id="is-vn"
-                maxLength={20}
-                value={varName}
-                style={{ maxWidth: 220 }}
-                onChange={(e) => setVarName(e.target.value)}
-              />
-            </div>
-            <div className="stack" style={{ gap: 6 }}>
-              <b className="small">{varName}s</b>
-              {p.vars.rows.map((r) => {
+          {vr ? (
+            <div className="bao-item-variations-section">
+              <div className="bao-item-variations-label">
+                {(varName || 'Size').toUpperCase()}S
+              </div>
+              {p.vars!.rows.map((r) => {
                 const u = baoUnit(p, r.id)
                 return (
-                  <div
-                    key={r.id}
-                    className="row between wrap"
-                    style={{
-                      gap: 8,
-                      borderTop: '1px solid var(--line)',
-                      paddingTop: 6,
-                    }}
-                  >
-                    <span className="small">
-                      <b>{varLabel(p, r)}</b>{' '}
-                      {u && (
-                        <span className="muted">
-                          on hand {u.onHand}, reserved {baoReserved(u)}, available{' '}
-                          {u.available}
-                        </span>
-                      )}
-                    </span>
-                    <span className="row" style={{ gap: 6 }}>
-                      <label className="tiny muted" htmlFor={`vl-${r.id}`}>
-                        Low at
-                      </label>
-                      <input
-                        className="input tnum"
-                        id={`vl-${r.id}`}
-                        type="number"
-                        min="0"
-                        value={rowLows[r.id] ?? (r.low == null ? '' : String(r.low))}
-                        style={{ width: 80 }}
-                        aria-label={`Low stock for ${varLabel(p, r)}`}
-                        onChange={(e) =>
-                          setRowLows((prev) => ({
-                            ...prev,
-                            [r.id]: e.target.value,
-                          }))
-                        }
-                      />
+                  <div key={r.id} className="bao-item-variation-card">
+                    <div className="bao-item-variation-top">
+                      <div className="bao-item-variation-name">
+                        {varLabel(p, r)}
+                      </div>
                       <button
                         type="button"
-                        className="btn danger sm"
+                        className="bao-item-remove-btn"
                         onClick={() => baoRemoveItemSizeRow(p.id, r.id)}
                       >
                         Remove
                       </button>
-                    </span>
+                    </div>
+                    <div className="bao-item-variation-bottom">
+                      <div className="bao-item-stats">
+                        <div className="bao-item-stat-tile">
+                          <span className="bao-item-stat-label">On hand</span>
+                          <span className="bao-item-stat-value">
+                            {u ? u.onHand : 0}
+                          </span>
+                        </div>
+                        <div className="bao-item-stat-tile">
+                          <span className="bao-item-stat-label">Reserved</span>
+                          <span className="bao-item-stat-value">
+                            {u ? baoReserved(u) : 0}
+                          </span>
+                        </div>
+                        <div className="bao-item-stat-tile">
+                          <span className="bao-item-stat-label">Available</span>
+                          <span className="bao-item-stat-value">
+                            {u ? u.available : 0}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="bao-item-low-row">
+                        <label
+                          className="bao-item-low-label"
+                          htmlFor={`vl-${r.id}`}
+                        >
+                          Low stock at
+                        </label>
+                        <input
+                          className={`input tnum bao-item-low-input`}
+                          id={`vl-${r.id}`}
+                          type="number"
+                          min="0"
+                          value={rowLows[r.id] ?? (r.low == null ? '' : String(r.low))}
+                          aria-label={`Low stock for ${varLabel(p, r)}`}
+                          onChange={(e) =>
+                            setRowLows((prev) => ({
+                              ...prev,
+                              [r.id]: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
                   </div>
                 )
               })}
 
-              <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }}>
+              <div className="bao-item-add-row">
                 <div className="field">
                   <label htmlFor="nv-l">New {varName.toLowerCase()}</label>
                   <input
@@ -2537,13 +2487,12 @@ function BaoItemSettingsDialog(props: ModalContentProps & { pid: string }) {
                     type="number"
                     min="0"
                     value={newSizeQty}
-                    style={{ width: 110 }}
                     onChange={(e) => setNewSizeQty(e.target.value)}
                   />
                 </div>
                 <button
                   type="button"
-                  className="btn ghost sm"
+                  className="btn ghost bao-item-add-btn"
                   onClick={() => {
                     if (
                       baoAddItemSizeRow(
@@ -2557,54 +2506,54 @@ function BaoItemSettingsDialog(props: ModalContentProps & { pid: string }) {
                     }
                   }}
                 >
-                  Add
+                  Add size
                 </button>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="card flat stack" style={{ background: 'var(--bg)' }}>
-            <b className="small">Track by size or variation</b>
-            <p className="tiny muted">
-              Move this item&rsquo;s stock into a first size. It needs nothing reserved by open
-              tickets. The move is written to the ledger as two adjustments.
-            </p>
-            <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }}>
-              <div className="field">
-                <label htmlFor="nv-first">Name of the first size or variation</label>
-                <input
-                  className="input"
-                  id="nv-first"
-                  maxLength={30}
-                  value={firstSizeLabel}
-                  onChange={(e) => setFirstSizeLabel(e.target.value)}
-                />
+          ) : (
+            <div className="card flat stack" style={{ background: 'var(--bg)' }}>
+              <b className="small">Track by size or variation</b>
+              <p className="tiny muted">
+                Move this item&rsquo;s stock into a first size. It needs nothing reserved by open
+                tickets. The move is written to the ledger as two adjustments.
+              </p>
+              <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }}>
+                <div className="field">
+                  <label htmlFor="nv-first">Name of the first size or variation</label>
+                  <input
+                    className="input"
+                    id="nv-first"
+                    maxLength={30}
+                    value={firstSizeLabel}
+                    onChange={(e) => setFirstSizeLabel(e.target.value)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => {
+                    if (baoStartItemSizes(p.id, firstSizeLabel)) {
+                      setFirstSizeLabel('')
+                    }
+                  }}
+                >
+                  Start tracking sizes
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => {
-                  if (baoStartItemSizes(p.id, firstSizeLabel)) {
-                    setFirstSizeLabel('')
-                  }
-                }}
-              >
-                Start tracking sizes
-              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="row dlg-actions">
-          <button type="button" className="btn ghost" onClick={props.closeModal}>
-            Close
-          </button>
-          <button type="submit" className="btn">
-            Save settings
-          </button>
-        </div>
-      </form>
-    </DialogShell>
+        </form>
+      </div>
+      <footer className="bao-item-footer">
+        <button type="button" className="btn ghost" onClick={props.closeModal}>
+          Close
+        </button>
+        <button type="submit" form="bao-item-settings-form" className="btn">
+          Save settings
+        </button>
+      </footer>
+    </div>
   )
 }
 

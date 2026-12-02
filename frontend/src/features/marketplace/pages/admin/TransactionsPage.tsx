@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
+import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { BAO_PILL, baoIsOfficialTxn, baoStatusOf } from '../../baoHelpers'
 import { TX_PILL, peso, stamp } from '../../constants'
@@ -8,6 +10,7 @@ import { imgSrc } from '../../imageStore'
 import './TransactionsPage.css'
 
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
+const cleanId = (id: string) => String(id || '').replace(/^api:/, '')
 
 export function TransactionsPage() {
   const { db, isStaffUser, exportTransactionsCsv, openModal } = useTindahan()
@@ -62,7 +65,11 @@ export function TransactionsPage() {
         !(
           t.id +
           ' ' +
+          cleanId(t.id) +
+          ' ' +
           t.orderId +
+          ' ' +
+          cleanId(t.orderId) +
           ' ' +
           t.summary +
           ' ' +
@@ -120,14 +127,6 @@ export function TransactionsPage() {
             sends a message. Records stay even if a listing is changed or removed.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => exportTransactionsCsv(rows)}
-        >
-          <Icon name="upload" size="sm" />
-          Export as CSV
-        </button>
       </div>
 
       {waiting > 0 && (
@@ -206,70 +205,80 @@ export function TransactionsPage() {
         </div>
         <div className="field">
           <label htmlFor="tx-status">Status</label>
-          <select
-            className="input"
+          <SelectDropdown
             id="tx-status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All</option>
-            {['Pending', 'Confirmed', 'Completed', 'Cancelled'].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+            options={[
+              { label: 'All', value: '' },
+              { label: 'Pending', value: 'Pending' },
+              { label: 'Confirmed', value: 'Confirmed' },
+              { label: 'Completed', value: 'Completed' },
+              { label: 'Cancelled', value: 'Cancelled' },
+            ]}
+            onChange={(val) => setStatus(val)}
+            aria-label="Transaction status filter"
+          />
         </div>
         <div className="field">
           <label htmlFor="tx-kind">Type</label>
-          <select
-            className="input"
+          <SelectDropdown
             id="tx-kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            <option value="">Products and services</option>
-            <option value="product">Products</option>
-            <option value="service">Services</option>
-          </select>
+            options={[
+              { label: 'Products and services', value: '' },
+              { label: 'Products', value: 'product' },
+              { label: 'Services', value: 'service' },
+            ]}
+            onChange={(val) => setKind(val)}
+            aria-label="Transaction type filter"
+          />
         </div>
         <div className="field">
           <label htmlFor="tx-from">From</label>
-          <input
-            className="input"
+          <DatePicker
             id="tx-from"
-            type="date"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(v) => setFrom(v)}
+            aria-label="Transaction from date"
           />
         </div>
         <div className="field">
           <label htmlFor="tx-to">To</label>
-          <input
-            className="input"
+          <DatePicker
             id="tx-to"
-            type="date"
             value={to}
-            onChange={(e) => setTo(e.target.value)}
+            onChange={(v) => setTo(v)}
+            aria-label="Transaction to date"
           />
         </div>
       </div>
 
-      <div className="row between wrap">
+      <div className="row between wrap tx-table-bar">
         <span className="small muted tnum">
           {rows.length} of {db.txn.length} record{db.txn.length === 1 ? '' : 's'}
         </span>
-        {(q || status || kind || from || to) && (
-          <button type="button" className="link" onClick={clearFilters}>
-            Clear filters
+        <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+          {(q || status || kind || from || to) && (
+            <button type="button" className="link" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn ghost sm no-print"
+            disabled={rows.length === 0}
+            onClick={() => exportTransactionsCsv(rows)}
+          >
+            <Icon name="upload" size="sm" />
+            Export as CSV
           </button>
-        )}
+        </div>
       </div>
 
       {rows.length ? (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card tx-table-card" style={{ padding: 0 }}>
           <div className="scroll-x">
-            <table className="tbl" style={{ minWidth: 860 }}>
+            <table className="tbl tx-tbl">
               <thead>
                 <tr>
                   <th>ID</th>
@@ -289,14 +298,14 @@ export function TransactionsPage() {
                   const bSt = isOff ? baoStatusOf(t) : null
                   return (
                     <tr key={t.id}>
-                      <td className="tnum">
-                        <b>{t.id}</b>
-                        <div className="tiny muted">{t.orderId}</div>
+                      <td data-label="ID" className="tnum">
+                        <b>{cleanId(t.id)}</b>
+                        <div className="tiny muted">{cleanId(t.orderId)}</div>
                       </td>
-                      <td className="tnum" style={{ whiteSpace: 'nowrap' }}>
+                      <td data-label="Date" className="tnum" style={{ whiteSpace: 'nowrap' }}>
                         {stamp(t.created)}
                       </td>
-                      <td>
+                      <td data-label="Item">
                         {t.summary}
                         {t.kind !== 'product' && (
                           <>
@@ -305,12 +314,12 @@ export function TransactionsPage() {
                           </>
                         )}
                       </td>
-                      <td className="tnum">{t.qty}</td>
-                      <td>
+                      <td data-label="Qty" className="tnum">{t.qty}</td>
+                      <td data-label="Buyer">
                         {t.buyerName}
                         <div className="tiny muted">{t.buyerSid || ''}</div>
                       </td>
-                      <td>
+                      <td data-label="Seller">
                         {t.sellerName}
                         <div>
                           <span
@@ -322,8 +331,8 @@ export function TransactionsPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="tnum">{peso(t.total)}</td>
-                      <td>
+                      <td data-label="Total" className="tnum">{peso(t.total)}</td>
+                      <td data-label="Status">
                         <div className="row wrap" style={{ gap: 4, alignItems: 'center' }}>
                           {isOff && bSt ? (
                             <span className={`pill ${BAO_PILL[bSt] || ''}`.trim()}>
@@ -348,7 +357,7 @@ export function TransactionsPage() {
                           )}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Actions" className="tx-td-actions">
                         <button
                           type="button"
                           className="rowbtn"

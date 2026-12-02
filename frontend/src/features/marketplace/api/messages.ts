@@ -1,5 +1,5 @@
 /**
- * MESSAGES API — buyer ↔ seller threads.
+ * MESSAGES API - buyer ↔ seller threads.
  *
  * The prototype kept conversations in `db.conv`, which is per browser, so a
  * reply never crossed to the other person. These endpoints are the source of
@@ -168,7 +168,7 @@ export function mergeApiConversations<T extends { conv: Conversation[] }>(
 /* ---------------------------------------------------------------
  * MS-04 and MS-05: reporting a conversation, and the queue a
  * moderator reads. The report is the only door onto a private
- * thread, and it carries one message — never the thread.
+ * thread, and it carries one message - never the thread.
  * ------------------------------------------------------------- */
 
 export type MessageReportReason =

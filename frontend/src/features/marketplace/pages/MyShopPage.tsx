@@ -983,7 +983,7 @@ useEffect(() => {
           </div>
 
           {/* Requests from other students. These live on the server, which is
-              what makes them appear here at all — they used to be written into
+              what makes them appear here at all - they used to be written into
               the buyer's own browser and never arrived. */}
           {(() => {
             const incoming = apiOrders.filter(
@@ -1051,7 +1051,7 @@ useEffect(() => {
                           onClick={() => void actOnOrder(order.reference, 'completed')}
                         >
                           {order.awaiting_confirmation === 'seller'
-                            ? 'The buyer confirmed — confirm the handover'
+                            ? 'The buyer confirmed - confirm the handover'
                             : 'I handed the item over'}
                         </button>
                       )}
@@ -1326,7 +1326,7 @@ useEffect(() => {
                             : null
                     const menuOpen = openMenuId === t.id
 
-                    // ITEM column — render directly from t.lines so the qty prefix
+                    // ITEM column - render directly from t.lines so the qty prefix
                     // is never duplicated (e.g. "3 × RTU Polo Uniform (Small)").
                     // Strip any accidental leading "N ×" from l.name, then join.
                     const itemText = (t.lines || []).length
@@ -2416,7 +2416,7 @@ function rDateSuffix(edited?: number | null): string {
  *
  * The filters run over the rows the server already returned for this seller, and
  * the download asks the server for the same window rather than rebuilding the
- * file in the browser — so the CSV and the screen can never disagree about what
+ * file in the browser - so the CSV and the screen can never disagree about what
  * counts as a sale.
  */
 function SalesHistoryCard({

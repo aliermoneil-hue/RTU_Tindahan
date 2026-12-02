@@ -1,0 +1,806 @@
+/* ==========================================================================
+   APPEAL PAGE - suspension / item / post / comment appeal
+   Logged-out split view matches ForgotPasswordPage / LoginPage / VerifyPage.
+   Signed-in view is a centered card inside the marketplace layout.
+   ========================================================================== */
+
+/* ---- Base container ---- */
+.appeal-page {
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   CASE A: Logged-out account suspension appeal - split layout
+   Mirrors ForgotPasswordPage exactly: navy left panel, form right panel.
+   ========================================================================== */
+
+/* Split container (desktop) */
+.appeal-page .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+@media (min-width: 960px) and (min-height: 660px) {
+  .appeal-page .split {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+}
+
+/* Left panel: deep navy */
+.appeal-page .split .l {
+  background: var(--navy);
+  color: #fff;
+  padding: clamp(36px, 5vh, 56px) clamp(24px, 4vw, 56px) clamp(24px, 3.5vh, 40px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100dvh;
+  overflow: hidden;
+  clip-path: inset(0);
+  position: relative;
+}
+
+.appeal-page .split .l .banderitas--canopy {
+  position: absolute;
+  top: 0 !important;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Logo lockup: centered horizontally inside the canopy gap */
+.appeal-page .split .l .logo.lockup {
+  width: fit-content;
+  align-self: center;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.appeal-page .split .l .logo-img {
+  height: clamp(68px, 9vh, 88px);
+  width: auto;
+  max-height: none;
+  display: block;
+}
+
+/* Middle container: headline, subtitle, trust points */
+.appeal-page .split .l .info-panel-middle {
+  margin: auto 0;
+  max-width: 560px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.appeal-page .split .l .hero-h {
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.1;
+  font-weight: 800;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.appeal-page .split .l .subtitle {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 52ch;
+}
+
+/* Trust points */
+.appeal-page .split .l .trust-points {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+  max-width: none;
+  width: 100%;
+}
+
+.appeal-page .split .l .trust-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  margin-top: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Bottom notice (dark surface) */
+.appeal-note {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 14px 16px;
+  color: rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  margin-top: 16px;
+  position: relative;
+  z-index: 2;
+}
+.appeal-note span {
+  flex: 1;
+}
+.appeal-note .ico,
+.appeal-note svg.ico {
+  color: var(--yellow);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ---- Right panel: soft background, centered card ---- */
+.appeal-page .split .r {
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px clamp(16px, 4vw, 48px);
+  min-height: 100dvh;
+  min-width: 0;
+  position: relative;
+}
+
+.appeal-page .split .r .back-wrap {
+  width: 100%;
+  max-width: 440px;
+  margin-bottom: 12px;
+}
+
+.appeal-page .split .r .back-link {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+}
+.appeal-page .split .r .back-link:hover {
+  text-decoration: underline;
+}
+:root[data-theme='dark'] .appeal-page .split .r .back-link {
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .appeal-page .split .r .back-link:hover {
+  color: #f4b63a;
+}
+
+/* Auth card */
+.appeal-page .split .r .card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Form fields */
+.appeal-page .split .r .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.appeal-page .split .r .field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 0;
+}
+.appeal-page .split .r .input {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  line-height: 1.2;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.appeal-page .split .r .input.pr-10 {
+  padding-right: 40px !important;
+}
+.appeal-page .split .r .input::placeholder {
+  color: #667187;
+}
+:root[data-theme='dark'] .appeal-page .split .r .input::placeholder {
+  color: var(--muted);
+}
+.appeal-page .split .r .input:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+  border-color: var(--blue);
+}
+
+/* Autofill reset (matches LoginPage.css) */
+.appeal-page .input:-webkit-autofill,
+.appeal-page .input:-webkit-autofill:hover,
+.appeal-page .input:-webkit-autofill:focus,
+.appeal-page .input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--card) inset !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Password eye toggle centered vertically inside the 44px input */
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 10px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--muted);
+}
+.password-toggle:hover {
+  color: var(--ink);
+}
+
+/* Textarea overrides the single-line .input height */
+.appeal-page .split .r textarea.input,
+.appeal-card textarea.input {
+  height: auto;
+  min-height: 116px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+  font-family: inherit;
+}
+
+/* Label + character counter row (label left, counter right) */
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.label-row .char-counter {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Autofill reset (matches LoginPage.css) */
+.appeal-page .input:-webkit-autofill,
+.appeal-page .input:-webkit-autofill:hover,
+.appeal-page .input:-webkit-autofill:focus,
+.appeal-page .input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--card) inset !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Password eye toggle centered vertically inside the 44px input */
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 10px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--muted);
+}
+.password-toggle:hover {
+  color: var(--ink);
+}
+
+/* Errors */
+.appeal-page .split .r .err {
+  color: var(--red);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.appeal-page .split .r .border-red-500 {
+  border-color: var(--red) !important;
+}
+
+/* Gold primary CTA - full width, 44px */
+.appeal-page .split .r .btn.yellow.block.lg {
+  width: 100% !important;
+  height: 44px !important;
+  border-radius: 10px !important;
+  background: var(--yellow) !important;
+  color: var(--yellow-ink) !important;
+  border: none !important;
+  padding: 12px 20px !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+}
+.appeal-page .split .r .btn.yellow.block.lg:not([disabled]):hover {
+  background: #e6a820 !important;
+}
+.appeal-page .split .r .btn.yellow.block.lg[disabled] {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
+}
+
+/* Links */
+.appeal-page .split .r .link {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+}
+.appeal-page .split .r .link:hover {
+  text-decoration: underline;
+}
+:root[data-theme='dark'] .appeal-page .split .r .link {
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .appeal-page .split .r .link:hover {
+  color: #f4b63a;
+}
+
+/* Small muted text */
+.appeal-page .split .r .small.muted {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Dark mode overrides for right panel */
+:root[data-theme='dark'] .appeal-page .split .r {
+  background: var(--bg);
+}
+:root[data-theme='dark'] .appeal-page .split .r .card {
+  background: var(--card);
+  border-color: var(--line);
+}
+
+/* ---- Mobile (<= 959px): compact overlapping-card layout matching LoginPage/VerifyPage ---- */
+@media (max-width: 959px) {
+  .appeal-page .split {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: hidden;
+  }
+
+  .appeal-page .split .l {
+    flex: 0 0 auto;
+    min-height: auto;
+    padding: clamp(44px, 7dvh, 64px) 20px clamp(52px, 8dvh, 72px);
+    gap: clamp(8px, 1.4dvh, 14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+  }
+
+  .appeal-page .split .l .logo.lockup {
+    align-self: center;
+  }
+  .appeal-page .split .l .logo-img {
+    height: clamp(44px, 6dvh, 58px);
+    width: auto;
+    max-height: none;
+  }
+
+  .appeal-page .split .l .info-panel-middle {
+    margin: 0;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    max-width: none;
+  }
+
+  .appeal-page .split .l .hero-h {
+    font-size: clamp(20px, 2.5dvh, 24px);
+    line-height: 1.2;
+    margin: 0;
+    text-align: center;
+  }
+
+  .appeal-page .split .l .subtitle,
+  .appeal-page .split .l .trust-points,
+  .appeal-note {
+    display: none !important;
+  }
+
+  .appeal-page .split .r {
+    flex: 1 0 auto;
+    min-height: 0;
+    height: auto;
+    padding: 0 16px max(24px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    background: var(--bg);
+    overflow: visible;
+    position: relative;
+    z-index: 2;
+  }
+
+  .appeal-page .split .r .back-wrap {
+    width: 100%;
+    max-width: 400px;
+    margin-bottom: 10px;
+  }
+
+  .appeal-page .split .r .back-link {
+    font-size: 13px;
+  }
+
+  .appeal-page .split .r .card {
+    width: 100%;
+    max-width: 400px;
+    margin: clamp(-44px, -4.5dvh, -26px) auto 0;
+    position: relative;
+    z-index: 3;
+    padding: clamp(18px, 2.8dvh, 26px) clamp(18px, 4.5vw, 24px);
+    border-radius: 20px;
+    gap: clamp(11px, 1.7dvh, 16px);
+  }
+
+  /* Textarea keeps its tall mobile size, not overridden by single-line .input height */
+  .appeal-page .split .r textarea.input,
+  .appeal-card textarea.input {
+    height: auto !important;
+    min-height: 104px;
+    padding: 10px 14px;
+    line-height: 1.45;
+  }
+
+  /* Label + counter stay on one horizontal row */
+  .label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+  .label-row .char-counter {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .appeal-page .split .r .input {
+    height: clamp(40px, 5dvh, 46px);
+  }
+
+  .appeal-page .split .r .btn.yellow.block.lg {
+    height: clamp(42px, 5.2dvh, 48px) !important;
+    border-radius: 12px !important;
+  }
+
+  /* Zero horizontal overflow at 375px and 320px */
+  .appeal-page,
+  .appeal-page .split,
+  .appeal-page .split .l,
+  .appeal-page .split .r .field,
+  .appeal-page .split .r .input {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .appeal-page .split .r .field,
+  .appeal-page .split .r .input {
+    min-width: 0;
+  }
+
+  /* Place <- Back to sign in below the overlapping card on mobile */
+  .appeal-page .split .r .card .back-wrap {
+    order: 999;
+    margin-top: 14px;
+    text-align: center;
+    width: 100%;
+    max-width: 400px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Very small phones (<= 480px) compact adjustments */
+@media (max-width: 480px) {
+  .appeal-page .split .l {
+    padding: clamp(44px, 7dvh, 64px) 16px clamp(52px, 8dvh, 72px);
+  }
+  .appeal-page .split .l .logo-img {
+    height: clamp(44px, 6dvh, 58px);
+    width: auto;
+    max-height: none;
+  }
+  .appeal-page .split .l .hero-h {
+    font-size: clamp(20px, 2.5dvh, 24px);
+  }
+  .appeal-page .split .r .card {
+    padding: clamp(18px, 2.8dvh, 26px) 16px;
+  }
+}
+
+/* ==========================================================================
+   CASE B & C: Signed-in marketplace layout - centered card
+   ========================================================================== */
+
+.appeal-marketplace {
+  padding: 24px 16px;
+  min-height: 100dvh;
+}
+
+.appeal-marketplace .breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.appeal-marketplace .breadcrumbs .link {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.appeal-marketplace .breadcrumbs .link:hover {
+  text-decoration: underline;
+}
+:root[data-theme='dark'] .appeal-marketplace .breadcrumbs .link {
+  color: var(--yellow);
+}
+.crumb-divider {
+  color: var(--muted);
+}
+
+/* Centered card (680px max) */
+.appeal-card {
+  max-width: 680px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.appeal-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.appeal-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.appeal-header h2 {
+  font-size: clamp(20px, 2.5vw, 24px);
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 0;
+}
+
+.appeal-header .small.muted {
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+/* Field + textarea for the signed-in card */
+.appeal-card .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px 0;
+  min-width: 0;
+}
+.appeal-card .field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 0;
+}
+.appeal-card .input {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  line-height: 1.2;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.appeal-card .input::placeholder {
+  color: #667187;
+}
+:root[data-theme='dark'] .appeal-card .input::placeholder {
+  color: var(--muted);
+}
+.appeal-card .input:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+  border-color: var(--blue);
+}
+
+.appeal-card .err {
+  color: var(--red);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+/* CTA and back link in the card */
+.appeal-card .btn.yellow.block.lg {
+  width: 100% !important;
+  height: 44px !important;
+  border-radius: 10px !important;
+  background: var(--yellow) !important;
+  color: var(--yellow-ink) !important;
+  border: none !important;
+  padding: 12px 20px !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+}
+.appeal-card .btn.yellow.block.lg:not([disabled]):hover {
+  background: #e6a820 !important;
+}
+.appeal-card .btn.yellow.block.lg[disabled] {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
+}
+
+.appeal-card .back-link {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  text-align: left;
+}
+.appeal-card .back-link:hover {
+  text-decoration: underline;
+}
+:root[data-theme='dark'] .appeal-card .back-link {
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .appeal-card .back-link:hover {
+  color: #f4b63a;
+}
+
+/* ---- Start-an-appeal guide card (Case C) ---- */
+.guide-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.guide-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+:root[data-theme='dark'] .guide-option {
+  background: var(--card);
+  border-color: var(--line);
+}
+
+.guide-option h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.guide-option .tiny.muted {
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.guide-option .link {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  margin-top: 4px;
+  align-self: flex-start;
+}
+.guide-option .link:hover {
+  text-decoration: underline;
+}
+:root[data-theme='dark'] .guide-option .link {
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .guide-option .link:hover {
+  color: #f4b63a;
+}
+
+.appeal-card .small.muted + .small.muted {
+  margin-top: 8px;
+}
+
+/* Mobile adjustments for marketplace layout */
+@media (max-width: 959px) {
+  .appeal-marketplace {
+    padding: 16px;
+  }
+  .appeal-card .input {
+    height: clamp(40px, 5dvh, 46px);
+  }
+  .appeal-card .btn.yellow.block.lg {
+    height: clamp(42px, 5.2dvh, 48px) !important;
+    border-radius: 12px !important;
+  }
+  .appeal-page,
+  .appeal-marketplace,
+  .appeal-card,
+  .appeal-header,
+  .field,
+  .input {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .field,
+  .input {
+    min-width: 0;
+  }
+}

@@ -1,7 +1,7 @@
 /**
  * ADMIN API: the Users and audit screen.
  * ---------------------------------------------------------------
- * Two lists — accounts and the audit log — plus the one write the screen
+ * Two lists - accounts and the audit log - plus the one write the screen
  * offers (suspend / ban / restore). Read is open to staff, the writes are
  * administrator-only on the server.
  *
@@ -136,7 +136,7 @@ export function auditEntryFromApi(row: ApiAuditEntry): AuditLogEntry {
  * This is the database itself, not a browser snapshot: the server streams a
  * copy taken through sqlite3's backup API, so it is safe while the site is
  * serving. Restore is a host procedure (stop, swap the file, start), never an
- * upload — replacing a live database from inside the running process is how a
+ * upload - replacing a live database from inside the running process is how a
  * demo loses its data.
  */
 export function downloadDatabaseBackup() {

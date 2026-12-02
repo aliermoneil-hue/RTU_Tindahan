@@ -2,7 +2,7 @@ import { Icon } from '@/common/components/Icon'
 
 /**
  * CF-05: a Selling schedule post is an appointment, so the appointment is shown
- * as one — day, window and place — on the card and on the post itself, rather
+ * as one - day, window and place - on the card and on the post itself, rather
  * than left in the prose for a reader to find.
  */
 export function ScheduleLine({

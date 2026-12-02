@@ -186,7 +186,7 @@ export function ProductPage() {
     )
   }, [p, selectedOpts])
 
-  // If listings are still loading, don't show "not available" yet — the
+  // If listings are still loading, don't show "not available" yet - the
   // product may just not have arrived from the backend.
   if (listingsLoading) {
     return (

@@ -1,5 +1,5 @@
 /**
- * ORDERS API — student-to-student requests.
+ * ORDERS API - student-to-student requests.
  *
  * The Official Store uses tickets (api/store.ts). Every other seller uses these
  * orders, which live on the server so the seller actually receives the request:

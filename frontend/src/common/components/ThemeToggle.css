@@ -209,7 +209,7 @@
   color: var(--yellow-ink, #121212);
 }
 
-/* Reduced motion — disable animations/transitions */
+/* Reduced motion - disable animations/transitions */
 @media (prefers-reduced-motion: reduce) {
   .theme-popover {
     animation: none;

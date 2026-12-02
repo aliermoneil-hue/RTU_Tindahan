@@ -1,0 +1,263 @@
+/* ==========================================================================
+   DATE PICKER - shared single-date picker (matches .field .input design)
+   Reuses calendar styles from CalendarPopover.css (sales-cal-popover,
+   sales-cal-day, sales-cal-weekdays, sales-cal-grid, sales-cal-month-head,
+   sales-cal-nav, sales-cal-header-center, sales-cal-footer, sales-cal-btn,
+   sales-cal-wheels, sales-cal-wheel-item, cal-wheel-col, cal-wheel-highlight,
+   date-range-backdrop, date-sheet-handle).
+   ========================================================================== */
+
+/* ---------- DatePicker outer wrapper (fills .field column) ---------- */
+.date-picker-wrap,
+.sales-cal-wrap {
+  width: 100%;
+  display: block;
+  position: relative;
+}
+
+/* ---------- DatePicker trigger button (matches .field .input) ---------- */
+.sales-cal-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  text-align: left;
+}
+.sales-cal-trigger:hover:not(:disabled) {
+  border-color: var(--navy);
+}
+.sales-cal-trigger:focus-visible:not(:disabled) {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(26, 47, 87, 0.14);
+}
+:root[data-theme='dark'] .sales-cal-trigger:hover:not(:disabled) {
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .sales-cal-trigger:focus-visible:not(:disabled) {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(245, 182, 58, 0.14);
+}
+.sales-cal-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sales-cal-trigger .sales-cal-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.sales-cal-trigger .sales-cal-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.sales-cal-trigger .sales-cal-text.placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ---------- Time row (showTime) - sits below calendar grid, above footer ---------- */
+.sales-cal-time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 0 10px;
+  border-top: 1px solid var(--line);
+}
+.sales-cal-time-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.sales-cal-time-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+}
+.sales-cal-time-picker-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.sales-cal-time-picker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 56px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+.sales-cal-time-picker-btn:hover:not(:disabled) {
+  border-color: var(--navy);
+}
+:root[data-theme='dark'] .sales-cal-time-picker-btn:hover:not(:disabled) {
+  border-color: var(--yellow);
+}
+.sales-cal-time-picker-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sales-cal-time-colon {
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* Portaled hour/minute dropdown menus */
+.sales-cal-time-menu {
+  position: fixed;
+  z-index: 1400;
+  width: 68px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.sales-cal-time-menu-item {
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+.sales-cal-time-menu-item:hover {
+  background: var(--soft);
+  color: var(--navy);
+}
+.sales-cal-time-menu-item.is-active {
+  background: var(--navy);
+  color: #ffffff;
+  font-weight: 600;
+}
+:root[data-theme='dark'] .sales-cal-time-menu-item:hover {
+  background: var(--soft);
+  color: var(--yellow);
+}
+:root[data-theme='dark'] .sales-cal-time-menu-item.is-active {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+/* AM/PM segmented toggle */
+.sales-cal-ampm-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  padding: 2px;
+  flex-shrink: 0;
+}
+.sales-cal-ampm-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sales-cal-ampm-btn:hover {
+  color: var(--ink);
+}
+.sales-cal-ampm-btn.is-active {
+  background: var(--navy);
+  color: #ffffff;
+}
+:root[data-theme='dark'] .sales-cal-ampm-btn.is-active {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+/* ---------- Selected day styling (single-date) ---------- */
+
+/* ---------- Selected day styling (single-date) ---------- */
+.sales-cal-day.is-selected {
+  background: var(--navy, #1a2f57);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 8px;
+}
+:root[data-theme='dark'] .sales-cal-day.is-selected {
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+.sales-cal-day.is-disabled {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.sales-cal-day.is-disabled:hover {
+  background: transparent;
+}
+
+/* ---------- Dark mode: range pills from CalendarPopover also apply ---------- */
+:root[data-theme='dark'] .sales-cal-range-pill.is-active {
+  border-color: var(--yellow, #ffbd59);
+}
+
+/* Desktop safety cap: prevent popover from clipping off bottom of short viewports */
+@media (min-width: 769px) {
+  .sales-cal-popover {
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+  }
+}
+
+/* Mobile bottom sheet - same as CalendarPopover */
+@media (max-width: 768px) {
+  .sales-cal-popover {
+    z-index: 1300;
+  }
+  .date-range-backdrop {
+    z-index: 1299;
+  }
+}

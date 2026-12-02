@@ -15,16 +15,16 @@
 }
 
 /* ==========================================================================
-   CUSTOM CHECKBOXES — Browse All (desktop sidebar + mobile filter sheet)
+   CUSTOM CHECKBOXES - Browse All (desktop sidebar + mobile filter sheet)
    Matches OrdersPage.css .orders-check input (19px x 19px, 6px radius)
    ========================================================================== */
 
-/* Parent label alignment — override prototype.css .check (align-items: flex-start) */
+/* Parent label alignment - override prototype.css .check (align-items: flex-start) */
 .check {
   align-items: center;
 }
 
-/* Custom checkbox input — beats prototype.css .check input via higher specificity */
+/* Custom checkbox input - beats prototype.css .check input via higher specificity */
 .browse-check-input,
 .check input.browse-check-input {
   appearance: none;
@@ -124,7 +124,7 @@
    MOBILE-ONLY BROWSE CONTROLS (< 768px)
    ========================================================================== */
 
-/* Header wrapper — desktop keeps original layout; mobile switches to row */
+/* Header wrapper - desktop keeps original layout; mobile switches to row */
 .browse-header {
   display: flex;
   flex-direction: row;
@@ -133,7 +133,7 @@
   gap: 10px;
 }
 
-/* Hide Filters button on desktop — inline sidebar is always visible there */
+/* Hide Filters button on desktop - inline sidebar is always visible there */
 .browse-filters-btn {
   display: none;
 }
@@ -410,7 +410,7 @@
     width: 100%;
   }
 
-  /* Hide "Sort" label on mobile — compact 50/50 bar doesn't need it */
+  /* Hide "Sort" label on mobile - compact 50/50 bar doesn't need it */
   .browse-sort-label {
     display: none;
   }
@@ -478,7 +478,7 @@
     font-size: 12px;
     gap: 6px;
   }
-  /* Hide inline filter sidebar on mobile — bottom sheet is used instead */
+  /* Hide inline filter sidebar on mobile - bottom sheet is used instead */
   .bgrid > aside.card.stack {
     display: none;
   }
@@ -618,7 +618,7 @@
     overflow: hidden;
   }
 
-  /* Custom checkboxes for mobile filter sheet — now defined at top level (.browse-check-input) */
+  /* Custom checkboxes for mobile filter sheet - now defined at top level (.browse-check-input) */
 }
 
 /* Desktop: keep Sort label + select side by side (original layout) */

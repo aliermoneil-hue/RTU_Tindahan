@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react'
 
 interface CalendarPopoverProps {
   isOpen: boolean
@@ -32,7 +32,7 @@ export function CalendarPopover({
   const [pickerMode, setPickerMode] = useState<'days' | 'wheels'>('days')
   const [viewYear, setViewYear] = useState(new Date().getFullYear())
   const [viewMonth, setViewMonth] = useState(new Date().getMonth())
-  const [position, setPosition] = useState({ top: 0, left: 0 })
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const [isMobile, setIsMobile] = useState(false)
   const isSyncingRef = useRef(false)
   const monthWheelRef = useRef<HTMLDivElement>(null)
@@ -98,7 +98,7 @@ export function CalendarPopover({
     const trigger = triggerRef.current
     const popover = popoverRef.current
     if (!trigger || !popover) {
-      setPosition({ top: 0, left: 0 })
+      setPosition(null)
       return
     }
 
@@ -134,11 +134,12 @@ export function CalendarPopover({
   }, [triggerRef])
 
   // Recompute on open, resize, and scroll (desktop only)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen || isMobile) return
-    // Allow one frame for the popover to render so getBoundingClientRect is valid
-    const raf = requestAnimationFrame(() => computePosition())
-    return () => cancelAnimationFrame(raf)
+    computePosition()
+    return () => {
+      setPosition(null)
+    }
   }, [isOpen, computePosition, isMobile])
 
   const handleResizeScroll = useCallback(() => {
@@ -380,7 +381,9 @@ export function CalendarPopover({
 
   const popoverStyle: React.CSSProperties = isMobile
     ? {}
-    : { position: 'fixed', zIndex: 1100, top: position.top, left: position.left }
+    : position
+      ? { position: 'fixed', zIndex: 1100, top: position.top, left: position.left, visibility: 'visible' }
+      : { position: 'fixed', zIndex: 1100, top: -9999, left: -9999, visibility: 'hidden', pointerEvents: 'none' }
 
   return createPortal(
     <>

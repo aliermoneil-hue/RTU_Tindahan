@@ -449,7 +449,7 @@ export function CartPage() {
           </div>
           <p className="small muted">
             Coordinate the campus meet-up in Messages, or track the request in My Orders. Nothing is
-            charged online — you pay in person when you meet.
+            charged online - you pay in person when you meet.
           </p>
           <div className="row wrap" style={{ gap: 8 }}>
             <button

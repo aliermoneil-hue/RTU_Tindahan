@@ -33,7 +33,7 @@ function applyThemeColor(theme: Theme) {
  * preference + theme, syncing only the resolved theme via a window event.
  * A second instance kept a stale preference (usually 'system'), resolved it
  * to the OS theme, called setTheme(osTheme), dispatched 'themechange', and
- * the first instance flipped back — ping-pong.
+ * the first instance flipped back - ping-pong.
  *
  * Now there is ONE source of truth. getSnapshot() returns a stable object
  * reference (new object only when state actually changes), which is what

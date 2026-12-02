@@ -1,17 +1,20 @@
 import { useState } from 'react'
-import { Icon } from '@/common/components/Icon'
 import { navigate, useRoute } from '@/common/router/router'
 import { ApiRequestError } from '@/common/api/client'
+import { Icon } from '@/common/components/Icon'
+import { Banderitas } from '@/common/components/Banderitas'
+import logoImg from '@/assets/logo-removebg-preview.png'
 import { appealSuspension, createAppeal, type AppealKind } from '../api/appeals'
 import { useTindahan } from '../context/TindahanContext'
+import './AppealPage.css'
 
 /**
- * AI-06 and RM-08 in one small screen: say what you are appealing, say why, and
- * send it. The server decides whether the appeal is allowed at all — this page
- * only asks the question well.
+ * Appeal a decision: account suspension (logged-out split view) or
+ * listing/post/comment (signed-in card view inside the marketplace layout).
  *
- * `#/appeal?kind=listing&id=27` is the usual way in; `#/appeal?kind=account` is
- * reached from the sign-in screen by someone who cannot sign in.
+ * `#/appeal?kind=account` is reached from the sign-in screen by someone who
+ * cannot sign in. `#/appeal?kind=listing&id=27` is the usual in-app way in.
+ * `#/appeal` opened directly from the Help Center shows a start-an-appeal guide.
  */
 export function AppealPage() {
   const { path, params } = useRoute()
@@ -22,13 +25,19 @@ export function AppealPage() {
   const [reason, setReason] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [emailErr, setEmailErr] = useState<string | null>(null)
+  const [passErr, setPassErr] = useState<string | null>(null)
 
   if (path !== 'appeal') return null
 
+  const isLoggedOut = !currentAccount
   const isAccount = kind === 'account'
+  const showSplitLayout = isAccount || isLoggedOut
+
   const what =
     kind === 'account'
       ? 'your account'
@@ -38,9 +47,14 @@ export function AppealPage() {
           ? 'your removed post'
           : 'your removed comment'
 
+  // ------------------------------------------------------------------
+  // Submit (shared by both layouts)
+  // ------------------------------------------------------------------
   async function submit() {
     setBusy(true)
     setError(null)
+    setEmailErr(null)
+    setPassErr(null)
     try {
       if (reason.trim().length < 10) {
         setError('Write a sentence or two so the reviewer knows what to look at.')
@@ -71,90 +85,309 @@ export function AppealPage() {
     }
   }
 
-  return (
-    <div className="section">
-      <div className="card stack" style={{ gap: 12, maxWidth: 640, margin: '0 auto' }}>
-        <div className="row between wrap">
-          <b>Appeal a decision</b>
-          <button type="button" className="link" onClick={() => navigate('market')}>
-            Back to the marketplace
-          </button>
-        </div>
+  // ------------------------------------------------------------------
+  // Case A: Logged-out account suspension appeal - split layout
+  // Matches ForgotPasswordPage / LoginPage / VerifyPage structure.
+  // ------------------------------------------------------------------
+  if (showSplitLayout) {
+    const RTU_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
 
-        {done ? (
-          <div className="stack" style={{ gap: 10 }}>
-            <p className="small" role="status">
-              <Icon name="check" size="sm" /> Your appeal about {what} was sent. A moderator who
-              did not make the original decision will review it and you will get a notification with
-              their reason, whichever way it goes.
-            </p>
-          </div>
-        ) : (
-          <>
-            <p className="small muted">
-              You are appealing {what}. Say why the decision should be looked at again — the
-              reviewer sees your words and the record, nothing else.
-            </p>
-
-            {isAccount && (
-              <>
-                <label className="small" style={{ gap: 4 }}>
-                  RTU email
-                  <input
-                    className="input"
-                    type="email"
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </label>
-                <label className="small" style={{ gap: 4 }}>
-                  Password
-                  <input
-                    className="input"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </label>
-                <p className="tiny muted">
-                  A suspended account cannot sign in, so the appeal is filed with the credentials it
-                  already has. No session is started.
-                </p>
-              </>
-            )}
-
-            <label className="small" style={{ gap: 4 }}>
-              Why should this be reviewed?
-              <textarea
-                className="input"
-                rows={5}
-                maxLength={1000}
-                value={reason}
-                placeholder="The item is a laboratory microscope, not a prohibited device. The photos show the optics."
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
-
-            {error && (
-              <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
-                {error}
+    return (
+      <div className="appeal-page">
+        <div className="split">
+          {/* Left navy panel */}
+          <div className="l">
+            <Banderitas variant="canopy" opacity={0.85} />
+            <button className="logo lockup" type="button" onClick={() => navigate('/')} style={{ position: 'relative', zIndex: 2, alignSelf: 'center' }}>
+              <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
+            </button>
+            <div className="info-panel-middle">
+              <h1 className="hero-h">Appeal a suspension</h1>
+              <p className="subtitle">
+                Submit your explanation for a fresh review. Every suspension appeal is read carefully
+                before a written decision is sent.
               </p>
-            )}
+              <div className="trust-points">
+                <div className="trust-row">
+                  <Icon name="shield" size="sm" />
+                  <span>Independent reviewer</span>
+                </div>
+                <div className="trust-row">
+                  <Icon name="lock" size="sm" />
+                  <span>No session started</span>
+                </div>
+                <div className="trust-row">
+                  <Icon name="msg" size="sm" />
+                  <span>Written decision sent</span>
+                </div>
+              </div>
+            </div>
+            <div className="appeal-note">
+              <Icon name="info" />
+              <span>
+                Only a moderator who did not make the original decision can review your appeal.
+              </span>
+            </div>
+          </div>
 
-            <div className="row">
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || !currentAccount && !isAccount}
-                onClick={() => void submit()}
-              >
-                {busy ? 'Sending…' : 'Send the appeal'}
+          {/* Right form panel */}
+          <div className="r">
+            <div className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14 }}>
+              <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
+                <button type="button" className="link back-link" onClick={() => navigate('login')}>
+                  &larr; Back to sign in
+                </button>
+              </div>
+              {done ? (
+                <div className="stack" style={{ gap: 10, textAlign: 'center' }}>
+                  <div style={{ fontSize: 56, lineHeight: 1, color: 'var(--green)' }}>&#10003;</div>
+                  <h2 style={{ fontSize: 22 }}>Appeal sent</h2>
+                  <p className="small muted">
+                    An independent moderator will review your account suspension and get back to
+                    you with a written decision.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn yellow block lg"
+                    onClick={() => navigate('login')}
+                  >
+                    Back to sign in
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <h2 style={{ fontSize: 22 }}>Appeal your account suspension</h2>
+                    <p className="small muted" style={{ marginTop: 4 }}>
+                      File this appeal with your RTU credentials. No session is started.
+                    </p>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="ap-email">RTU email address</label>
+                    <input
+                      id="ap-email"
+                      type="email"
+                      autoComplete="username"
+                      required
+                      className={`input ${emailErr ? 'border-red-500' : ''}`}
+                      placeholder="you@rtu.edu.ph"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        setEmailErr(null)
+                        setError(null)
+                      }}
+                    />
+                    {emailErr && <p className="err" role="alert">{emailErr}</p>}
+                  </div>
+                  <div className="field">
+                    <div className="row between">
+                      <label htmlFor="ap-pass">Password</label>
+                    </div>
+                    <div className="password-input">
+                      <input
+                        id="ap-pass"
+                        type={showPass ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        className={`input pr-10 ${passErr ? 'border-red-500' : ''}`}
+                        placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value)
+                          setPassErr(null)
+                          setError(null)
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="password-toggle"
+                        onClick={() => setShowPass(!showPass)}
+                        aria-label={showPass ? 'Hide password' : 'Show password'}
+                      >
+                        <Icon name={showPass ? 'eye' : 'eyeoff'} size="sm" />
+                      </button>
+                    </div>
+                    {passErr && <p className="err" role="alert">{passErr}</p>}
+                  </div>
+                  <div className="field">
+                    <div className="label-row">
+                      <label htmlFor="ap-reason">Why should this be reviewed?</label>
+                      <div className="char-counter">
+                        {reason.length} / 1000
+                      </div>
+                    </div>
+                    <textarea
+                      id="ap-reason"
+                      className="input"
+                      rows={5}
+                      maxLength={1000}
+                      value={reason}
+                      placeholder="Explain what happened and why the suspension should be reconsidered."
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </div>
+                  {error && <p className="err" role="alert">{error}</p>}
+                  <button
+                    type="button"
+                    className="btn yellow block lg"
+                    disabled={busy}
+                    onClick={() => {
+                      const trimmed = email.trim().toLowerCase()
+                      if (!trimmed) {
+                        setEmailErr('Enter your RTU email address.')
+                        return
+                      }
+                      if (!RTU_EMAIL.test(trimmed)) {
+                        setEmailErr('Use your official RTU email ending in @rtu.edu.ph.')
+                        return
+                      }
+                      setEmailErr(null)
+                      submit()
+                    }}
+                  >
+                    {busy ? 'Sending…' : 'Send the appeal'}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ------------------------------------------------------------------
+  // Case B & C: Signed-in marketplace layout - centered card
+  // ------------------------------------------------------------------
+
+  // Case C: missing targetId - start-an-appeal guide card
+  if (!targetId) {
+    return (
+      <div className="appeal-page appeal-marketplace">
+        <nav className="breadcrumbs">
+          <button type="button" className="link" onClick={() => navigate('marketplace')}>
+            Marketplace
+          </button>
+          <span className="crumb-divider">/</span>
+          <span>Appeal a decision</span>
+        </nav>
+        <div className="appeal-card">
+          <h2>Start an appeal</h2>
+          <p className="small muted">
+            Choose what you are appealing. Open the item or page, then appeal from there.
+          </p>
+          <div className="guide-options">
+            <div className="guide-option">
+              <h3>Rejected listing</h3>
+              <p className="tiny muted">
+                Open your shop, find the rejected listing, and appeal it from the listing page.
+              </p>
+              <button type="button" className="link" onClick={() => navigate('myshop')}>
+                Open My Shop
               </button>
             </div>
-          </>
-        )}
+            <div className="guide-option">
+              <h3>Removed forum post or comment</h3>
+              <p className="tiny muted">
+                Open the forum thread, find the removed post or comment, and appeal it from there.
+              </p>
+              <button type="button" className="link" onClick={() => navigate('forum')}>
+                Open Campus Forum
+              </button>
+            </div>
+            <div className="guide-option">
+              <h3>Account suspension</h3>
+              <p className="tiny muted">
+                If your account is suspended, appeal it from the sign-in screen.
+              </p>
+              <button type="button" className="link" onClick={() => navigate('appeal?kind=account')}>
+                Appeal an account suspension
+              </button>
+            </div>
+          </div>
+          <p className="small muted">
+            Need more help?{' '}
+            <button type="button" className="link" onClick={() => navigate('help?section=reporting-appeals')}>
+              Help Center: Reporting &amp; Appeals
+            </button>
+          </p>
+          <button
+            type="button"
+            className="link back-link"
+            onClick={() => navigate('marketplace')}
+            style={{ marginTop: 10, alignSelf: 'flex-start' }}
+          >
+            &larr; Back to marketplace
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // Case B: signed-in appeal form with targetId
+  return (
+    <div className="appeal-page appeal-marketplace">
+      <nav className="breadcrumbs">
+        <button type="button" className="link" onClick={() => navigate('marketplace')}>
+          Marketplace
+        </button>
+        <span className="crumb-divider">/</span>
+        <span>Appeal a decision</span>
+      </nav>
+      <div className="appeal-card">
+        <div className="appeal-header">
+          <div className="appeal-kind-pill">
+            <span className="pill">{kind.charAt(0).toUpperCase() + kind.slice(1)}</span>
+          </div>
+          <h2>Appeal {what}</h2>
+          <p className="small muted">
+            Explain why the decision should be reviewed. The reviewer sees your words and the
+            record, nothing else.
+          </p>
+        </div>
+
+        <div className="field">
+          <div className="label-row">
+            <label htmlFor="ap-reason">Why should this be reviewed?</label>
+            <div className="char-counter">
+              {reason.length} / 1000
+            </div>
+          </div>
+          <textarea
+            id="ap-reason"
+            className="input"
+            rows={5}
+            maxLength={1000}
+            value={reason}
+            placeholder={kind === 'listing'
+              ? 'The item is a laboratory microscope, not a prohibited device. The photos show the optics.'
+              : kind === 'post'
+                ? 'The post was on-topic and followed forum rules. It was removed in error.'
+                : 'The comment was relevant and did not violate any community guidelines.'}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+
+        {error && <p className="err" role="alert">{error}</p>}
+
+        <button
+          type="button"
+          className="btn yellow block lg"
+          disabled={busy}
+          onClick={() => void submit()}
+        >
+          {busy ? 'Sending…' : 'Send the appeal'}
+        </button>
+
+        <button
+          type="button"
+          className="link back-link"
+          onClick={() => navigate('marketplace')}
+          style={{ marginTop: 10, alignSelf: 'flex-start' }}
+        >
+          &larr; Back to marketplace
+        </button>
       </div>
     </div>
   )

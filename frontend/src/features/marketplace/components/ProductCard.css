@@ -16,7 +16,7 @@
   border-color: var(--line);
 }
 
-/* Border top color specifications removed — uniform borders on all sides */
+/* Border top color specifications removed - uniform borders on all sides */
 
 /* Shelf-specific: hide nophoto on very narrow cards */
 @container pcard (max-width: 170px) {

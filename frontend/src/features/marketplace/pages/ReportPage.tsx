@@ -12,7 +12,7 @@ const REASONS = ['Misleading', 'Scam', 'Inappropriate', 'Not from RTU', 'Other']
  * RM-01: a listing or a member can be reported, the same way a post can.
  * `#/report?type=listing&slug=…` or `#/report?type=user&user=<email>`.
  *
- * The server decides whether the report is allowed — you cannot report your own
+ * The server decides whether the report is allowed - you cannot report your own
  * listing or yourself, and the reported person is never told who reported them.
  */
 export function ReportPage() {

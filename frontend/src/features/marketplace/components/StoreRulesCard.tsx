@@ -9,7 +9,7 @@ import {
 /**
  * OS-12: the store's own rules, edited by staff instead of by a deploy.
  *
- * Five knobs and one honest compromise. Four are plain fields — the queue
+ * Five knobs and one honest compromise. Four are plain fields - the queue
  * prefix, its width, the store-wide note, and which statuses demand a reason.
  * The fifth is the transition graph, which is a small map and therefore a small
  * JSON box: a drag-and-drop graph editor would be a week of work to protect a
@@ -175,7 +175,7 @@ export function StoreRulesCard() {
       </div>
 
       <label className="small" style={{ gap: 4 }}>
-        Allowed transitions (JSON — empty means the built-in graph)
+        Allowed transitions (JSON - empty means the built-in graph)
         <textarea
           className="input"
           rows={8}

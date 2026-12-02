@@ -7,14 +7,18 @@ import {
   type ApiAppeal,
   type AppealStatus,
 } from '../../api/appeals'
+import { useTindahan } from '../../context/TindahanContext'
+import './AdminSubpages.css'
 
 /**
  * The queue AI-06 and RM-08 ask for: who appealed what, why, and the two
  * buttons that end it. A decision needs a reason, and the server refuses the
- * reviewer who made the original call — so a moderator sees that refusal here
+ * reviewer who made the original call - so a moderator sees that refusal here
  * rather than a mystery.
  */
 export function AppealsPage() {
+  const { isStaffUser } = useTindahan()
+
   const [rows, setRows] = useState<ApiAppeal[]>([])
   const [filter, setFilter] = useState<AppealStatus | 'all'>('pending')
   const [notes, setNotes] = useState<Record<number, string>>({})
@@ -56,17 +60,26 @@ export function AppealsPage() {
     }
   }
 
+  if (!isStaffUser) {
+    return (
+      <div className="card stack">
+        <b>This page is for RTU staff accounts only.</b>
+      </div>
+    )
+  }
+
   return (
-    <div className="section stack" style={{ gap: 14 }}>
-      <div className="row between wrap">
+    <div className="adm-subpage">
+      <div className="adm-sub-head">
         <div>
-          <h1 style={{ fontSize: 22, margin: 0 }}>Appeals</h1>
-          <p className="small muted" style={{ margin: 0 }}>
+          <span className="eyebrow">STAFF · APPEALS</span>
+          <h1>Appeals</h1>
+          <p className="small muted">
             A person disagreeing with a decision. Whoever made the original call cannot decide the
             appeal, and every decision needs a reason.
           </p>
         </div>
-        <div className="tabs" role="tablist" aria-label="Appeal status">
+        <div className="tabs adm-sub-tabs" role="tablist" aria-label="Appeal status">
           {(['pending', 'granted', 'denied', 'all'] as const).map((s) => (
             <button
               key={s}
@@ -83,7 +96,7 @@ export function AppealsPage() {
       </div>
 
       {error && (
-        <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
+        <p className="adm-sub-alert" role="alert">
           {error}
         </p>
       )}
@@ -91,16 +104,16 @@ export function AppealsPage() {
       {loading ? (
         <p className="small muted">Loading…</p>
       ) : rows.length === 0 ? (
-        <div className="card">
-          <p className="small muted" style={{ margin: 0 }}>
-            Nothing {filter === 'all' ? '' : filter} here. An appeal appears the moment a member
-            files one.
+        <div className="adm-sub-empty">
+          <b>Nothing {filter === 'all' ? '' : filter} here.</b>
+          <p className="small muted">
+            An appeal appears the moment a member files one.
           </p>
         </div>
       ) : (
         <div className="stack" style={{ gap: 10 }}>
           {rows.map((appeal) => (
-            <div key={appeal.id} className="card stack" style={{ gap: 8 }}>
+            <div key={appeal.id} className="adm-sub-item-card">
               <div className="row between wrap" style={{ gap: 8 }}>
                 <span className="row wrap" style={{ gap: 8 }}>
                   <b>{appeal.appellant_name}</b>
@@ -132,9 +145,11 @@ export function AppealsPage() {
               <p className="small" style={{ margin: 0 }}>
                 <b>{appeal.target_label || 'Account'}</b>
               </p>
-              <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                {appeal.reason}
-              </p>
+              <div className="adm-sub-quote">
+                <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                  {appeal.reason}
+                </p>
+              </div>
 
               {appeal.status === 'pending' ? (
                 <>
@@ -143,16 +158,22 @@ export function AppealsPage() {
                       Decided originally by {appeal.original_decider_name}; they cannot review it.
                     </p>
                   )}
-                  <textarea
-                    className="input"
-                    rows={2}
-                    maxLength={600}
-                    placeholder="The reason, in the appellant's own terms."
-                    value={notes[appeal.id] || ''}
-                    onChange={(e) =>
-                      setNotes((prev) => ({ ...prev, [appeal.id]: e.target.value }))
-                    }
-                  />
+                  <div className="field">
+                    <label htmlFor={`adm-appeal-note-${appeal.id}`}>
+                      Decision reason
+                    </label>
+                    <textarea
+                      className="input"
+                      id={`adm-appeal-note-${appeal.id}`}
+                      rows={2}
+                      maxLength={600}
+                      placeholder="The reason, in the appellant's own terms."
+                      value={notes[appeal.id] || ''}
+                      onChange={(e) =>
+                        setNotes((prev) => ({ ...prev, [appeal.id]: e.target.value }))
+                      }
+                    />
+                  </div>
                   <div className="row wrap" style={{ gap: 8 }}>
                     <button
                       type="button"

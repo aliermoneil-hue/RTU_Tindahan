@@ -6,14 +6,18 @@ import {
   resolveMessageReport,
   type ApiMessageReport,
 } from '../../api/messages'
+import { useTindahan } from '../../context/TindahanContext'
+import './AdminSubpages.css'
 
 /**
  * MS-05, on screen: the reported message and nothing else from a private
- * conversation. A moderator picks what to do — dismiss, warn, suspend — and has
+ * conversation. A moderator picks what to do - dismiss, warn, suspend - and has
  * to say what the sender will be told, because that sentence is the reason on
  * the record.
  */
 export function MessageReportsPage() {
+  const { isStaffUser } = useTindahan()
+
   const [rows, setRows] = useState<ApiMessageReport[]>([])
   // RM-02: the same three statuses the forum queue uses.
   const [status, setStatus] = useState<'received' | 'under_review' | 'resolved'>('received')
@@ -56,17 +60,26 @@ export function MessageReportsPage() {
     }
   }
 
+  if (!isStaffUser) {
+    return (
+      <div className="card stack">
+        <b>This page is for RTU staff accounts only.</b>
+      </div>
+    )
+  }
+
   return (
-    <div className="section stack" style={{ gap: 14 }}>
-      <div className="row between wrap">
+    <div className="adm-subpage">
+      <div className="adm-sub-head">
         <div>
-          <h1 style={{ fontSize: 22, margin: 0 }}>Message reports</h1>
-          <p className="small muted" style={{ margin: 0 }}>
+          <span className="eyebrow">STAFF · MESSAGE REPORTS</span>
+          <h1>Message reports</h1>
+          <p className="small muted">
             A reported conversation shows only the message it was reported for. The rest of the
             thread stays private, and the person reported is not told a report exists.
           </p>
         </div>
-        <div className="tabs" role="tablist" aria-label="Report status">
+        <div className="tabs adm-sub-tabs" role="tablist" aria-label="Report status">
           {(
             [
               ['received', 'Received'],
@@ -89,7 +102,7 @@ export function MessageReportsPage() {
       </div>
 
       {error && (
-        <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
+        <p className="adm-sub-alert" role="alert">
           {error}
         </p>
       )}
@@ -97,15 +110,14 @@ export function MessageReportsPage() {
       {loading ? (
         <p className="small muted">Loading…</p>
       ) : rows.length === 0 ? (
-        <div className="card">
-          <p className="small muted" style={{ margin: 0 }}>
-            Nothing {status} here.
-          </p>
+        <div className="adm-sub-empty">
+          <b>Nothing {status} here.</b>
+          <p className="small muted">Message reports will appear in this list.</p>
         </div>
       ) : (
         <div className="stack" style={{ gap: 10 }}>
           {rows.map((report) => (
-            <div key={report.id} className="card stack" style={{ gap: 8 }}>
+            <div key={report.id} className="adm-sub-item-card">
               <div className="row between wrap" style={{ gap: 8 }}>
                 <span className="row wrap" style={{ gap: 8 }}>
                   <b>{report.reason_display}</b>
@@ -120,7 +132,7 @@ export function MessageReportsPage() {
                     }`}
                   >
                     {report.status_display}
-                    {report.resolution ? ` — ${report.resolution === 'actioned' ? 'action taken' : 'no action taken'}` : ''}
+                    {report.resolution ? ` - ${report.resolution === 'actioned' ? 'action taken' : 'no action taken'}` : ''}
                   </span>
                 </span>
                 <span className="tiny muted">
@@ -138,21 +150,15 @@ export function MessageReportsPage() {
               </p>
 
               {report.reported_messages.length > 0 ? (
-                <blockquote
-                  className="small"
-                  style={{
-                    margin: 0,
-                    padding: '8px 12px',
-                    borderLeft: '3px solid var(--line, #d6d9e0)',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
+                <div className="adm-sub-quote">
                   “{report.reported_messages[0].body}”
-                  <span className="tiny muted"> — the message the report is about</span>
-                </blockquote>
+                  <span className="tiny muted" style={{ display: 'block', marginTop: 6 }}>
+                    - the message the report is about
+                  </span>
+                </div>
               ) : (
                 <p className="small muted" style={{ margin: 0 }}>
-                  The whole thread was reported, so no message is shown — read the reporter's words
+                  The whole thread was reported, so no message is shown - read the reporter's words
                   below instead.
                 </p>
               )}
@@ -165,15 +171,21 @@ export function MessageReportsPage() {
 
               {report.status !== 'resolved' ? (
                 <>
-                  <input
-                    className="input"
-                    maxLength={600}
-                    placeholder="What the sender will be told, if anything."
-                    value={notes[report.id] || ''}
-                    onChange={(e) =>
-                      setNotes((prev) => ({ ...prev, [report.id]: e.target.value }))
-                    }
-                  />
+                  <div className="field">
+                    <label htmlFor={`adm-msg-note-${report.id}`}>
+                      What the sender will be told
+                    </label>
+                    <input
+                      className="input"
+                      id={`adm-msg-note-${report.id}`}
+                      maxLength={600}
+                      placeholder="What the sender will be told, if anything."
+                      value={notes[report.id] || ''}
+                      onChange={(e) =>
+                        setNotes((prev) => ({ ...prev, [report.id]: e.target.value }))
+                      }
+                    />
+                  </div>
                   <div className="row wrap" style={{ gap: 8 }}>
                     <button
                       type="button"
@@ -185,7 +197,7 @@ export function MessageReportsPage() {
                     </button>
                     <button
                       type="button"
-                      className="btn ghost sm"
+                      className="btn danger sm"
                       disabled={busyId === report.id}
                       onClick={() => void resolve(report, 'suspend')}
                     >

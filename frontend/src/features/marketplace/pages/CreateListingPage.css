@@ -145,7 +145,7 @@
   text-align: center;
 }
 
-/* Custom checkbox — matches BrowsePage .browse-check-input design */
+/* Custom checkbox - matches BrowsePage .browse-check-input design */
 .sell-check {
   display: flex !important;
   flex-direction: row !important;
@@ -232,7 +232,7 @@
   }
 }
 
-/* Reusable custom dropdown (SellSelect) — matches BrowsePage .browse-sort-trigger / .browse-sort-menu */
+/* Reusable custom dropdown (SellSelect) - matches BrowsePage .browse-sort-trigger / .browse-sort-menu */
 .sell-select-wrap {
   position: relative;
   width: 100%;
@@ -640,7 +640,7 @@
   max-width: 100%;
 }
 
-/* Dark mode: neutral charcoal palette — crisp contrast, no hue shift */
+/* Dark mode: neutral charcoal palette - crisp contrast, no hue shift */
 :root[data-theme='dark'] .sell-bstep li.done .dot {
   background: #1e8e5a;
   border-color: #1e8e5a;
@@ -763,7 +763,7 @@ html.sell-preview-open .page {
   display: none !important;
 }
 
-/* Mobile slide-up Live Preview bottom sheet — matches BrowsePage/OrdersPage pattern */
+/* Mobile slide-up Live Preview bottom sheet - matches BrowsePage/OrdersPage pattern */
 .sell-preview-backdrop {
   position: fixed;
   inset: 0;

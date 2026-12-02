@@ -401,7 +401,7 @@
   color: #a3e6a3;
 }
 
-/* Modal backdrop — portaled to document.body */
+/* Modal backdrop - portaled to document.body */
 .create-post-modal {
   position: fixed;
   inset: 0;
@@ -418,7 +418,7 @@
   to { opacity: 1; }
 }
 
-/* Modal shell — centered on desktop, bottom sheet on mobile */
+/* Modal shell - centered on desktop, bottom sheet on mobile */
 .create-post-shell {
   width: 100%;
   max-width: 480px;
@@ -437,7 +437,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Drag handle pill — visible only on mobile <= 768px */
+/* Drag handle pill - visible only on mobile <= 768px */
 .forum-sheet-handle {
   display: none;
   width: 36px;
@@ -501,7 +501,7 @@
   padding: 0 16px 16px;
 }
 
-/* Author row — unified horizontal padding, compact category pill */
+/* Author row - unified horizontal padding, compact category pill */
 .create-post-author {
   display: flex;
   align-items: center;
@@ -552,7 +552,7 @@
   color: var(--ink);
 }
 
-/* Title input — vertical padding, divider below */
+/* Title input - vertical padding, divider below */
 .create-post-title-input {
   width: 100%;
   padding: 12px 0;
@@ -568,7 +568,7 @@
   color: var(--muted);
 }
 
-/* Body textarea — vertical padding, min-height 96px */
+/* Body textarea - vertical padding, min-height 96px */
 .create-post-body-input {
   width: 100%;
   min-height: 96px;
@@ -589,7 +589,7 @@
   outline: none;
 }
 
-/* Add to your post bar — rounded card */
+/* Add to your post bar - rounded card */
 .create-post-add-bar {
   display: flex;
   align-items: center;
@@ -633,7 +633,7 @@
   box-shadow: 0 0 0 2px var(--navy);
 }
 
-/* Photo attachment section — clean inset card */
+/* Photo attachment section - clean inset card */
 .create-post-photos {
   padding: 12px;
   margin-top: 10px;
@@ -669,7 +669,7 @@
   color: var(--ink);
 }
 
-/* Official notice — custom checkbox matching app design */
+/* Official notice - custom checkbox matching app design */
 .forum-notice-row {
   display: flex;
   align-items: center;
@@ -770,9 +770,9 @@
 }
 
 /* ==========================================================================
-   MOBILE BOTTOM SHEET — Create Post modal (<= 768px)
+   MOBILE BOTTOM SHEET - Create Post modal (<= 768px)
    Slides up from the bottom, above navbar and footer, with background frozen.
-   Desktop (> 768px) remains a centered modal — untouched.
+   Desktop (> 768px) remains a centered modal - untouched.
    ========================================================================== */
 @media (max-width: 768px) {
   .forum-sheet-handle {
@@ -836,7 +836,7 @@
     }
   }
 
-  /* Reduced motion — disable animations */
+  /* Reduced motion - disable animations */
   @media (prefers-reduced-motion: reduce) {
     .create-post-shell {
       animation: none !important;
@@ -847,7 +847,7 @@
   }
 }
 
-/* Desktop (> 768px): centered modal — backdrop keeps place-items: center */
+/* Desktop (> 768px): centered modal - backdrop keeps place-items: center */
 @media (min-width: 769px) {
   .create-post-modal {
     display: grid;

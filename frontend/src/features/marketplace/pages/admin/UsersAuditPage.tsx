@@ -23,6 +23,8 @@ export function UsersAuditPage() {
     confirmDlg,
     adminRestoreListing,
     adminResumeListing,
+    adminPauseListing,
+    pendingListings,
     toast,
   } = useTindahan()
 
@@ -71,7 +73,7 @@ export function UsersAuditPage() {
   const blocked = db.accounts.filter((a) => a.status && a.status !== 'active').length
   const held = db.userListings.filter((l) => l.modHold).length
   const reports = db.freports.filter((r) => r.status !== 'resolved').length
-  const waiting = db.flags.filter((f) => f.state === 'open').length
+  const waiting = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
 
   const filteredUsers = db.accounts
     .filter((a) => {
@@ -572,9 +574,17 @@ export function UsersAuditPage() {
                                         type="button"
                                         className="btn ghost sm"
                                         onClick={() =>
-                                          openModal({
-                                            kind: 'admin-remove-listing',
-                                            lid: r.l.lid,
+                                          confirmDlg({
+                                            title: 'Pause this listing?',
+                                            msg: `"${p.name}" will be temporarily paused and hidden from buyers until resumed. The seller will be notified.`,
+                                            yes: 'Pause listing',
+                                            no: 'Cancel',
+                                            run: () => {
+                                              adminPauseListing(
+                                                r.l.lid,
+                                                'Temporarily paused by administrator for review.',
+                                              )
+                                            },
                                           })
                                         }
                                       >

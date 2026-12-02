@@ -87,6 +87,14 @@
   border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
+/* Landing page: remove the margin-top gap so the navy CTA banner and navy
+   footer touch seamlessly with zero var(--bg) showing between them. */
+.public-main.is-landing + .sitefoot {
+  margin-top: 0 !important;
+  padding-top: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
 .sitefoot.sf-guest .sf-grid,
 .sitefoot.sf-guest .sf-base {
   max-width: 1360px;
