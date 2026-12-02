@@ -175,11 +175,11 @@
 }
 .mod-stage-nav.prev {
   left: 8px;
-  transform: translateY(-50%) rotate(90deg);
+  transform: translateY(-50%);
 }
 .mod-stage-nav.next {
   right: 8px;
-  transform: translateY(-50%) rotate(-90deg);
+  transform: translateY(-50%);
 }
 
 /* Compact thumbnail strip */

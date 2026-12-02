@@ -107,14 +107,14 @@ export function OfficialStorePage() {
           <h1 style={{ fontSize: 24, position: 'relative', zIndex: 2 }}>Uniforms, books and campus merchandise</h1>
           <p className="small" style={{ opacity: 0.9, position: 'relative', zIndex: 2 }}>
             Published and managed by RTU staff. Reserve online, then pay and claim at the Pasig
-            Campus Store window with your student ID. Student listings are on the{' '}
+            Campus Store window with your RTU ID. Campus seller listings are on the{' '}
             <button
               type="button"
               className="link"
               style={{ color: 'var(--yellow)' }}
               onClick={() => navigate('student-sellers')}
             >
-              Student Sellers page
+              Campus Sellers page
             </button>
             .
           </p>

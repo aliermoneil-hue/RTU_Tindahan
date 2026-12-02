@@ -288,7 +288,7 @@ export function ForumReportsPage() {
                   </span>
                   <span className={`pill ${r.type === 'order' ? 'yellow' : ''}`.trim()}>
                     {r.type === 'order'
-                      ? `Order Report (${r.reporterRole === 'seller' ? 'Seller → Buyer' : 'Buyer → Seller'})`
+                      ? `Order Report (${r.reporterRole === 'seller' ? 'Seller ▸ Buyer' : 'Buyer ▸ Seller'})`
                       : r.type === 'post'
                         ? 'Post'
                         : r.type === 'listing'

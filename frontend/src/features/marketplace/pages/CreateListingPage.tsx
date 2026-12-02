@@ -398,15 +398,16 @@ export function CreateListingPage() {
               ? 'Update your details below. Saving on the last step updates your listing.'
               : isStaffUser
                 ? 'As RTU staff, what you post goes live right away.'
-                : 'Every student listing and service is checked by RTU staff before buyers can see it.'}
+                : 'Every campus seller listing and service is checked by RTU staff before buyers can see it.'}
           </p>
         </div>
         {editing && (
           <button
             type="button"
-            className="btn ghost sm"
+            className="btn create-cancel-edit-btn"
             onClick={cancelEditListing}
           >
+            <Icon name="x" size="sm" />
             Cancel editing
           </button>
         )}

@@ -169,7 +169,7 @@ const handleSection = useCallback((section: PubTopSection) => {
 }, [path, onSection, navigate])
 
 // Only show the About Us dropdown as active when on the landing page and a section is open.
-// This prevents stale state from showing it as active on Student Sellers / Official RTU Store.
+// This prevents stale state from showing it as active on Campus Sellers / Official RTU Store.
 const isLanding = path === '' || path === 'landing'
 const isDropdownActive =
     isLanding && (activeSection === 'about' || activeSection === 'insights' || activeSection === 'help')
@@ -249,7 +249,7 @@ return (
         navigate('student-sellers')
         }}
         >
-        Student Sellers
+        Campus Sellers
         </button>
         <button
         type="button"
@@ -340,7 +340,7 @@ return (
               navigate('student-sellers')
             }}
           >
-            <Icon name="user" size="sm" /> Student Sellers
+            <Icon name="user" size="sm" /> Campus Sellers
           </button>
           <button
             type="button"

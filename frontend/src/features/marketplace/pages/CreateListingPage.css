@@ -2,6 +2,35 @@
    CREATE / EDIT LISTING PAGE (prototype: .lt-row, .lt-card, .lt-ic, .chip, .daypick, .timepair, .create-two)
    ========================================================================== */
 
+/* Cancel editing button - solid red matching the solid "+ Add" button format */
+.btn.create-cancel-edit-btn {
+  background: #b91c1c;
+  border: 1px solid #b91c1c;
+  color: #ffffff;
+  box-shadow: none;
+  position: relative;
+  z-index: 2;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn.create-cancel-edit-btn:not([disabled]):hover,
+.btn.create-cancel-edit-btn:focus-visible {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: none;
+}
+.btn.create-cancel-edit-btn:active {
+  background: #991b1b;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+.btn.create-cancel-edit-btn svg,
+.btn.create-cancel-edit-btn .icon,
+.btn.create-cancel-edit-btn [class*="icon"] {
+  color: #ffffff;
+  fill: #ffffff;
+}
+
 .create-two {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.7fr);

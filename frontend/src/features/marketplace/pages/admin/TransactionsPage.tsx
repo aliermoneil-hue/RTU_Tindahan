@@ -7,13 +7,17 @@ import { BAO_PILL, baoIsOfficialTxn, baoStatusOf } from '../../baoHelpers'
 import { TX_PILL, peso, stamp } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
 import { imgSrc } from '../../imageStore'
+import { API_ID_PREFIX } from '../../api/listings'
+import type { ApiOrder } from '../../api/orders'
+import type { ListingKind, TransactionLine, TransactionRecord } from '../../types'
 import './TransactionsPage.css'
 
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
 const cleanId = (id: string) => String(id || '').replace(/^api:/, '')
 
 export function TransactionsPage() {
-  const { db, isStaffUser, exportTransactionsCsv, openModal } = useTindahan()
+  const { db, isStaffUser, apiOrders, exportTransactionsCsv, openModal } =
+    useTindahan()
 
   const [tab, setTab] = useState<'all' | 'student' | 'official'>('all')
   const [q, setQ] = useState('')
@@ -46,13 +50,64 @@ export function TransactionsPage() {
     )
   }
 
-  const scope = db.txn.filter((t) => tab === 'all' || t.type === tab)
+  const apiTxnRows: TransactionRecord[] = apiOrders.map((order) => {
+    const lines: TransactionLine[] = order.lines.map((line) => ({
+      pid: API_ID_PREFIX + line.listing_slug,
+      name: line.title,
+      qty: line.quantity,
+      price: Number(line.unit_price),
+      kind: 'product' as ListingKind,
+    }))
+    const qty = lines.reduce((a, l) => a + l.qty, 0)
+    const first = lines[0]?.name ?? 'Order'
+    const summary =
+      lines.length > 1 ? `${first} + ${lines.length - 1} more` : first
+    const statusMap: Record<ApiOrder['status'], TransactionRecord['status']> = {
+      requested: 'Pending',
+      accepted: 'Confirmed',
+      completed: 'Completed',
+      declined: 'Cancelled',
+      cancelled: 'Cancelled',
+    }
+    const kinds = new Set(lines.map((l) => l.kind))
+    return {
+      id: order.reference,
+      orderId: order.reference,
+      type: 'student' as const,
+      kind: kinds.size === 1
+        ? (kinds.values().next().value as TransactionRecord['kind'])
+        : 'mixed',
+      lines,
+      summary,
+      qty,
+      total: Number(order.total_amount),
+      buyerEmail: order.buyer_email,
+      buyerName: order.buyer_name,
+      buyerSid: '',
+      sellerEmail: order.seller_email,
+      sellerName: order.seller_name,
+      sellerSid: '',
+      meetup: order.meetup_place || 'Campus meetup',
+      created: order.created_at,
+      updated: order.updated_at,
+      status: statusMap[order.status],
+      history: [],
+    }
+  })
+
+  const apiOrderIds = new Set(apiTxnRows.map((r) => r.orderId))
+  const mergedTxn = [
+    ...apiTxnRows,
+    ...db.txn.filter((t) => !apiOrderIds.has(t.orderId)),
+  ]
+
+  const scope = mergedTxn.filter((t) => tab === 'all' || t.type === tab)
   const cnt = (s: string) => scope.filter((t) => t.status === s).length
   const doneVal = scope
     .filter((t) => t.status === 'Completed')
     .reduce((a, t) => a + t.total, 0)
 
-  const rows = db.txn
+  const rows = mergedTxn
     .filter((t) => {
       if (tab !== 'all' && t.type !== tab) return false
       if (status && t.status !== status) return false
@@ -102,9 +157,9 @@ export function TransactionsPage() {
   ).length
 
   const tabs: ['all' | 'student' | 'official', string, number][] = [
-    ['all', 'All transactions', db.txn.length],
-    ['student', 'Student to student', db.txn.filter((t) => t.type === 'student').length],
-    ['official', 'Official RTU Store', db.txn.filter((t) => t.type === 'official').length],
+    ['all', 'All transactions', mergedTxn.length],
+    ['student', 'Campus sellers', mergedTxn.filter((t) => t.type === 'student').length],
+    ['official', 'Official RTU Store', mergedTxn.filter((t) => t.type === 'official').length],
   ]
 
   const clearFilters = () => {
@@ -255,7 +310,7 @@ export function TransactionsPage() {
 
       <div className="row between wrap tx-table-bar">
         <span className="small muted tnum">
-          {rows.length} of {db.txn.length} record{db.txn.length === 1 ? '' : 's'}
+          {rows.length} of {mergedTxn.length} record{mergedTxn.length === 1 ? '' : 's'}
         </span>
         <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
           {(q || status || kind || from || to) && (
@@ -327,7 +382,7 @@ export function TransactionsPage() {
                               t.type === 'official' ? 'school' : 'student'
                             }`}
                           >
-                            {t.type === 'official' ? 'Official RTU Store' : 'Student'}
+                            {t.type === 'official' ? 'Official RTU Store' : 'Campus seller'}
                           </span>
                         </div>
                       </td>
@@ -387,13 +442,13 @@ export function TransactionsPage() {
           <span style={{ color: 'var(--blue)' }}>
             <Icon name="bag" />
           </span>
-          <b>{db.txn.length ? 'No records match' : 'No transactions yet'}</b>
+          <b>{mergedTxn.length ? 'No records match' : 'No transactions yet'}</b>
           <p className="small muted" style={{ maxWidth: '52ch' }}>
-            {db.txn.length
+            {mergedTxn.length
               ? 'Try clearing a filter or searching for something else.'
-              : 'When a student sends a request for a product or service, it is recorded here as Pending.'}
+              : 'When a buyer sends a request for a product or service, it is recorded here as Pending.'}
           </p>
-          {db.txn.length > 0 && (
+          {mergedTxn.length > 0 && (
             <button type="button" className="btn" onClick={clearFilters}>
               Clear filters
             </button>

@@ -101,8 +101,6 @@ export function OrdersPage() {
   const orders = currentAccount?.orders || []
   const tabs: ('Requesting' | 'For Pickup' | 'Completed' | 'Cancelled')[] = ['Requesting', 'For Pickup', 'Completed', 'Cancelled']
 
-  if (!currentAccount) return null
-
   const isRequestingOrder = (o: OrderRecord): boolean => {
     if (o.tab !== 'Active') return false
     const t = baoTxnFor(o, db.txn ?? [])
@@ -132,6 +130,7 @@ export function OrdersPage() {
   const listIdsKey = list.map((o) => o.id).join(',')
 
   useEffect(() => {
+    if (!currentAccount) return
     if (!list.length) {
       if (selectedOrderId !== null) setSelectedOrderId(null)
       return
@@ -142,11 +141,13 @@ export function OrdersPage() {
   }, [orderTab, listIdsKey, selectedOrderId, setSelectedOrderId])
 
   useEffect(() => {
+    if (!currentAccount) return
     setOpenBox('')
   }, [orderTab, selectedOrderId])
 
   // Scroll active tab into center when orderTab changes
   useEffect(() => {
+    if (!currentAccount) return
     const el = ordersTabsRef.current
     if (!el) return
     const active = el.querySelector('.tab.on') as HTMLElement | null
@@ -157,6 +158,7 @@ export function OrdersPage() {
 
   // Track mobile breakpoint; lock body scroll while a mobile sheet is open
   useEffect(() => {
+    if (!currentAccount) return
     const mq = window.matchMedia('(max-width: 1000px)')
     const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches)
     setIsMobile(mq.matches)
@@ -183,6 +185,7 @@ export function OrdersPage() {
 
   // Track tabs scroll position to show/hide edge fade masks
   useEffect(() => {
+    if (!currentAccount) return
     const el = ordersTabsRef.current
     if (!el) return
     const update = () => {
@@ -200,6 +203,7 @@ export function OrdersPage() {
 
   // Close order status dropdown on click outside or Escape
   useEffect(() => {
+    if (!currentAccount) return
     const handleClickOutside = (e: MouseEvent) => {
       if (
         tabDropdownOpen &&
@@ -222,7 +226,16 @@ export function OrdersPage() {
     }
   }, [tabDropdownOpen])
 
+  if (!currentAccount) return null
+
   const sel = list.find((o) => o.id === selectedOrderId) || list[0]
+
+  const activeCount =
+    orderTab === 'Requesting'
+      ? orders.filter(isRequestingOrder).length
+      : orderTab === 'For Pickup'
+        ? orders.filter(isForPickupOrder).length
+        : orders.filter((o) => o.tab === orderTab).length
 
   const renderOrderPill = (o: OrderRecord) => {
     const t = baoTxnFor(o, db.txn ?? [])
@@ -770,6 +783,7 @@ export function OrdersPage() {
               : t === 'For Pickup'
                 ? orders.filter(isForPickupOrder).length
                 : orders.filter((o) => o.tab === t).length
+            const showDot = (t === 'Requesting' || t === 'For Pickup') && count > 0
             return (
               <button
                 key={t}
@@ -788,6 +802,7 @@ export function OrdersPage() {
                   })
                 }}
               >
+                {showDot && <span className="tab-alert-dot" aria-hidden="true" />}
                 {t} <span className="tnum">({count})</span>
               </button>
             )
@@ -805,14 +820,11 @@ export function OrdersPage() {
           onClick={() => setTabDropdownOpen((prev) => !prev)}
         >
           <span className="orders-tab-label">
+            {(orderTab === 'Requesting' || orderTab === 'For Pickup') && activeCount > 0 && (
+              <span className="tab-alert-dot" aria-hidden="true" />
+            )}
             {orderTab}
-            <span className="orders-tab-count">
-              {orderTab === 'Requesting'
-                ? orders.filter(isRequestingOrder).length
-                : orderTab === 'For Pickup'
-                  ? orders.filter(isForPickupOrder).length
-                  : orders.filter((o) => o.tab === orderTab).length}
-            </span>
+            <span className="orders-tab-count">{activeCount}</span>
           </span>
           <Icon name="chev" size="sm" className="orders-tab-chevron" />
         </button>
@@ -828,6 +840,7 @@ export function OrdersPage() {
                 : t === 'For Pickup'
                   ? orders.filter(isForPickupOrder).length
                   : orders.filter((o) => o.tab === t).length
+              const showDot = (t === 'Requesting' || t === 'For Pickup') && count > 0
               return (
                 <button
                   key={t}
@@ -840,7 +853,10 @@ export function OrdersPage() {
                     setTabDropdownOpen(false)
                   }}
                 >
-                  <span className="orders-tab-option-label">{t}</span>
+                  <span className="orders-tab-option-label">
+                    {showDot && <span className="tab-alert-dot" aria-hidden="true" />}
+                    {t}
+                  </span>
                   <span className="orders-tab-option-count">{count}</span>
                 </button>
               )

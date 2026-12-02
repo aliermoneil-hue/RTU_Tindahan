@@ -135,7 +135,7 @@ export function AppealPage() {
             <div className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14 }}>
               <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
                 <button type="button" className="link back-link" onClick={() => navigate('login')}>
-                  &larr; Back to sign in
+                  <Icon name="triL" /> Back to sign in
                 </button>
               </div>
               {done ? (
@@ -265,61 +265,90 @@ export function AppealPage() {
   if (!targetId) {
     return (
       <div className="appeal-page appeal-marketplace">
-        <nav className="breadcrumbs">
-          <button type="button" className="link" onClick={() => navigate('marketplace')}>
-            Marketplace
-          </button>
-          <span className="crumb-divider">/</span>
-          <span>Appeal a decision</span>
-        </nav>
-        <div className="appeal-card">
-          <h2>Start an appeal</h2>
-          <p className="small muted">
-            Choose what you are appealing. Open the item or page, then appeal from there.
-          </p>
-          <div className="guide-options">
-            <div className="guide-option">
-              <h3>Rejected listing</h3>
-              <p className="tiny muted">
-                Open your shop, find the rejected listing, and appeal it from the listing page.
-              </p>
-              <button type="button" className="link" onClick={() => navigate('myshop')}>
-                Open My Shop
-              </button>
-            </div>
-            <div className="guide-option">
-              <h3>Removed forum post or comment</h3>
-              <p className="tiny muted">
-                Open the forum thread, find the removed post or comment, and appeal it from there.
-              </p>
-              <button type="button" className="link" onClick={() => navigate('forum')}>
-                Open Campus Forum
-              </button>
-            </div>
-            <div className="guide-option">
-              <h3>Account suspension</h3>
-              <p className="tiny muted">
-                If your account is suspended, appeal it from the sign-in screen.
-              </p>
-              <button type="button" className="link" onClick={() => navigate('appeal?kind=account')}>
-                Appeal an account suspension
-              </button>
+        <div className="appeal-container">
+          <nav className="breadcrumbs">
+            <button type="button" className="link" onClick={() => navigate('marketplace')}>
+              Marketplace
+            </button>
+            <span className="crumb-divider">/</span>
+            <span>Appeal a decision</span>
+          </nav>
+          <div className="appeal-card">
+            <span className="eyebrow">COMMUNITY · APPEALS</span>
+            <h1>Start an appeal</h1>
+            <p className="small muted">
+              Choose what you are appealing. Open the item or page, then submit your appeal from there.
+            </p>
+            <div className="guide-grid">
+              <div className="guide-card">
+                <div className="card-icon">
+                  <Icon name="tag" />
+                </div>
+                <h3>Rejected listing</h3>
+                <p className="tiny muted">
+                  Open your shop, find the rejected listing, and appeal it from the listing page.
+                </p>
+                <button
+                  type="button"
+                  className="card-action"
+                  onClick={() => navigate('myshop')}
+                >
+                  Open My Shop <Icon name="arrow" size="sm" />
+                </button>
+              </div>
+              <div className="guide-card">
+                <div className="card-icon">
+                  <Icon name="chat" />
+                </div>
+                <h3>Removed forum post or comment</h3>
+                <p className="tiny muted">
+                  Open the forum thread, find the removed post or comment, and appeal it from there.
+                </p>
+                <button
+                  type="button"
+                  className="card-action"
+                  onClick={() => navigate('forum')}
+                >
+                  Open Campus Forum <Icon name="arrow" size="sm" />
+                </button>
+              </div>
+              <div className="guide-card">
+                <div className="card-icon">
+                  <Icon name="shield" />
+                </div>
+                <h3>Account suspension</h3>
+                <p className="tiny muted">
+                  If your account is suspended, appeal it from the sign-in screen.
+                </p>
+                <button
+                  type="button"
+                  className="card-action"
+                  onClick={() => navigate('appeal?kind=account')}
+                >
+                  Appeal an account suspension <Icon name="arrow" size="sm" />
+                </button>
+              </div>
             </div>
           </div>
-          <p className="small muted">
-            Need more help?{' '}
-            <button type="button" className="link" onClick={() => navigate('help?section=reporting-appeals')}>
-              Help Center: Reporting &amp; Appeals
+          <div className="chooser-footer">
+            <p className="small muted">
+              Need more help?{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => navigate('help?section=reporting-appeals')}
+              >
+                Help Center: Reporting & Appeals
+              </button>
+            </p>
+            <button
+              type="button"
+              className="link back-link"
+              onClick={() => navigate('marketplace')}
+            >
+              <Icon name="triL" /> Back to marketplace
             </button>
-          </p>
-          <button
-            type="button"
-            className="link back-link"
-            onClick={() => navigate('marketplace')}
-            style={{ marginTop: 10, alignSelf: 'flex-start' }}
-          >
-            &larr; Back to marketplace
-          </button>
+          </div>
         </div>
       </div>
     )
@@ -328,14 +357,15 @@ export function AppealPage() {
   // Case B: signed-in appeal form with targetId
   return (
     <div className="appeal-page appeal-marketplace">
-      <nav className="breadcrumbs">
-        <button type="button" className="link" onClick={() => navigate('marketplace')}>
-          Marketplace
-        </button>
-        <span className="crumb-divider">/</span>
-        <span>Appeal a decision</span>
-      </nav>
-      <div className="appeal-card">
+      <div className="appeal-container">
+        <nav className="breadcrumbs">
+          <button type="button" className="link" onClick={() => navigate('marketplace')}>
+            Marketplace
+          </button>
+          <span className="crumb-divider">/</span>
+          <span>Appeal a decision</span>
+        </nav>
+        <div className="appeal-card">
         <div className="appeal-header">
           <div className="appeal-kind-pill">
             <span className="pill">{kind.charAt(0).toUpperCase() + kind.slice(1)}</span>
@@ -386,9 +416,10 @@ export function AppealPage() {
           onClick={() => navigate('marketplace')}
           style={{ marginTop: 10, alignSelf: 'flex-start' }}
         >
-          &larr; Back to marketplace
+          <Icon name="triL" /> Back to marketplace
         </button>
       </div>
     </div>
+  </div>
   )
 }

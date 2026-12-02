@@ -162,7 +162,7 @@ export function ForgotPasswordPage() {
             <form onSubmit={handleSendCode} className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14 }} noValidate>
               <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
                 <button type="button" className="link back-link" onClick={() => navigate('/login')}>
-                  ← Back to sign in
+                  <Icon name="triL" /> Back to sign in
                 </button>
               </div>
               <div>
@@ -227,7 +227,7 @@ export function ForgotPasswordPage() {
             <form onSubmit={handleResetPassword} className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14 }} noValidate>
               <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
                 <button type="button" className="link back-link" onClick={() => setStep('email')}>
-                  ← Back
+                  <Icon name="triL" /> Back
                 </button>
               </div>
               <div>
@@ -326,7 +326,7 @@ export function ForgotPasswordPage() {
           <div className="card stack" style={{ width: '100%', maxWidth: 440, gap: 14, textAlign: 'center' }}>
             <div className="back-wrap" style={{ width: '100%', maxWidth: 400, marginBottom: 0 }}>
               <button type="button" className="link back-link" onClick={() => navigate('/login')}>
-                ← Back to sign in
+                <Icon name="triL" /> Back to sign in
               </button>
             </div>
             <div style={{ fontSize: 56, lineHeight: 1 }}>✓</div>

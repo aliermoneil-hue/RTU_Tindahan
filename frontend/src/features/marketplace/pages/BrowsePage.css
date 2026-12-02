@@ -229,12 +229,6 @@
     width: 14px;
     height: 14px;
   }
-  .browse-chip-arrow.l .ico {
-    transform: rotate(90deg);
-  }
-  .browse-chip-arrow.r .ico {
-    transform: rotate(-90deg);
-  }
 
   /* Custom sort dropdown */
   .browse-sort-wrap {

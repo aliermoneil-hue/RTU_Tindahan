@@ -124,7 +124,7 @@ export function OutboxPage() {
             value={kind}
             options={[
               { label: 'Everyone', value: 'all' },
-              { label: 'Students', value: 'student' },
+              { label: 'Members', value: 'student' },
               { label: 'Office staff', value: 'staff' },
             ]}
             onChange={(val) => setKind(val as typeof kind)}

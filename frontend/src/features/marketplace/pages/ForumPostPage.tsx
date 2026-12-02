@@ -452,7 +452,7 @@ export function ForumPostPage() {
                 {f.kind === 'notice' && <span className="pill yellow">Notice</span>}
                 {(f.kind === 'student' || f.kind === 'school') && (
                   <span className={`srcpill ${f.kind}`}>
-                    {f.kind === 'school' ? 'Official RTU Store' : 'Student seller'}
+                    {f.kind === 'school' ? 'Official RTU Store' : 'Campus seller'}
                   </span>
                 )}
                 {f.topic && f.kind === 'post' && <span className="pill">{f.topic}</span>}

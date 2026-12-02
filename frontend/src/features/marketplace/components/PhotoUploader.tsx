@@ -379,7 +379,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
           <div className="row wrap" style={{ gap: 8, justifyContent: 'space-between' }}>
             <div className="row" style={{ gap: 6 }}>
               <button type="button" className="btn ghost sm" onClick={handleRotate}>
-                <Icon name="arrow" size="sm" />
+                <Icon name="rotate" size="sm" />
                 Rotate 90°
               </button>
               <button type="button" className="btn ghost sm" onClick={handleReset}>
@@ -667,7 +667,7 @@ export function AvatarAdjustModal({ src, onClose, onSave }: AvatarAdjustModalPro
           <div className="row wrap" style={{ gap: 8, justifyContent: 'space-between' }}>
             <div className="row" style={{ gap: 6 }}>
               <button type="button" className="btn ghost sm" onClick={handleRotate}>
-                <Icon name="arrow" size="sm" />
+                <Icon name="rotate" size="sm" />
                 Rotate 90°
               </button>
               <button type="button" className="btn ghost sm" onClick={handleReset}>
@@ -850,7 +850,7 @@ export function PhotoUploader({
                     aria-label={`Move photo ${i + 1} left`}
                     onClick={() => moveImage(i, i - 1)}
                   >
-                    ‹
+                    <Icon name="triL" size={12} />
                   </button>
                   <button
                     type="button"
@@ -860,7 +860,7 @@ export function PhotoUploader({
                     aria-label={`Move photo ${i + 1} right`}
                     onClick={() => moveImage(i, i + 1)}
                   >
-                    ›
+                    <Icon name="triR" size={12} />
                   </button>
                 </div>
               )}
@@ -891,7 +891,7 @@ export function PhotoUploader({
 
       <span className="tiny muted">
         {hint ||
-          `Upload up to ${max} photos (JPEG, PNG or WebP, up to 5 MB each). The first photo is used as the primary listing image. Tap "Adjust" to crop or use ‹ › to rearrange.`}
+          `Upload up to ${max} photos (JPEG, PNG or WebP, up to 5 MB each). The first photo is used as the primary listing image. Tap "Adjust" to crop or use ◂ ▸ to rearrange.`}
       </span>
       {shownErr && (
         <span className="err" role="alert">
@@ -973,7 +973,7 @@ export function ProductGallery({
               aria-label="Previous photo"
               onClick={(e) => { e.stopPropagation(); goTo(-1) }}
             >
-              ‹
+              <Icon name="triL" size={12} />
             </button>
             <button
               type="button"
@@ -981,7 +981,7 @@ export function ProductGallery({
               aria-label="Next photo"
               onClick={(e) => { e.stopPropagation(); goTo(1) }}
             >
-              ›
+              <Icon name="triR" size={12} />
             </button>
           </>
         )}

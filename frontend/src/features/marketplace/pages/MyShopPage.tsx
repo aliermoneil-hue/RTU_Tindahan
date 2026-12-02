@@ -222,6 +222,36 @@ useEffect(() => {
   }
 }, [openBottomSheetId, openReqSheetId, previewListing])
 
+  const sellerKey = isStaffUser ? 'official' : currentAccount?.email ?? ''
+  const myListingIds = useMemo(
+    () =>
+      new Set([
+        ...db.userListings
+          .filter((l) => l.ownerEmail === currentAccount?.email)
+          .map((l) => l.lid),
+        ...myListings.map((l) => `${API_ID_PREFIX}${l.slug}`),
+        ...(isStaffUser ? db.official.map((p) => p.id) : []),
+      ]),
+    [db.userListings, myListings, currentAccount?.email, isStaffUser, db.official],
+  )
+
+  const shopReviews = useMemo(
+    () =>
+      db.reviews
+        .filter(
+          (r) =>
+            (r.kind === 'seller' && r.sellerKey === sellerKey) ||
+            (r.kind === 'item' && r.pid && myListingIds.has(r.pid)),
+        )
+        .sort((a, b) => b.ts - a.ts),
+    [db.reviews, sellerKey, myListingIds],
+  )
+
+  const sellerDirectReviews = useMemo(
+    () => db.reviews.filter((r) => r.kind === 'seller' && r.sellerKey === sellerKey),
+    [db.reviews, sellerKey],
+  )
+
   if (!currentAccount) return null
 
   const sellerList = currentAccount.sellerList || []
@@ -266,6 +296,7 @@ useEffect(() => {
     { key: 'ready', label: 'Awaiting to be claimed', count: readyStaffTxns.length },
     { key: 'past', label: 'Past', count: pastStaffTxns.length },
   ]
+  const staffNewCount = newStaffTxns.length
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns
@@ -274,7 +305,6 @@ useEffect(() => {
         : reqFilter === 'ready'
           ? readyStaffTxns
           : pastStaffTxns
-  const staffNewCount = newStaffTxns.length
 
   const openReqs = sellerReq.filter(
     (r) => r.state === 'new' || r.state === 'accepted',
@@ -310,9 +340,20 @@ useEffect(() => {
       : reqFilter === 'accepted'
         ? 'No orders currently awaiting pickup or delivery.'
         : 'Completed and declined requests are kept here.'
-  const completedCount = sellerReq.filter((r) => r.state === 'done').length
-  const pendingApproval = sellerList.filter((l) => l.status === 'Pending approval')
-  const rejected = sellerList.filter((l) => l.status === 'Rejected')
+  const openOrdersCount =
+    openApi.length +
+    openReqs.filter((r) => !incomingApi.some((a) => a.reference === r.orderId)).length
+  const completedCount =
+    incomingApi.filter((o) => o.status === 'completed').length +
+    sellerReq.filter(
+      (r) => r.state === 'done' && !incomingApi.some((a) => a.reference === r.orderId),
+    ).length
+  const pendingApproval = myListings.filter(
+    (l) =>
+      l.moderation_status === 'pending_screening' ||
+      l.moderation_status === 'needs_review',
+  )
+  const rejected = myListings.filter((l) => l.moderation_status === 'rejected')
   // Listings still awaiting RTU staff review (screening / needs review).
   // Approved (Live) listings are excluded so they leave this card once approved.
   const pendingMyListings = myListings.filter(
@@ -321,35 +362,7 @@ useEffect(() => {
       listing.moderation_status === 'needs_review',
   )
 
-  const sellerKey = isStaffUser ? 'official' : currentAccount.email
   const sellerRating = ratingOf('seller', sellerKey)
-  const myListingIds = useMemo(
-    () =>
-      new Set([
-        ...db.userListings
-          .filter((l) => l.ownerEmail === currentAccount.email)
-          .map((l) => l.lid),
-        ...(isStaffUser ? db.official.map((p) => p.id) : []),
-      ]),
-    [db.userListings, db.official, currentAccount.email, isStaffUser],
-  )
-
-  const shopReviews = useMemo(
-    () =>
-      db.reviews
-        .filter(
-          (r) =>
-            (r.kind === 'seller' && r.sellerKey === sellerKey) ||
-            (r.kind === 'item' && r.pid && myListingIds.has(r.pid)),
-        )
-        .sort((a, b) => b.ts - a.ts),
-    [db.reviews, sellerKey, myListingIds],
-  )
-
-  const sellerDirectReviews = useMemo(
-    () => db.reviews.filter((r) => r.kind === 'seller' && r.sellerKey === sellerKey),
-    [db.reviews, sellerKey],
-  )
 
   // Unified student listings: API-backed rows (myListings) take priority,
   // local-only sellerList rows are appended only when they don't duplicate
@@ -822,10 +835,10 @@ useEffect(() => {
       'orders',
       'Incoming orders',
       isStaffUser
-        ? String(staffNewCount || openReqs.length)
-        : newReqs.length
-          ? `${newReqs.length} new`
-          : String(openApi.length || openReqs.length),
+        ? String(staffNewCount || openOrdersCount)
+        : newApiReqs.length + newReqs.length > 0
+          ? `${newApiReqs.length + newReqs.length} new`
+          : String(openOrdersCount),
     ],
     [
       'listings',
@@ -866,7 +879,7 @@ useEffect(() => {
               aria-selected={shopTab === t[0]}
               onClick={() => setShopTab(t[0])}
             >
-              {t[0] === 'orders' && (isStaffUser ? staffNewCount : openReqs.length) > 0 && (
+              {t[0] === 'orders' && (isStaffUser ? staffNewCount : openOrdersCount) > 0 && (
                 <span className="tab-alert-dot" aria-hidden="true" />
               )}
               {t[1]}{' '}
@@ -938,7 +951,7 @@ useEffect(() => {
                   {pendingApproval.length} listing
                   {pendingApproval.length === 1 ? ' is' : 's are'} waiting for staff approval:
                 </b>{' '}
-                {pendingApproval.map((l) => l.name).join(', ')}. Buyers will see{' '}
+                {pendingApproval.map((l) => l.title).join(', ')}. Buyers will see{' '}
                 {pendingApproval.length === 1 ? 'it' : 'them'} once a moderator approves{' '}
                 {pendingApproval.length === 1 ? 'it' : 'them'}.
               </span>
@@ -956,7 +969,7 @@ useEffect(() => {
                 <b>
                   {rejected.length} listing{rejected.length === 1 ? ' was' : 's were'} not approved:
                 </b>{' '}
-                {rejected.map((l) => l.name).join(', ')}. Check your Messages inbox or notifications to read the administrator’s review and reply.
+                {rejected.map((l) => l.title).join(', ')}. Check your Messages inbox or notifications to read the administrator’s review and reply.
               </span>
             </div>
           )}
@@ -1006,8 +1019,8 @@ useEffect(() => {
                       ],
                       [
                         'Open orders',
-                        String(openReqs.length),
-                        openReqs.length ? 'Waiting in Incoming orders' : 'Nothing waiting',
+                        String(openOrdersCount),
+                        openOrdersCount > 0 ? 'Waiting in Incoming orders' : 'Nothing waiting',
                       ],
                       ['Completed pickups', String(completedCount), 'Confirmed on campus'],
                     ] as const)
@@ -1401,7 +1414,7 @@ useEffect(() => {
                 {activeStaffTxns.length > 0 ? (
                   activeStaffTxns.map((t) => {
                     const st = baoStatusOf(t)
-                    const buyerName = t.buyerName || 'Student'
+                    const buyerName = t.buyerName || 'Member'
                     const buyerSid = t.buyerSid ? ` (${t.buyerSid})` : ''
                     const meetupLabel = (() => {
                       if (t.meetup) {
@@ -1419,7 +1432,7 @@ useEffect(() => {
                         : st === 'Confirmed'
                           ? 'Ready for Pickup'
                           : st === 'Ready for Pickup'
-                            ? '→ Claimed'
+                            ? '▸ Claimed'
                             : null
                     const nextTarget =
                       st === 'Request Received'
@@ -2580,111 +2593,7 @@ function SalesHistoryCard({
     [orders, sellerEmail],
   )
 
-  // TODO: remove DEV_SAMPLE_ORDERS preview
-  const devSampleOrders: ApiOrder[] = [
-    {
-      id: 1001,
-      reference: 'ORD-2024-001',
-      buyer: 1,
-      buyer_name: 'Maria Clara',
-      buyer_email: 'maria@student.rtu.edu.ph',
-      buyer_contact: null,
-      seller: 1,
-      seller_name: 'Shop Owner',
-      seller_email: sellerEmail,
-      seller_contact: null,
-      status: 'requested',
-      status_display: 'Requested',
-      payment_method: 'cash',
-      payment_method_display: 'Cash at meetup',
-      expires_at: null,
-      fulfillment: 'pickup',
-      meetup_place: 'RTU Main Gate',
-      meetup_date: null,
-      meetup_time: '10:00 AM',
-      note: '',
-      lines: [
-        { id: 1, listing: 50, listing_slug: 'rtu-pe-uniform-m', title: 'RTU PE Uniform (M)', quantity: 1, unit_price: '150.00', line_total: '150.00' },
-      ],
-      total_amount: '150.00',
-      is_open: true,
-      buyer_confirmed_at: null,
-      seller_confirmed_at: null,
-      awaiting_confirmation: null,
-      decided_at: null,
-      created_at: '2024-02-10T09:30:00Z',
-      updated_at: '2024-02-10T09:30:00Z',
-    },
-    {
-      id: 1002,
-      reference: 'ORD-2024-002',
-      buyer: 2,
-      buyer_name: 'Jose Rizal',
-      buyer_email: 'jose@student.rtu.edu.ph',
-      buyer_contact: null,
-      seller: 1,
-      seller_name: 'Shop Owner',
-      seller_email: sellerEmail,
-      seller_contact: null,
-      status: 'accepted',
-      status_display: 'Accepted',
-      payment_method: 'cash',
-      payment_method_display: 'Cash at meetup',
-      expires_at: null,
-      fulfillment: 'delivery',
-      meetup_place: 'RTU Main Building Lobby',
-      meetup_date: null,
-      meetup_time: '2:00 PM',
-      note: 'Please deliver to the guard.',
-      lines: [
-        { id: 2, listing: 51, listing_slug: 'casio-fx-991es-plus', title: 'Casio fx-991ES Plus', quantity: 1, unit_price: '650.00', line_total: '650.00' },
-      ],
-      total_amount: '650.00',
-      is_open: true,
-      buyer_confirmed_at: null,
-      seller_confirmed_at: null,
-      awaiting_confirmation: 'buyer',
-      decided_at: null,
-      created_at: '2024-02-11T14:15:00Z',
-      updated_at: '2024-02-11T14:15:00Z',
-    },
-    {
-      id: 1003,
-      reference: 'ORD-2024-003',
-      buyer: 3,
-      buyer_name: 'Andres Bonifacio',
-      buyer_email: 'andres@student.rtu.edu.ph',
-      buyer_contact: null,
-      seller: 1,
-      seller_name: 'Shop Owner',
-      seller_email: sellerEmail,
-      seller_contact: null,
-      status: 'completed',
-      status_display: 'Completed',
-      payment_method: 'cash',
-      payment_method_display: 'Cash at meetup',
-      expires_at: null,
-      fulfillment: 'pickup',
-      meetup_place: 'RTU Main Gate',
-      meetup_date: null,
-      meetup_time: '11:00 AM',
-      note: '',
-      lines: [
-        { id: 3, listing: 52, listing_slug: 'calculus-1-reviewer', title: 'Calculus 1 Reviewer', quantity: 2, unit_price: '120.00', line_total: '240.00' },
-      ],
-      total_amount: '240.00',
-      is_open: false,
-      buyer_confirmed_at: '2024-02-12T11:30:00Z',
-      seller_confirmed_at: '2024-02-12T11:30:00Z',
-      awaiting_confirmation: null,
-      decided_at: '2024-02-12T11:30:00Z',
-      created_at: '2024-02-12T08:00:00Z',
-      updated_at: '2024-02-12T11:30:00Z',
-    },
-  ]
-
-  // Preview fallback: when there are no real orders, show sample rows so the UI can be reviewed.
-  const displayMine = mine.length > 0 ? mine : devSampleOrders
+  const displayMine = mine
 
   /* ---------- period + date-range state ---------- */
   const [customFrom, setCustomFrom] = useState<string>('')

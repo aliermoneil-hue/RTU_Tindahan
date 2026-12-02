@@ -142,7 +142,7 @@ export function ProductCard({
           ) : svc ? (
             'Service'
           ) : (
-            'Student seller'
+            'Campus seller'
           )}
         </span>
       </div>

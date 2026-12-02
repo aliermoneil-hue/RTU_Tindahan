@@ -1,5 +1,5 @@
 /* ==========================================================================
-   STUDENT SELLERS PAGE (prototype: .srchead, .heart.sfav-ico)
+   CAMPUS SELLERS PAGE (prototype: .srchead, .heart.sfav-ico)
    ========================================================================== */
 
 .srchead {
@@ -25,7 +25,7 @@
 }
 
 /* ==========================================================================
-   STUDENT SELLERS - mobile 2-column product grid (matches BrowsePage)
+   CAMPUS SELLERS - mobile 2-column product grid (matches BrowsePage)
    Desktop (> 600px) untouched; prototype.css .pgrid keeps auto-fill columns.
    Uses !important to beat global prototype.css .pgrid rules.
    ========================================================================== */
@@ -79,7 +79,7 @@
   }
 }
 
-/* 320px: tighter card padding on Student Sellers grid */
+/* 320px: tighter card padding on Campus Sellers grid */
 @media (max-width: 360px) {
   .pgrid.student-sellers-grid .pcard {
     padding: 6px !important;
@@ -96,7 +96,7 @@
 }
 
 /* ==========================================================================
-   STUDENT SELLERS - single-line moving marquee strip
+   CAMPUS SELLERS - single-line moving marquee strip
    Matches the Marketplace category strip motion pattern (auto-scroll,
    pause on hover/focus/touch, edge fade masks).
    ========================================================================== */

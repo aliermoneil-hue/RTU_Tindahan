@@ -172,7 +172,7 @@ export function ModerationPage() {
                         )
                       }}
                     >
-                      <Icon name="chev" size="sm" />
+                      <Icon name="triL" size="sm" />
                     </button>
                     <button
                       type="button"
@@ -183,7 +183,7 @@ export function ModerationPage() {
                         setActiveImgIdx((idx) => (idx + 1) % submittedUrls.length)
                       }}
                     >
-                      <Icon name="chev" size="sm" />
+                      <Icon name="triR" size="sm" />
                     </button>
                   </>
                 )}
@@ -419,14 +419,14 @@ export function ModerationPage() {
 
           {lst && f.state === 'approved' && !lst.modHold && (
             <div className="card flat stack" style={{ background: 'var(--bg)', gap: 8 }}>
-              <b className="small">Manage approved student listing</b>
+              <b className="small">Manage approved campus seller listing</b>
               <span className="tiny muted">
-                Pause or delete this published student listing. The student seller will be
+                Pause or delete this published campus seller listing. The campus seller will be
                 notified and receive your reason in their Messages Inbox.
               </span>
               <input
                 className="input mod-reason-input"
-                placeholder="Reason to send to the student seller (at least 5 characters for delete)..."
+                placeholder="Reason to send to the campus seller (at least 5 characters for delete)..."
                 value={modNote}
                 onChange={(e) => setModNote(e.target.value)}
               />
@@ -578,7 +578,7 @@ export function ModerationPage() {
       <div className="row between wrap">
         <div>
           <span className="eyebrow">STAFF · LISTING APPROVAL</span>
-          <h1>Approve student listings</h1>
+          <h1>Approve campus seller listings</h1>
           <p className="muted small">
             Every new listing waits here. Inspect the submitted photos and details before approving
             or rejecting.
@@ -643,7 +643,7 @@ export function ModerationPage() {
           <b>{modTab === 'open' ? 'Nothing is waiting' : 'No decisions yet'}</b>
           <p className="small muted" style={{ maxWidth: '48ch' }}>
             {modTab === 'open'
-              ? 'When a student submits a listing, it shows up here for you to approve or reject.'
+              ? 'When a campus seller submits a listing, it shows up here for you to approve or reject.'
               : 'Approved and rejected listings are kept here.'}
           </p>
         </div>
@@ -814,7 +814,7 @@ export function ModerationPage() {
                                     )
                                   }}
                                 >
-                                  ‹
+                                  <Icon name="triL" />
                                 </button>
                               )}
                               <img
@@ -835,7 +835,7 @@ export function ModerationPage() {
                                     )
                                   }}
                                 >
-                                  ›
+                                  <Icon name="triR" />
                                 </button>
                               )}
                               <span className="mod-lightbox-counter">

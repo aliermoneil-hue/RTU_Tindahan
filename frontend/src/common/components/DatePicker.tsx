@@ -512,7 +512,7 @@ export function DatePicker({
                   }}
                   aria-label="Previous month"
                 >
-                  &lt;
+                  <Icon name="triL" size="sm" />
                 </button>
                 <div
                   className="sales-cal-header-center"
@@ -548,7 +548,7 @@ export function DatePicker({
                   }}
                   aria-label="Next month"
                 >
-                  &gt;
+                  <Icon name="triR" size="sm" />
                 </button>
               </div>
 
