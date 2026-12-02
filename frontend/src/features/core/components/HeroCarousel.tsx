@@ -3,6 +3,7 @@ import { Icon } from '@/common/components/Icon'
 import { navigate } from '@/common/router/router'
 import { apiFetch } from '@/common/api/client'
 import { peso } from '@/features/marketplace/constants'
+import { imgSrcAt } from '@/features/marketplace/imageStore'
 import './HeroCarousel.css'
 
 const AUTOPLAY_MS = 6500
@@ -176,7 +177,9 @@ export function HeroCarousel() {
             {item.image_url && (
               <img
                 className="car-img"
-                src={item.image_url}
+                src={imgSrcAt(item.image_url, 1280)}
+                srcSet={`${imgSrcAt(item.image_url, 512)} 512w, ${imgSrcAt(item.image_url, 768)} 768w, ${imgSrcAt(item.image_url, 1280)} 1280w`}
+                sizes="(max-width: 700px) 92vw, 620px"
                 alt={item.title}
                 loading="lazy"
                 decoding="async"
