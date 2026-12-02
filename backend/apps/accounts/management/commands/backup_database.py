@@ -79,7 +79,11 @@ def archive_media(path):
     source = media_root()
     added = 0
     with tarfile.open(path, "w:gz") as archive:
-        for root, _dirs, files in os.walk(source):
+        for root, dirs, files in os.walk(source):
+            # Skip dot-directories: `.renditions/` holds the `?w=` derivatives the
+            # media view regenerates on demand, so archiving them doubles a nightly
+            # backup with bytes that restoring does not need.
+            dirs[:] = [name for name in dirs if not name.startswith(".")]
             for name in files:
                 full = os.path.join(root, name)
                 archive.add(full, arcname=os.path.relpath(full, source))

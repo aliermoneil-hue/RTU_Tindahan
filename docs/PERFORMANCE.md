@@ -265,6 +265,47 @@ tab is the truth.
   mistake as the logo in miniature; a shared SVG sprite would remove the whole
   class of them. Lazy, so it costs nothing on the landing page.
 
+## The photographs were the load (2026-12-02, later the same day)
+
+Everything above measures the shell and stops there, because that is all
+`page_timing.py` can see. A user does not stop there: they scroll, and the grid
+asks for pictures. Fourteen listings on the landing page came to **2,888 KB of
+JPEG** — 206 KB on average, the worst 510 KB, every one of them at least 960 px
+on the short side — drawn into cards about 169 CSS px wide.
+
+`GET /media/listings/…/photo.jpg?w=384` now answers a WebP copy at that width,
+made once and kept under `MEDIA_ROOT/.renditions/w<N>/`. Five widths are offered
+(192, 384, 512, 768, 1280) and nothing else is honoured.
+
+| | before | after |
+| --- | --- | --- |
+| 14 first photos, original | 2,888 KB | — |
+| same 14 at `w=384` | — | **264 KB** (-91 %) |
+| same 14 at `w=192` | — | **85 KB** (-97 %) |
+| the 8 cards a 3x phone renders | ~2,021 KB | **284 KB** |
+| `laptop-repair.jpg` alone | 510,495 B | 45,212 B (384) / 84,762 B (512) / 205,018 B (768) |
+
+The 512 width exists because of a measurement, not a guess: a two-up grid on a
+390 px phone is 169 CSS px per card, a 3x screen wants ~507 device pixels, and
+with only 384 and 768 offered the browser rounded up to 768 and cost 4x what 384
+would. A CDP run of the deployed page now shows eight cards picking `512` and
+284 KB total for them; the `sizes` hint moved from 45vw to 43vw at the same time
+because 169 of 390 is 43.3vw, and an over-stated hint is what pushed the browser
+past 512 in the first place.
+
+Two things a smaller image must never become, both closed in code and pinned by
+tests: a rendition is made only **after** the same permission decision that
+guards the original (a held photo is still 404 to a stranger, `?w=` or not), and
+`serve_media` now refuses any dot-segment path, because otherwise
+`/media/.renditions/w192/listings/…` would have been published by the branch for
+"anything not under listings/". Deleting a photo deletes its copies.
+
+**What this exposed about the backend's own egress.** Fetching the original
+through the public origin took 2.7 s for 510 KB — about 190 KB/s through the
+Cloudflare Funnel to the home box, which is a ceiling on the photo path that no
+frontend change can lift. It is also why the renditions matter more than their
+percentage suggests: at that rate the grid was 15 s of photographs and is now 2 s.
+
 ## The pilot network is mobile data
 
 There is no campus Wi-Fi. That changes what PF-01 means here rather than excusing
