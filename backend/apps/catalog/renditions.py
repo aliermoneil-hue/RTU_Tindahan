@@ -34,7 +34,10 @@ from pathlib import Path
 
 from django.conf import settings
 
-ALLOWED_WIDTHS = (192, 384, 768, 1280)
+# 512 is not decoration: a two-up grid on a 390 px phone is ~169 CSS px per
+# card, so a 3x screen needs ~507 device pixels — and with only 384 and 768 on
+# offer the browser rounds up to 768 and pays 4x the bytes of 384.
+ALLOWED_WIDTHS = (192, 384, 512, 768, 1280)
 
 # Renditions are WebP: a 1050x1400 JPEG becomes a 384 px one at roughly 25 KB,
 # and every browser that can run this app reads WebP.

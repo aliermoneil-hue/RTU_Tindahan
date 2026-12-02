@@ -108,8 +108,8 @@ export function ProductCard({
           <img
             className="pimg"
             src={imgSrcAt(imgs[0], 384)}
-            srcSet={`${imgSrcAt(imgs[0], 384)} 384w, ${imgSrcAt(imgs[0], 768)} 768w`}
-            sizes="(max-width: 700px) 45vw, 240px"
+            srcSet={`${imgSrcAt(imgs[0], 384)} 384w, ${imgSrcAt(imgs[0], 512)} 512w, ${imgSrcAt(imgs[0], 768)} 768w`}
+            sizes="(max-width: 700px) 43vw, 240px"
             alt={product.name}
             loading="lazy"
             decoding="async"
