@@ -153,7 +153,10 @@ export function HeroCarousel() {
   // far as the lazy loader is concerned: five photographs, ~2 MB at 3x, on the
   // first screen a visitor sees. Neighbours are kept (the transition needs the
   // next card) but only within one step of the active slide, and at half the
-  // bytes — a neighbour is only ever seen mid-flight.
+  // bytes — a neighbour is only ever seen mid-flight. The active slide is 768
+  // and not 1280 because the card is ~357 CSS px wide: 768 is 0.72x on a 3x
+  // screen, which a photograph carries, at half the bytes of 1280 — and a new
+  // slide loads every 6.5 s for as long as the visitor stays on the page.
   const nearActive = (i: number) => {
     const gap = Math.abs(i - index)
     return Math.min(gap, count - gap) <= 1
@@ -187,7 +190,7 @@ export function HeroCarousel() {
             {item.image_url && nearActive(i) && (
               <img
                 className="car-img"
-                src={imgSrcAt(item.image_url, i === index ? 1280 : 512)}
+                src={imgSrcAt(item.image_url, i === index ? 768 : 512)}
                 alt={item.title}
                 loading="lazy"
                 decoding="async"
