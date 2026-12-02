@@ -149,6 +149,16 @@ export function HeroCarousel() {
     )
   }
 
+  // Slides sit stacked in the track, so every one of them is "in the viewport" as
+  // far as the lazy loader is concerned: five photographs, ~2 MB at 3x, on the
+  // first screen a visitor sees. Neighbours are kept (the transition needs the
+  // next card) but only within one step of the active slide, and at half the
+  // bytes — a neighbour is only ever seen mid-flight.
+  const nearActive = (i: number) => {
+    const gap = Math.abs(i - index)
+    return Math.min(gap, count - gap) <= 1
+  }
+
   // ---------- Live slides ----------
   return (
     <div
@@ -174,12 +184,10 @@ export function HeroCarousel() {
             onClick={(e) => handleSlideClick(item, e)}
             style={{ cursor: 'pointer' }}
           >
-            {item.image_url && (
+            {item.image_url && nearActive(i) && (
               <img
                 className="car-img"
-                src={imgSrcAt(item.image_url, 1280)}
-                srcSet={`${imgSrcAt(item.image_url, 512)} 512w, ${imgSrcAt(item.image_url, 768)} 768w, ${imgSrcAt(item.image_url, 1280)} 1280w`}
-                sizes="(max-width: 700px) 92vw, 620px"
+                src={imgSrcAt(item.image_url, i === index ? 1280 : 512)}
                 alt={item.title}
                 loading="lazy"
                 decoding="async"

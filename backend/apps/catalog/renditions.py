@@ -106,9 +106,12 @@ def ensure_rendition(target: Path, width: int) -> Path | None:
     try:
         with Image.open(target) as opened:
             image = ImageOps.exif_transpose(opened)
+            # A width at or above the original's does not mean "give me the
+            # original": most uploads are capped at 1100 px wide, so asking 1280
+            # used to hand back a 510 KB JPEG. Re-encoding at the original's own
+            # dimensions is strictly smaller and never upscales.
             if image.width <= width:
-                # Already small enough: the original is the rendition.
-                return None
+                width = image.width
             if image.mode not in ("RGB", "L"):
                 # Photos are photographs; a flattened duplicate is smaller and
                 # avoids a palette/alpha WebP that some decoders handle badly.

@@ -161,12 +161,15 @@ class RenditionTests(TestCase):
 
         self.assertEqual(generated.stat().st_mtime, first)
 
-    def test_a_narrow_photo_is_not_upscaled(self):
+    def test_a_narrow_photo_is_never_upscaled(self):
+        """Most uploads are capped at 1100 px, so `w=1280` must not mean "the
+        original": it is re-encoded at its own size, smaller and still 120 wide."""
         _, photo = self.a_photo(image=jpeg_of(120, 90))
 
         response = self.client.get(f"/media/{photo.image.name}?w=768")
 
-        self.assertEqual(response["Content-Type"], "image/jpeg")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/webp")
         self.assertEqual(Image.open(io.BytesIO(self.body(response))).width, 120)
 
     def test_deleting_the_photo_takes_its_renditions_with_it(self):
