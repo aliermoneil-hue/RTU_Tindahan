@@ -562,44 +562,47 @@ export function ForumReportsPage() {
         </div>
       )}
 
-      <section className="card stack" style={{ gap: 8 }}>
-        <b>
-          Moderation log <span className="tiny muted tnum">({db.modlog.length})</span>
-        </b>
-        {db.modlog.length ? (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Staff</th>
-                  <th>Action</th>
-                  <th>Target</th>
-                  <th>Outcome</th>
-                </tr>
-              </thead>
-              <tbody>
-                {db.modlog.slice(0, 25).map((m) => (
-                  <tr key={m.id}>
-                    <td className="tnum">{stamp(m.ts)}</td>
-                    <td>{m.by}</td>
-                    <td>{m.kind}</td>
-                    <td>
-                      {m.type} by {m.targetName || 'unknown'}
-                    </td>
-                    <td>
-                      {m.outcome || ''}
-                      {m.note ? ` · ${m.note}` : ''}
-                    </td>
+      {/* The moderation log is intake history: it reads on the Received tab only. */}
+      {frTab === 'received' && (
+        <section className="card stack" style={{ gap: 8 }}>
+          <b>
+            Moderation log <span className="tiny muted tnum">({db.modlog.length})</span>
+          </b>
+          {db.modlog.length ? (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Staff</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Outcome</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="small muted">No moderation actions yet.</p>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {db.modlog.slice(0, 25).map((m) => (
+                    <tr key={m.id}>
+                      <td className="tnum">{stamp(m.ts)}</td>
+                      <td>{m.by}</td>
+                      <td>{m.kind}</td>
+                      <td>
+                        {m.type} by {m.targetName || 'unknown'}
+                      </td>
+                      <td>
+                        {m.outcome || ''}
+                        {m.note ? ` · ${m.note}` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="small muted">No moderation actions yet.</p>
+          )}
+        </section>
+      )}
 
       {viewer ? (
         <div
