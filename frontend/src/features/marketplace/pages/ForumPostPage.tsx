@@ -634,19 +634,43 @@ export function ForumPostPage() {
             </div>
           )}
 
-          {f.kind === 'student' || f.kind === 'school' || f.kind === 'listing' ? (
+          {f.kind === 'student' || f.kind === 'school' || f.kind === 'listing' || f.pid ? (
             <div className="fprod">
               {prodImgs.length > 0 && imgSrc(prodImgs[0]) && (
-                <img
-                  className="fprod-img"
-                  src={imgSrcAt(prodImgs[0], 384)}
-                  alt={f.title || ''}
-                />
+                <button
+                  type="button"
+                  className="fprod-thumb"
+                  aria-label={`Open ${f.title || 'the listing'}`}
+                  disabled={!liveProd}
+                  onClick={() => {
+                    if (liveProd) openProduct(liveProd.id)
+                  }}
+                >
+                  <img
+                    className="fprod-img"
+                    src={imgSrcAt(prodImgs[0], 384)}
+                    alt={f.title || ''}
+                  />
+                </button>
               )}
               <div className="grow" style={{ minWidth: 180 }}>
-                <b>
-                  {f.svc ? 'New service: ' : 'New: '}
-                  {f.title}
+                <b className="fprod-name">
+                  {f.kind === 'notice'
+                    ? 'Official item: '
+                    : f.svc
+                      ? 'New service: '
+                      : 'New: '}
+                  {liveProd ? (
+                    <button
+                      type="button"
+                      className="link fprod-title"
+                      onClick={() => openProduct(liveProd.id)}
+                    >
+                      {f.title}
+                    </button>
+                  ) : (
+                    f.title
+                  )}
                 </b>
                 <div className="small muted" style={{ overflowWrap: 'anywhere' }}>
                   {bodyStr.length > 200 ? bodyStr.slice(0, 200) + '...' : bodyStr}

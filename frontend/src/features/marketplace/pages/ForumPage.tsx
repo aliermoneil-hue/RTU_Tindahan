@@ -515,7 +515,16 @@ export function ForumPage() {
           )
           const nReact = Object.keys(f.reacts || {}).length
           const nCm = cmCount(f)
-          const showTitle = f.kind !== 'student' && f.kind !== 'school' && f.kind !== 'listing'
+          // Any post that points at a product — a New listing card or an
+          // official Notice — draws the same rich preview, not a text body.
+          const hasProduct = Boolean(f.pid)
+          const itemPrefix =
+            f.kind === 'notice' ? 'Official item: ' : f.svc ? 'New service: ' : 'New: '
+          const showTitle =
+            f.kind !== 'student' &&
+            f.kind !== 'school' &&
+            f.kind !== 'listing' &&
+            !hasProduct
           const bodyStr = String(f.body || '')
           const menuKey = `p:${f.id}`
           const menuOpen = openMenuKey === menuKey
@@ -524,6 +533,8 @@ export function ForumPage() {
             f.pid && allOnSale.some((p) => p.id === f.pid)
               ? allOnSale.find((p) => p.id === f.pid)
               : undefined
+          // Any post that points at a product — a New listing card or an
+          // official Notice — draws the same rich preview, not a text body.
           const prodImgs = liveProd ? imgsOf(liveProd) : []
           const postImgs = f.imgs || []
 
@@ -763,16 +774,36 @@ export function ForumPage() {
                 ) : (
                   <div className="fprod">
                     {prodImgs.length > 0 && imgSrc(prodImgs[0]) && (
-                      <img
-                        className="fprod-img"
-                        src={imgSrcAt(prodImgs[0], 384)}
-                        alt={f.title || ''}
-                      />
+                      <button
+                        type="button"
+                        className="fprod-thumb"
+                        aria-label={`Open ${f.title || 'the listing'}`}
+                        disabled={!liveProd}
+                        onClick={() => {
+                          if (liveProd) openProduct(liveProd.id)
+                        }}
+                      >
+                        <img
+                          className="fprod-img"
+                          src={imgSrcAt(prodImgs[0], 384)}
+                          alt={f.title || ''}
+                        />
+                      </button>
                     )}
                     <div className="grow" style={{ minWidth: 180 }}>
-                      <b>
-                        {f.svc ? 'New service: ' : 'New: '}
-                        {f.title}
+                      <b className="fprod-name">
+                        {itemPrefix}
+                        {liveProd ? (
+                          <button
+                            type="button"
+                            className="link fprod-title"
+                            onClick={() => openProduct(liveProd.id)}
+                          >
+                            {f.title}
+                          </button>
+                        ) : (
+                          f.title
+                        )}
                       </b>
                       <div className="small muted" style={{ overflowWrap: 'anywhere' }}>
                         {bodyStr.length > 200 ? bodyStr.slice(0, 200) + '...' : bodyStr}

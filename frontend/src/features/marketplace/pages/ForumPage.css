@@ -314,6 +314,35 @@
   object-position: center;
   flex: none;
 }
+/* The thumbnail and the item name both open the listing; the card body and the
+   Comment action still go to the post. */
+.fprod-thumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  flex: none;
+  line-height: 0;
+  border-radius: 10px;
+}
+.fprod-thumb:disabled {
+  cursor: default;
+}
+.fprod-thumb:hover:not(:disabled) .fprod-img {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.fprod-title {
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.fprod-title:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
 .amenu-wrap {
   position: relative;
   flex: none;

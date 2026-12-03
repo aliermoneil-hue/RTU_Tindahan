@@ -34,6 +34,31 @@ def _author_name(listing) -> str:
     return seller.display_name or seller.email.split("@")[0]
 
 
+def announcement_title(listing) -> str:
+    return (listing.title or "")[:120]
+
+
+def announcement_text(listing) -> str:
+    """The card's body: what happened, then the seller's own description."""
+    official = bool(listing.is_official)
+    price = _peso(listing.price)
+    if official:
+        body = f"Now available at the RTU Official Store: {listing.title}"
+    else:
+        body = f"{_author_name(listing)} just listed {listing.title}"
+    if price:
+        body += f" for {price}"
+    body += "."
+    if listing.meetup_place:
+        body += f" Meetup at {listing.meetup_place}."
+    # The forum's product card prints this under the title, so carry the
+    # description rather than only a template sentence.
+    description = (listing.description or "").strip()
+    if description:
+        body += f" {description}"
+    return body[:600]
+
+
 def announce_listing(listing, *, by=None):
     """Publish (or re-publish) the forum card for one listing.
 
@@ -58,26 +83,13 @@ def announce_listing(listing, *, by=None):
         return existing
 
     official = bool(listing.is_official)
-    price = _peso(listing.price)
-    if official:
-        body = f"Now available at the RTU Official Store: {listing.title}"
-        if price:
-            body += f" for {price}"
-        body += "."
-    else:
-        body = f"{_author_name(listing)} just listed {listing.title}"
-        if price:
-            body += f" for {price}"
-        body += "."
-    if listing.meetup_place:
-        body += f" Meetup at {listing.meetup_place}."
 
     return ForumPost.objects.create(
         kind=ForumPost.Kind.NOTICE if official else ForumPost.Kind.LISTING,
         listing=listing,
         author=listing.seller,
-        title=listing.title[:120],
-        body=body[:600],
+        title=announcement_title(listing),
+        body=announcement_text(listing),
         topic="" if official else BUY_SELL_TOPIC,
         moderation_status=ForumPost.ModerationStatus.VISIBLE,
     )

@@ -7,7 +7,11 @@ idempotent, so running it twice changes nothing.
 
 from django.core.management.base import BaseCommand
 
-from apps.catalog.announcements import announce_listing
+from apps.catalog.announcements import (
+    announce_listing,
+    announcement_text,
+    announcement_title,
+)
 from apps.catalog.models import Listing
 
 
@@ -19,6 +23,11 @@ class Command(BaseCommand):
             "--dry-run",
             action="store_true",
             help="List what would be created without writing anything.",
+        )
+        parser.add_argument(
+            "--refresh",
+            action="store_true",
+            help="Also rewrite the title and body of existing cards from the listing.",
         )
 
     def handle(self, *args, **options):
@@ -38,9 +47,30 @@ class Command(BaseCommand):
             if card is not None:
                 created += 1
 
+        refreshed = 0
+        if options["refresh"]:
+            from apps.forum.models import ForumPost
+
+            for card in ForumPost.objects.filter(listing__isnull=False).select_related(
+                "listing"
+            ):
+                title = announcement_title(card.listing)
+                body = announcement_text(card.listing)
+                if card.title == title and card.body == body:
+                    continue
+                if options["dry_run"]:
+                    self.stdout.write(f"would refresh card {card.pk} ({title})")
+                    continue
+                card.title = title
+                card.body = body
+                card.save(update_fields=["title", "body"])
+                refreshed += 1
+
         if options["dry_run"]:
             self.stdout.write(self.style.WARNING("dry run: nothing written"))
         else:
             self.stdout.write(
-                self.style.SUCCESS(f"{created} listing card(s) published")
+                self.style.SUCCESS(
+                    f"{created} listing card(s) published, {refreshed} refreshed"
+                )
             )
