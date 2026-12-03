@@ -5,10 +5,11 @@ import { navigate } from '@/common/router/router'
 import { ago, isSvc, refLabel, stamp } from '../constants'
 import { API_ID_PREFIX } from '../api/listings'
 import { useTindahan } from '../context/TindahanContext'
-import type { Conversation, MessageRef } from '../types'
+import type { ChatMessage, Conversation, MessageRef } from '../types'
 import {
   MESSAGE_REPORT_REASONS,
   apiConversationId,
+  isStaffRole,
   reportConversation,
   type MessageReportReason,
 } from '../api/messages'
@@ -47,7 +48,28 @@ export function MessagesPage() {
   const [reportBusy, setReportBusy] = useState(false)
   const [reportErr, setReportErr] = useState<string | null>(null)
   const [reportDone, setReportDone] = useState(false)
+  // Which message's "..." menu is open. One at a time, like the picker.
+  const [menuFor, setMenuFor] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+
+  // A popover closes when the click lands anywhere else, or on Escape.
+  useEffect(() => {
+    if (!menuFor) return
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && target.closest('.m-msg-menu-wrap')) return
+      setMenuFor(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuFor(null)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuFor])
 
   async function sendReport() {
     if (!cur) return
@@ -57,6 +79,19 @@ export function MessagesPage() {
       return
     }
     const messageId = reportFor?.messageId
+    // The office is not a counterparty: a report about staff goes through an
+    // appeal, and the server refuses these too.
+    if (!messageId && staffPeer(cur)) {
+      setReportErr('Conversations with RTU staff cannot be reported.')
+      return
+    }
+    if (messageId) {
+      const target = cur.msgs.find((m) => m.id === messageId)
+      if (target?.staff) {
+        setReportErr('Messages from RTU staff cannot be reported.')
+        return
+      }
+    }
     const numericMessage = messageId?.startsWith('api:m')
       ? Number(messageId.slice('api:m'.length))
       : undefined
@@ -107,6 +142,21 @@ export function MessagesPage() {
       : c.buyerName
   const peerEmail = (c: Conversation) =>
     currentAccount.email === c.buyer ? c.seller : c.buyer
+
+  // The office is not a counterparty: conversations with staff are not
+  // reportable, and neither is anything those accounts wrote. The server role
+  // travels with the thread; the local snapshot's accounts cover demo data.
+  const staffPeer = (c: Conversation): boolean => {
+    if (!c.seller && currentAccount.email === c.buyer) return true
+    const role = currentAccount.email === c.buyer ? c.sellerRole : c.buyerRole
+    if (isStaffRole(role)) return true
+    const email = peerEmail(c)
+    return isStaffRole(email ? acctByEmail(email)?.role : undefined)
+  }
+
+  // Only a server-backed message from another member has an action.
+  const canReportMessage = (m: ChatMessage): boolean =>
+    m.id.startsWith('api:m') && !m.staff && m.from !== currentAccount.email
 
   const isMyListing = (id: string) =>
     myListings.some((l) => `${API_ID_PREFIX}${l.slug}` === id) ||
@@ -195,9 +245,7 @@ export function MessagesPage() {
               const nm = peer(c)
               const pe = peerEmail(c)
               const peerAcct = pe ? acctByEmail(pe) : undefined
-              const isStaffPeer =
-                (!c.seller && currentAccount.email === c.buyer) ||
-                peerAcct?.role === 'moderator'
+              const isStaffPeer = staffPeer(c)
               const hasAdminReview = c.msgs.some((m) => Boolean(m.adminReview))
 
               return (
@@ -208,6 +256,7 @@ export function MessagesPage() {
                     un ? 'unread' : ''
                   }`.trim()}
                   onClick={() => {
+                    setMenuFor(null)
                     setSelectedConvId(c.id)
                   }}
                 >
@@ -279,9 +328,7 @@ export function MessagesPage() {
                 const nm = peer(cur)
                 const pe = peerEmail(cur)
                 const peerAcct = pe ? acctByEmail(pe) : undefined
-                const isStaffPeer =
-                  (!cur.seller && currentAccount.email === cur.buyer) ||
-                  peerAcct?.role === 'moderator'
+                const isStaffPeer = staffPeer(cur)
                 const listing = cur.ref.pid ? byId(cur.ref.pid) : undefined
                 const canEditRejectedListing = cur.ref.pid && isMyListing(cur.ref.pid)
 
@@ -336,17 +383,19 @@ export function MessagesPage() {
                         Edit & resubmit
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={() => {
-                        setReportFor({})
-                        setReportErr(null)
-                        setReportDone(false)
-                      }}
-                    >
-                      <Icon name="flag" size="sm" /> Report
-                    </button>
+                    {!isStaffPeer && (
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => {
+                          setReportFor({})
+                          setReportErr(null)
+                          setReportDone(false)
+                        }}
+                      >
+                        <Icon name="flag" size="sm" /> Report
+                      </button>
+                    )}
                     {cur.ref.type === 'order' && (
                       <button
                         type="button"
@@ -374,6 +423,7 @@ export function MessagesPage() {
                 aria-live="polite"
                 onClick={() => {
                   if (pickerIndex !== null) setPickerIndex(null)
+                  if (menuFor !== null) setMenuFor(null)
                 }}
               >
                 {cur.msgs.map((m, i) => {
@@ -407,19 +457,6 @@ export function MessagesPage() {
                             m.adminReview ? 'admin-review-bub' : ''
                           }`.trim()}
                         >
-                          {!me && m.id.startsWith('api:m') && (
-                            <button
-                              type="button"
-                              className="link tiny m-report-link"
-                              onClick={() => {
-                                setReportFor({ messageId: m.id })
-                                setReportErr(null)
-                                setReportDone(false)
-                              }}
-                            >
-                              Report this message
-                            </button>
-                          )}
                           {m.adminReview && (
                             <div className="m-admin-review-head">
                               <Icon name="shield" size="sm" />
@@ -485,6 +522,52 @@ export function MessagesPage() {
                                   {emoji}
                                 </button>
                               ))}
+                            </div>
+                          )}
+
+                          {/* Message actions sit under the bubble, not inside
+                              it: the text stays the only thing in the bubble. */}
+                          {canReportMessage(m) && (
+                            <div className="m-msg-menu-wrap">
+                              <button
+                                type="button"
+                                className={`m-msg-more ${
+                                  menuFor === m.id ? 'is-open' : ''
+                                }`.trim()}
+                                title="Message actions"
+                                aria-label="Message actions"
+                                aria-haspopup="menu"
+                                aria-expanded={menuFor === m.id}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  playPop()
+                                  setMenuFor(menuFor === m.id ? null : m.id)
+                                }}
+                              >
+                                <Icon name="dots" size="sm" />
+                              </button>
+                              {menuFor === m.id && (
+                                <div
+                                  className="m-msg-menu"
+                                  role="menu"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="m-msg-menu-item"
+                                    onClick={() => {
+                                      setMenuFor(null)
+                                      setReportFor({ messageId: m.id })
+                                      setReportErr(null)
+                                      setReportDone(false)
+                                    }}
+                                  >
+                                    <Icon name="flag" size="sm" />
+                                    Report this message
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -584,7 +667,11 @@ export function MessagesPage() {
                   className="input"
                   id="mi-text"
                   rows={1}
-                  placeholder="Write a message or reply to the review..."
+                  placeholder={
+                    cur.ref.type === 'product'
+                      ? 'Write a message about this listing...'
+                      : 'Write a message...'
+                  }
                   aria-label="Message"
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}

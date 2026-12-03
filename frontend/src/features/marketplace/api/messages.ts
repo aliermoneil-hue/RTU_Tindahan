@@ -18,6 +18,8 @@ export interface ApiMessage {
   sender: number | null
   sender_email: string | null
   sender_name: string | null
+  /** moderator | administrator | office_staff | user | visitor */
+  sender_role?: string | null
   body: string
   created_at: string
   read_at: string | null
@@ -28,9 +30,11 @@ export interface ApiConversation {
   buyer: number
   buyer_name: string
   buyer_email: string
+  buyer_role?: string | null
   seller: number
   seller_name: string
   seller_email: string
+  seller_role?: string | null
   listing: number | null
   listing_title: string | null
   listing_slug: string | null
@@ -98,11 +102,16 @@ export function toChatMessage(dto: ApiMessage): ChatMessage {
     id: `${MESSAGE_ID_PREFIX}m${dto.id}`,
     from: dto.sender_email || 'unknown',
     name: dto.sender_name || dto.sender_email || 'Member',
-    staff: false,
+    staff: isStaffRole(dto.sender_role),
     text: dto.body,
     ts: dto.created_at,
     ref: null,
   }
+}
+
+/** Roles whose messages a member may not report: the office, not a seller. */
+export function isStaffRole(role?: string | null): boolean {
+  return role === 'moderator' || role === 'administrator' || role === 'office_staff'
 }
 
 export function toConversation(dto: ApiConversation, me?: string | null): Conversation {
@@ -124,8 +133,10 @@ export function toConversation(dto: ApiConversation, me?: string | null): Conver
     id: `${MESSAGE_ID_PREFIX}cv-${dto.id}`,
     buyer: dto.buyer_email,
     buyerName: dto.buyer_name,
+    buyerRole: dto.buyer_role,
     seller: dto.seller_email,
     sellerName: dto.seller_name,
+    sellerRole: dto.seller_role,
     ref,
     msgs,
     last: msgs.length ? msgs[msgs.length - 1].ts : dto.created_at,

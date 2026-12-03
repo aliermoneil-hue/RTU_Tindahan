@@ -433,8 +433,11 @@ export interface Conversation {
   alias?: string[]
   buyer: string
   buyerName: string
+  /** Server role of each side; a chat with staff cannot be reported. */
+  buyerRole?: string | null
   seller: string | null
   sellerName: string
+  sellerRole?: string | null
   ref: MessageRef
   msgs: ChatMessage[]
   last: string

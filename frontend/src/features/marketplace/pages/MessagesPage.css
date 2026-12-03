@@ -204,6 +204,86 @@
   transform: scale(1.08);
 }
 
+/* Message actions: a subtle "..." under the bubble, opening a small menu.
+   The bubble itself holds only the message and its metadata. */
+.m-msg-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.m-msg-more {
+  opacity: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: opacity 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+  box-shadow: 0 2px 6px rgba(10, 20, 38, 0.14);
+  padding: 0;
+}
+.m-bub-wrap:hover .m-msg-more,
+.m-msg-more:focus-visible,
+.m-msg-more.is-open {
+  opacity: 1;
+}
+.m-msg-more:hover,
+.m-msg-more.is-open {
+  color: var(--ink);
+  background: var(--soft, var(--bg));
+  border-color: var(--line);
+  transform: scale(1.08);
+}
+.m-msg-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 196px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(10, 20, 38, 0.2);
+}
+.m-row.me .m-msg-menu {
+  left: auto;
+  right: 0;
+}
+.m-msg-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.m-msg-menu-item:hover,
+.m-msg-menu-item:focus-visible {
+  background: var(--soft, var(--bg));
+}
+.m-msg-menu-item svg {
+  color: var(--muted);
+}
+:root[data-theme='dark'] .m-msg-menu {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+:root[data-theme='dark'] .m-msg-more {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
 /* Emoji picker popup bar anchored above the bottom corner */
 .m-react-picker {
   position: absolute;
