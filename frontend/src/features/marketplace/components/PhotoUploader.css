@@ -111,10 +111,9 @@ label.uadd,
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
+  /* In the flow: the tile scrolls with the photos. It used to be sticky at
+     left: 0, so on a horizontal strip it floated over the first thumbnail. */
   scroll-snap-align: start;
-  position: sticky;
-  left: 0;
-  z-index: 2;
 }
 .field label.uadd:hover,
 label.uadd:hover,
