@@ -4,7 +4,7 @@ import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
 import { Icon } from '@/common/components/Icon'
 import { apiDownload } from '@/common/api/client'
 import { navigate } from '@/common/router/router'
-import { baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
+import { baoActiveTicketCount, baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
 import { peso, TICKET_DECLINE_REASONS } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
@@ -300,10 +300,9 @@ useEffect(() => {
     { key: 'past', label: 'Past', count: pastStaffTxns.length },
   ]
   // The tab badge must agree with the three pills under it, so it is the sum
-  // of exactly those lists — not "new" with an unrelated open-order count as
-  // its fallback, which read (1) while every pill said 0.
-  const activeIncomingCount =
-    newStaffTxns.length + acceptedStaffTxns.length + readyStaffTxns.length
+  // of exactly those lists — shared with the sidebar link, so both badges
+  // always read the same number.
+  const activeIncomingCount = baoActiveTicketCount(db.txn)
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { Link } from '@/common/router/router'
 import type { Role } from '@/common/types'
-import { baoIsOfficialTxn, baoLowUnits, baoStatusOf } from '@/features/marketplace/baoHelpers'
+import { baoActiveTicketCount, baoIsOfficialTxn, baoLowUnits, baoStatusOf } from '@/features/marketplace/baoHelpers'
 import { FR_STATUS } from '@/features/marketplace/constants'
 import { fetchAppeals } from '@/features/marketplace/api/appeals'
 import { fetchMessageReports } from '@/features/marketplace/api/messages'
@@ -137,11 +137,14 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
   const baoWaitingCount = db.txn
     .filter(baoIsOfficialTxn)
     .filter((t) => baoStatusOf(t) === 'Request Received').length
+  // The link that opens Admin | RTU Shop speaks for its Incoming orders tab,
+  // so it counts every status that tab still shows, not only "To accept".
+  const baoActiveCount = baoActiveTicketCount(db.txn)
   const baoLowCount = baoLowUnits(db.official).length
 
   const badgeFor = (path: string): number => {
     if (path === 'orders') return activeOrders
-    if (path === 'shop') return isStaffUser ? baoWaitingCount : newSellerReqs
+    if (path === 'shop') return isStaffUser ? baoActiveCount : newSellerReqs
     if (path === 'moderation') return openFlags
     if (path === 'baoorders') return baoWaitingCount
     if (path === 'baostock') return baoLowCount

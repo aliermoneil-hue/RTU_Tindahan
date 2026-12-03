@@ -255,6 +255,28 @@ export const baoIsOfficialOrder = (
 export const baoStatusOf = (t?: TransactionRecord | null): BaoStatus =>
   (t && (t.bst || BAO_FROM_LEGACY[t.status])) || 'Request Received'
 
+/** Statuses a store ticket can be in and still need staff attention. */
+export const BAO_ACTIVE_STATUSES: BaoStatus[] = [
+  'Request Received',
+  'Confirmed',
+  'On Hold',
+  'Ready for Pickup',
+]
+
+export const baoIsActiveTxn = (t?: TransactionRecord | null): boolean =>
+  Boolean(t && BAO_ACTIVE_STATUSES.includes(baoStatusOf(t)))
+
+/**
+ * Official tickets still waiting on staff.
+ *
+ * Every badge that speaks for the Incoming orders tab must use this — the
+ * sidebar link, the tab badge and the dashboard KPI — or they drift apart
+ * (the sidebar once counted only "To accept" while the tab counted ready and
+ * awaiting-claim tickets too).
+ */
+export const baoActiveTicketCount = (txns: TransactionRecord[]): number =>
+  (txns || []).filter(baoIsOfficialTxn).filter(baoIsActiveTxn).length
+
 export function baoDayKey(d = new Date()): string {
   return (
     String(d.getFullYear()).slice(2) +
