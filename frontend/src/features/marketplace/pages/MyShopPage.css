@@ -99,6 +99,18 @@
   grid-auto-rows: 1fr;
   gap: 12px;
 }
+/* The Open store requests tile opens the Incoming orders tab. */
+.kpi-link {
+  cursor: pointer;
+}
+.kpi-link:hover,
+.kpi-link:focus-visible {
+  border-color: var(--blue);
+  outline: none;
+}
+.kpi-link:focus-visible {
+  box-shadow: 0 0 0 2px var(--blue-soft, rgba(37, 99, 235, 0.28));
+}
 .shop-my-listings-card {
   display: flex;
   flex-direction: column;

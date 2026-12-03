@@ -303,6 +303,18 @@ useEffect(() => {
   // of exactly those lists — shared with the sidebar link, so both badges
   // always read the same number.
   const activeIncomingCount = baoActiveTicketCount(db.txn)
+  // Opening the queue from the KPI should land on a pill that has something
+  // in it, not on an empty "To accept".
+  const openIncomingOrders = () => {
+    setShopTab('orders')
+    setReqFilter(
+      newStaffTxns.length > 0
+        ? 'new'
+        : acceptedStaffTxns.length > 0
+          ? 'accepted'
+          : 'ready',
+    )
+  }
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns
@@ -1120,8 +1132,29 @@ useEffect(() => {
                       ],
                       ['Completed pickups', String(completedCount), 'Confirmed on campus'],
                     ] as const)
-              ).map((k) => (
-                <div key={k[0]} className="card stack" style={{ gap: 4 }}>
+              ).map((k) => {
+                const opensIncomingOrders =
+                  isStaffUser && k[0] === 'Open store requests'
+                return (
+                <div
+                  key={k[0]}
+                  className={`card stack${opensIncomingOrders ? ' kpi-link' : ''}`}
+                  style={{ gap: 4 }}
+                  {...(opensIncomingOrders
+                    ? {
+                        role: 'button',
+                        tabIndex: 0,
+                        'aria-label': 'Open Incoming orders',
+                        onClick: openIncomingOrders,
+                        onKeyDown: (e: React.KeyboardEvent) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            openIncomingOrders()
+                          }
+                        },
+                      }
+                    : {})}
+                >
                   <span className="small muted">{k[0]}</span>
                   <b className="tnum" style={{ fontSize: 24 }}>
                     {k[1]}
@@ -1130,7 +1163,8 @@ useEffect(() => {
                     {k[2]}
                   </span>
                 </div>
-              ))}
+                )
+              })}
             </div>
             {/* The marketplace only shows published rows, so a listing that is
                 still waiting for approval would otherwise disappear from the
@@ -1200,6 +1234,10 @@ useEffect(() => {
               what makes them appear here at all - they used to be written into
               the buyer's own browser and never arrived. */}
           {(() => {
+            // Staff work every store ticket from the Incoming orders tab; a
+            // second seller list here duplicated those rows and its local
+            // actions were undone by the next poll. Students keep theirs.
+            if (isStaffUser) return null
             const incoming = apiOrders.filter(
               (o) => o.seller_email === currentAccount.email,
             )
