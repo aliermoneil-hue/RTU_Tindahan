@@ -229,6 +229,7 @@ export function toPrototypeProduct(dto: ApiListing): PrototypeProduct {
     smallSeller: dto.is_small_seller,
     hidden: false,
     fulfillment: dto.fulfillment ?? 'pickup',
+    moderation: dto.moderation_status,
   }
 }
 

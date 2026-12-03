@@ -71,6 +71,12 @@ export interface PrototypeProduct {
    * screen that posts a variant back needs this rather than the slug.
    */
   apiListingId?: number
+  /**
+   * The catalogue's moderation state, when the product came from the API.
+   * Undefined for prototype/local rows. Anything other than 'approved' must
+   * never be treated as a live listing.
+   */
+  moderation?: string
 }
 
 export interface UserListingRecord {

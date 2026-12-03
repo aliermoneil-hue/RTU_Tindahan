@@ -1937,7 +1937,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     const studentLive = db.userListings
       .filter((l) => l.state === 'live' && !l.paused && !l.modHold && !blocked.has(l.ownerEmail))
       .map((l) => l.product)
-    return [...officialLive, ...studentLive]
+    // Belt and braces: the API feed only carries approved rows, but any row
+    // that still remembers a moderation state other than 'approved' is not a
+    // marketplace item, whoever put it in the snapshot.
+    return [...officialLive, ...studentLive].filter(
+      (p) => !p.moderation || p.moderation === 'approved',
+    )
   }, [db.accounts, db.official, db.userListings, storeBlocked])
 
   const allProducts = useMemo(() => allOnSale.filter((p) => !isSvc(p)), [allOnSale])

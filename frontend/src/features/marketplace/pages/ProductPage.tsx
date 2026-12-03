@@ -52,6 +52,10 @@ export function ProductPage() {
   const pid = urlId || selectedProductId
   const p = pid ? byId(pid) : undefined
   const isOwner = Boolean(p && currentAccount && p.owner === currentAccount.email)
+  // A listing that has not been approved is not for sale. It stays reachable
+  // for its owner (and staff) as a preview, but it must look like a draft, not
+  // like something already in the marketplace.
+  const notApproved = Boolean(p?.moderation && p.moderation !== 'approved')
   const canView = p ? allOnSale.some((x) => String(x.id) === String(p.id)) || allServices.some((x) => String(x.id) === String(p.id)) || isOwner || isStaffUser : false
 
   // Keep the internal selection in sync with the URL id (e.g. after login from a guest link).
@@ -640,6 +644,22 @@ export function ProductPage() {
               </div>
             )}
 
+            {notApproved && (
+              <div className="note" role="status">
+                <Icon name="clock" size="sm" />
+                <span className="small">
+                  <b>
+                    {p.moderation === 'rejected'
+                      ? 'Not approved.'
+                      : 'Waiting for staff approval.'}
+                  </b>{' '}
+                  {p.moderation === 'rejected'
+                    ? 'This listing is hidden from buyers. You can appeal it from My Shop.'
+                    : 'Buyers cannot see or order this listing until RTU staff approve it.'}
+                </span>
+              </div>
+            )}
+
             <div className="row wrap" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <div className="qty" role="group" aria-label="Quantity">
                 <button
@@ -682,7 +702,7 @@ export function ProductPage() {
               <button
                 type="button"
                 className="btn ghost grow"
-                disabled={availStock < 1 || sellerFulfillment === 'none'}
+                disabled={availStock < 1 || sellerFulfillment === 'none' || notApproved}
                 onClick={() => {
                   if (sellerFulfillment === 'none') {
                     toast('This listing does not have an active fulfillment method.')
@@ -710,7 +730,7 @@ export function ProductPage() {
               <button
                 type="button"
                 className="btn yellow grow"
-                disabled={availStock < 1 || sellerFulfillment === 'none'}
+                disabled={availStock < 1 || sellerFulfillment === 'none' || notApproved}
                 onClick={() => {
                   if (sellerFulfillment === 'none') {
                     toast('This listing does not have an active fulfillment method.')
