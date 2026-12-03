@@ -421,6 +421,74 @@ class ForumApiTests(APITestCase):
         self.assertEqual(resolved.json()["action"], "hide")
         self.assertTrue(ForumPost.objects.get(pk=post_id).is_hidden)
 
+    def test_warning_the_author_sends_the_note_and_keeps_the_post(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(self.other)
+        report_id = self.client.post(
+            "/api/v1/forum/reports/",
+            {"type": "post", "post": post_id, "reason": "Spam or advertising"},
+            format="json",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        resolved = self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/",
+            {
+                "status": "actioned",
+                "action": "warn",
+                "note": "PLS don't post anything like this again",
+            },
+            format="json",
+        )
+
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK)
+        self.assertFalse(ForumPost.objects.get(pk=post_id).is_hidden)
+
+        notice = Notification.objects.filter(user=self.author, kind="report").latest("id")
+        self.assertIn("PLS don't post anything like this again", notice.text)
+        self.assertEqual(notice.link_kind, "post")
+        self.assertEqual(notice.link_id, str(post_id))
+        # The reporter keeps their own outcome message.
+        self.assertTrue(
+            Notification.objects.filter(user=self.other, kind="report").exists()
+        )
+
+    def test_warning_a_comment_author_links_to_its_post(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(self.other)
+        comment = self.client.post(
+            f"/api/v1/forum/posts/{post_id}/comments/", {"text": "Rude"}, format="json"
+        ).json()
+
+        self.client.force_authenticate(self.author)
+        report_id = self.client.post(
+            "/api/v1/forum/reports/",
+            {
+                "type": "comment",
+                "post": post_id,
+                "comment": comment["id"],
+                "reason": "Harassment or bullying",
+            },
+            format="json",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        resolved = self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/",
+            {"status": "actioned", "action": "warn", "note": "Keep it civil."},
+            format="json",
+        )
+
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK)
+        notice = Notification.objects.filter(user=self.other, kind="report").latest("id")
+        self.assertIn("Keep it civil.", notice.text)
+        self.assertEqual(notice.link_kind, "post")
+        self.assertEqual(notice.link_id, str(post_id))
+
     def test_a_member_cannot_resolve_a_report(self):
         post_id = self.post().json()["id"]
         self.client.force_authenticate(self.other)

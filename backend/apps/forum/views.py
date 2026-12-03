@@ -715,8 +715,34 @@ class ForumReportViewSet(
             target_type="forum report",
             target_id=report.pk,
             target_name=report.reason,
-            note=f"{report.status}" + (f" / {report.resolution}" if report.resolution else "") + (f" / {act}" if act else ""),
+            note=f"{report.status} / {report.resolution}" + (f" / {act}" if act else ""),
         )
+        # A warning is a message to the author, not a line on the report. Without
+        # this the moderator's note stayed in the queue and the member was never
+        # told anything happened.
+        if act == "warn":
+            warning = report.note or "Please follow the community guidelines."
+            if report.comment_id:
+                target = report.comment.author
+                text = f"A moderator warned you about your forum comment: {warning}"
+                link_kind, link_id = "post", report.comment.post_id
+            elif report.post_id:
+                target = report.post.author
+                text = f"A moderator warned you about your forum post: {warning}"
+                link_kind, link_id = "post", report.post_id
+            else:
+                target = report.reported_user
+                text = f"A moderator sent you a warning: {warning}"
+                link_kind, link_id = "", ""
+            if target is not None and target.pk != request.user.pk:
+                notify(
+                    target,
+                    text,
+                    kind="report",
+                    link_kind=link_kind,
+                    link_id=link_id,
+                    actor=request.user,
+                )
         if report.reporter_id != request.user.id:
             if report.resolution == ForumReport.Resolution.ACTIONED:
                 outcome = "Staff reviewed your report and took action."
