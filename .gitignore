@@ -276,3 +276,4 @@ ml/data/labeled_photos/unlabelled/
 # Decisions harvested from the live queue: regenerated on demand, and it is other
 # people's listing text. Not repository content.
 ml/data/harvested_from_queue.csv
+.vercel
