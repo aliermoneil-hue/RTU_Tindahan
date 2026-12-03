@@ -5,7 +5,7 @@ import { Icon } from '@/common/components/Icon'
 import { apiDownload } from '@/common/api/client'
 import { navigate } from '@/common/router/router'
 import { baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
-import { peso } from '../constants'
+import { peso, TICKET_DECLINE_REASONS } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
 import { API_ID_PREFIX, type ApiListing, deleteListing, updateListing } from '../api/listings'
@@ -1669,11 +1669,18 @@ useEffect(() => {
                                             yes: 'Yes, decline',
                                             no: 'Keep ticket',
                                             danger: true,
-                                            run: () => {
+                                            reason: {
+                                              label: 'Cancellation reason',
+                                              presets: TICKET_DECLINE_REASONS,
+                                              otherLabel: 'Other (type a reason)',
+                                              placeholder:
+                                                'Describe why this ticket is being declined',
+                                            },
+                                            run: (reason) => {
                                               const res = baoTransitionTicket(
                                                 t.id,
                                                 'Cancelled',
-                                                { byStudent: false },
+                                                { byStudent: false, note: reason },
                                               )
                                               if (!res.ok) {
                                                 toast(

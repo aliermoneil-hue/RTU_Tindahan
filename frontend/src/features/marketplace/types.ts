@@ -523,6 +523,17 @@ export interface AuditLogEntry {
   note: string
 }
 
+export interface ConfirmDialogReason {
+  /** Field label, e.g. "Cancellation reason". */
+  label: string
+  /** Quick presets; the dialog adds "Other" after them. */
+  presets: string[]
+  /** Label for the free-text option. Defaults to "Other". */
+  otherLabel?: string
+  /** Placeholder for the free-text input. */
+  placeholder?: string
+}
+
 export interface ConfirmDialogConfig {
   id: string
   title: string
@@ -530,7 +541,9 @@ export interface ConfirmDialogConfig {
   yes: string
   no: string
   danger?: boolean
-  run: () => void
+  /** When set, the dialog asks for a reason and hands it to `run`. */
+  reason?: ConfirmDialogReason
+  run: (reason?: string) => void
 }
 
 

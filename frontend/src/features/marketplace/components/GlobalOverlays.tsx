@@ -30,11 +30,108 @@ import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt, imgValidate } from '../imageStore'
 import { API_ID_PREFIX } from '../api/listings'
 import type { ApiOrder } from '../api/orders'
-import type { ListingKind, TransactionLine, TransactionRecord } from '../types'
+import type { ListingKind, TransactionLine, TransactionRecord, ConfirmDialogConfig } from '../types'
 import { AvatarBadge } from './AvatarBadge'
 import { AvatarAdjustModal } from './PhotoUploader'
 import { RatingText } from './StarRating'
 import './GlobalOverlays.css'
+
+/**
+ * The shared "are you sure" dialog.
+ *
+ * A dialog that carries `reason` asks why before it runs: declining a ticket
+ * needs one, and the server refuses Cancelled without it. The answer resets
+ * because the caller mounts this with the dialog id as its key.
+ */
+export function ConfirmDialog({
+  dialog,
+  onClose,
+}: {
+  dialog: ConfirmDialogConfig
+  onClose: () => void
+}) {
+  const [reason, setReason] = useState('')
+  const [other, setOther] = useState('')
+  const otherKey = '__other__'
+  const cfg = dialog.reason
+  const isOther = reason === otherKey
+  const value = !cfg ? undefined : isOther ? other.trim() : reason
+  const missing = Boolean(cfg && !value)
+
+  return (
+    <>
+      <div className="modal-scrim cfm-scrim show" onClick={onClose} />
+      <div
+        className="card dlg dlg-cfm"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="cfm-title"
+      >
+        <div className="row between">
+          <h3 id="cfm-title">{dialog.title || 'Are you sure?'}</h3>
+          <button type="button" className="iconbtn" aria-label="Close" onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </div>
+        <p className="small" style={{ lineHeight: 1.55 }}>
+          {dialog.msg || ''}
+        </p>
+        {cfg && (
+          <div className="field">
+            <label htmlFor="cfm-reason">{cfg.label}</label>
+            <select
+              id="cfm-reason"
+              className="input"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            >
+              <option value="">Choose a reason…</option>
+              {cfg.presets.map((preset) => (
+                <option key={preset} value={preset}>
+                  {preset}
+                </option>
+              ))}
+              <option value={otherKey}>{cfg.otherLabel || 'Other'}</option>
+            </select>
+            {isOther && (
+              <input
+                id="cfm-reason-other"
+                className="input"
+                type="text"
+                value={other}
+                maxLength={200}
+                placeholder={cfg.placeholder || 'Type the reason'}
+                onChange={(e) => setOther(e.target.value)}
+              />
+            )}
+            {missing && (
+              <p className="tiny muted" role="status" style={{ margin: 0 }}>
+                {isOther ? 'Type the reason to continue.' : 'A reason is required to decline.'}
+              </p>
+            )}
+          </div>
+        )}
+        <div className="row dlg-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            {dialog.no || 'Cancel'}
+          </button>
+          <button
+            type="button"
+            className={`btn ${dialog.danger ? 'danger' : ''}`.trim()}
+            disabled={missing}
+            onClick={() => {
+              if (missing) return
+              onClose()
+              dialog.run(value)
+            }}
+          >
+            {dialog.yes || 'Confirm'}
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
 
 export function GlobalOverlays() {
   const {
@@ -117,49 +214,11 @@ export function GlobalOverlays() {
       </div>
 
       {confirmDialog && (
-        <>
-          <div
-            className="modal-scrim cfm-scrim show"
-            onClick={closeConfirmDlg}
-          />
-          <div
-            className="card dlg dlg-cfm"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="cfm-title"
-          >
-            <div className="row between">
-              <h3 id="cfm-title">{confirmDialog.title || 'Are you sure?'}</h3>
-              <button
-                type="button"
-                className="iconbtn"
-                aria-label="Close"
-                onClick={closeConfirmDlg}
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-            <p className="small" style={{ lineHeight: 1.55 }}>
-              {confirmDialog.msg || ''}
-            </p>
-            <div className="row dlg-actions">
-              <button type="button" className="btn ghost" onClick={closeConfirmDlg}>
-                {confirmDialog.no || 'Cancel'}
-              </button>
-              <button
-                type="button"
-                className={`btn ${confirmDialog.danger ? 'danger' : ''}`.trim()}
-                onClick={() => {
-                  const fn = confirmDialog.run
-                  closeConfirmDlg()
-                  fn()
-                }}
-              >
-                {confirmDialog.yes || 'Confirm'}
-              </button>
-            </div>
-          </div>
-        </>
+        <ConfirmDialog
+          key={confirmDialog.id}
+          dialog={confirmDialog}
+          onClose={closeConfirmDlg}
+        />
       )}
 
       {activeModal && (

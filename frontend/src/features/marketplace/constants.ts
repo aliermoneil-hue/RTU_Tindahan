@@ -144,6 +144,18 @@ export const ORDER_REPORT_REASONS_BUYER = [
   'Other transaction problem',
 ]
 
+/**
+ * Quick reasons the office picks from when declining an Official Store ticket.
+ * The confirm dialog appends its own "Other" free-text option; the server
+ * requires a reason for Cancelled, so one of these always travels with it.
+ */
+export const TICKET_DECLINE_REASONS = [
+  'Out of stock',
+  'Item no longer available',
+  'Unable to fulfill meetup schedule',
+  'Duplicate or invalid order',
+]
+
 // RM-02: Received, Under Review, Resolved - plus what a resolved one meant.
 export const FR_STATUS: Record<string, string> = {
   received: 'Received',
