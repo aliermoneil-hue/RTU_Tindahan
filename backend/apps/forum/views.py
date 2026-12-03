@@ -19,6 +19,7 @@ a timestamp rather than deleting, and a comment with replies is soft-deleted so
 the thread below it survives.
 """
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -90,6 +91,103 @@ def delete_comment(comment):
         comment.save(update_fields=["deleted_at", "text", "hidden_by", "hidden_at"])
     else:
         comment.delete()
+
+
+def excerpt(text, limit=70):
+    """A short, single-line stand-in for content quoted in a notification."""
+    clean = " ".join((text or "").split())
+    if len(clean) <= limit:
+        return clean
+    return clean[: limit - 1].rstrip() + "…"
+
+
+def content_target(report):
+    """Who wrote the reported content, what it is, and where to see it.
+
+    Captured before the action runs: a delete leaves nothing to read
+    afterwards, and the author still deserves to be told what happened.
+    """
+    if report.comment_id:
+        comment = report.comment
+        if comment is None:
+            return None
+        post = comment.post
+        summary = excerpt(comment.text or (post.title if post else ""))
+        return {
+            "author": comment.author,
+            "noun": "comment",
+            "summary": summary,
+            "link_kind": "post",
+            "link_id": comment.post_id,
+            "was_hidden": comment.hidden_at is not None,
+        }
+    if report.post_id:
+        post = report.post
+        if post is None:
+            return None
+        return {
+            "author": post.author,
+            "noun": "forum post",
+            "summary": excerpt(post.title or post.body),
+            "link_kind": "post",
+            "link_id": post.pk,
+            "was_hidden": post.hidden_at is not None,
+        }
+    if report.listing_id:
+        listing = report.listing
+        if listing is None:
+            return None
+        return {
+            "author": listing.seller,
+            "noun": "listing",
+            "summary": excerpt(listing.title),
+            "link_kind": "shop",
+            "link_id": "",
+            "was_hidden": listing.moderation_status
+            == listing.ModerationStatus.REJECTED,
+        }
+    return None
+
+
+def notify_content_author(*, target, act, note, by):
+    """Tell the member what a moderator did to their content, once per effect.
+
+    A `hide` on content already hidden (or a `restore` of something visible)
+    changes nothing, so it sends nothing: resolving the same report twice must
+    not ring the bell twice.
+    """
+    if target is None:
+        return None
+    author = target["author"]
+    if author is None or (by is not None and author.pk == by.pk):
+        return None
+    was_hidden = bool(target["was_hidden"])
+    if act == "hide" and was_hidden:
+        return None
+    if act == "restore" and not was_hidden:
+        return None
+
+    where = f' "{target["summary"]}"' if target["summary"] else ""
+    if act == "hide":
+        text = f"A moderator hid your {target['noun']}{where}."
+    elif act == "delete":
+        text = f"A moderator removed your {target['noun']}{where}."
+    elif act == "restore":
+        text = f"A moderator restored your {target['noun']}{where}. It is visible again."
+    else:
+        return None
+    if note:
+        text += f" Reason: {note}"
+    if act != "restore":
+        text += " If you think this is a mistake, message the RTU staff."
+    return notify(
+        author,
+        text,
+        kind="report",
+        link_kind=target.get("link_kind", ""),
+        link_id=target.get("link_id", ""),
+        actor=by,
+    )
 
 
 class ForumPostViewSet(
@@ -377,6 +475,16 @@ class ForumPostViewSet(
         act = payload.validated_data["action"]
 
         target_name = post.title or post.body[:60] or f"Post {post.pk}"
+        note = (request.data.get("note") or "").strip()
+        was_held = False
+        author_target = {
+            "author": post.author,
+            "noun": "forum post",
+            "summary": excerpt(post.title or post.body),
+            "link_kind": "post",
+            "link_id": post.pk,
+            "was_hidden": post.hidden_at is not None,
+        }
         if act == "hide":
             hide_post(post, request.user)
         elif act == "restore":
@@ -418,6 +526,9 @@ class ForumPostViewSet(
             post.pinned = False
             post.save(update_fields=["pinned"])
         elif act == "delete":
+            notify_content_author(
+                target=author_target, act="delete", note=note, by=request.user
+            )
             post.delete()
             record(
                 request.user,
@@ -427,6 +538,17 @@ class ForumPostViewSet(
                 target_name=target_name,
             )
             return Response(status=status.HTTP_204_NO_CONTENT)
+
+        if act == "hide":
+            notify_content_author(
+                target=author_target, act="hide", note=note, by=request.user
+            )
+        elif act == "restore" and not was_held:
+            # A post that was hidden and is back on the feed: the same good news
+            # as a released hold, phrased for a takedown.
+            notify_content_author(
+                target=author_target, act="restore", note=note, by=request.user
+            )
 
         record(
             request.user,
@@ -472,6 +594,20 @@ class ForumCommentViewSet(
         comment = self.get_object()
         if comment.author_id != request.user.id and not is_staff(request.user):
             raise PermissionDenied("You can only delete your own comments.")
+        if is_staff(request.user) and comment.author_id != request.user.id:
+            notify_content_author(
+                target={
+                    "author": comment.author,
+                    "noun": "comment",
+                    "summary": excerpt(comment.text or comment.post.title),
+                    "link_kind": "post",
+                    "link_id": comment.post_id,
+                    "was_hidden": False,
+                },
+                act="delete",
+                note="",
+                by=request.user,
+            )
         delete_comment(comment)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -485,6 +621,15 @@ class ForumCommentViewSet(
         act = payload.validated_data["action"]
 
         target_name = comment.text[:60] or f"Comment {comment.pk}"
+        note = (request.data.get("note") or "").strip()
+        author_target = {
+            "author": comment.author,
+            "noun": "comment",
+            "summary": excerpt(comment.text or comment.post.title),
+            "link_kind": "post",
+            "link_id": comment.post_id,
+            "was_hidden": comment.hidden_at is not None,
+        }
         if act == "hide":
             hide_comment(comment, request.user)
             record_moderator_decision(
@@ -503,6 +648,9 @@ class ForumCommentViewSet(
                 note=(request.data.get("note") or "").strip(),
             )
         elif act == "delete":
+            notify_content_author(
+                target=author_target, act="delete", note=note, by=request.user
+            )
             delete_comment(comment)
             record(
                 request.user,
@@ -514,6 +662,15 @@ class ForumCommentViewSet(
             return Response(status=status.HTTP_204_NO_CONTENT)
         else:
             raise PermissionDenied("That action does not apply to a comment.")
+
+        if act == "hide":
+            notify_content_author(
+                target=author_target, act="hide", note=note, by=request.user
+            )
+        elif act == "restore":
+            notify_content_author(
+                target=author_target, act="restore", note=note, by=request.user
+            )
 
         record(
             request.user,
@@ -697,6 +854,7 @@ class ForumReportViewSet(
         act = data.get("action") or ""
 
         resolution = data.get("resolution") or ""
+        note = (data.get("note") or "").strip()
 
         if new_status in (ForumReport.Status.RECEIVED, ForumReport.Status.UNDER_REVIEW):
             # Reopening or claiming the report clears the previous outcome.
@@ -725,39 +883,60 @@ class ForumReportViewSet(
                 )
             return Response(ForumReportSerializer(report, context=self.get_serializer_context()).data)
 
-        if report.type != ForumReport.Type.ORDER and act:
-            if act == "hide":
-                if report.comment_id:
-                    hide_comment(report.comment, request.user)
-                elif report.post_id:
-                    hide_post(report.post, request.user)
-            elif act == "restore":
-                if report.comment_id:
-                    restore_comment(report.comment)
-                elif report.post_id:
-                    restore_post(report.post)
-            elif act == "delete":
-                if report.comment_id:
-                    delete_comment(report.comment)
-                elif report.post_id:
-                    report.post.delete()
-
-        report.status = new_status
-        report.resolution = resolution
-        report.handled_by = request.user
-        report.handled_at = timezone.now()
-        report.action = act
-        report.note = (data.get("note") or "").strip()
-        report.save(
-            update_fields=[
-                "status",
-                "resolution",
-                "handled_by",
-                "handled_at",
-                "action",
-                "note",
-            ]
+        # Read the author and the words before anything is touched: a delete
+        # leaves nothing behind to quote, and the member still has to be told.
+        affected = (
+            content_target(report) if act in {"hide", "delete", "restore"} else None
         )
+        with transaction.atomic():
+            # The report is written first. Deleting the post or comment it
+            # points at removes the very row this save resolves through, so the
+            # save would fail afterwards ("unsaved related object").
+            report.status = new_status
+            report.resolution = resolution
+            report.handled_by = request.user
+            report.handled_at = timezone.now()
+            report.action = act
+            report.note = note
+            report.save(
+                update_fields=[
+                    "status",
+                    "resolution",
+                    "handled_by",
+                    "handled_at",
+                    "action",
+                    "note",
+                ]
+            )
+
+            if report.type != ForumReport.Type.ORDER and act:
+                if act == "hide":
+                    if report.comment_id:
+                        hide_comment(report.comment, request.user)
+                    elif report.post_id:
+                        hide_post(report.post, request.user)
+                    elif report.listing_id and report.listing:
+                        report.listing.reject(
+                            note or "It broke the marketplace guidelines."
+                        )
+                elif act == "restore":
+                    if report.comment_id:
+                        restore_comment(report.comment)
+                    elif report.post_id:
+                        restore_post(report.post)
+                    elif report.listing_id and report.listing:
+                        report.listing.approve()
+                elif act == "delete":
+                    if report.comment_id:
+                        delete_comment(report.comment)
+                    elif report.post_id:
+                        report.post.delete()
+                    elif report.listing_id and report.listing:
+                        # Orders and reviews point at a listing, so a reported
+                        # listing is taken off the shelf rather than destroyed.
+                        report.listing.reject(
+                            note or "It broke the marketplace guidelines."
+                        )
         record(
             request.user,
             "resolve forum report",
@@ -766,6 +945,10 @@ class ForumReportViewSet(
             target_name=report.reason,
             note=f"{report.status} / {report.resolution}" + (f" / {act}" if act else ""),
         )
+        # Hiding or removing content is a decision about the author's words, not
+        # only a reply to the reporter. Tell them what happened and how to
+        # reach staff if they disagree.
+        notify_content_author(target=affected, act=act, note=note, by=request.user)
         # A warning is a message to the author, not a line on the report. Without
         # this the moderator's note stayed in the queue and the member was never
         # told anything happened.

@@ -535,6 +535,47 @@ class ListingViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(listing).data)
 
+    @action(detail=True, methods=["post"], permission_classes=[IsModerator])
+    def remove(self, request, slug=None):
+        """Take a reported listing off the shelf and tell the seller why.
+
+        Kept separate from `reject`: a rejection is a screening verdict, a
+        removal is a moderator acting on a report, and the seller should be
+        able to tell which happened.
+        """
+        listing = self.get_object()
+        reason = (request.data.get("reason") or "").strip() or (
+            "It broke the marketplace guidelines."
+        )
+        already_down = (
+            listing.moderation_status == Listing.ModerationStatus.REJECTED
+            and listing.availability_status == Listing.AvailabilityStatus.UNAVAILABLE
+        )
+        if already_down:
+            # Removing it twice must not ring the seller's bell twice.
+            return Response(self.get_serializer(listing).data)
+        listing.reject(reason)
+        record(
+            request.user,
+            "remove listing",
+            target_type="listing",
+            target_id=listing.slug,
+            target_name=listing.title,
+            note=reason,
+        )
+        notify(
+            listing.seller,
+            (
+                f"A moderator removed your listing \u201c{listing.title}\u201d. "
+                f"Reason: {reason} If you think this is a mistake, message the "
+                "RTU staff."
+            )[:240],
+            kind="listing",
+            link_kind="shop",
+            actor=request.user,
+        )
+        return Response(self.get_serializer(listing).data)
+
 
 @api_view(["GET"])
 @authentication_classes([])

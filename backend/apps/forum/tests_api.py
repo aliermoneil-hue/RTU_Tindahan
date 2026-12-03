@@ -529,6 +529,179 @@ class ForumApiTests(APITestCase):
         self.assertEqual(notice.link_kind, "post")
         self.assertEqual(notice.link_id, str(post_id))
 
+    def test_hiding_a_reported_post_tells_its_author_once(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(self.other)
+        report_id = self.client.post(
+            "/api/v1/forum/reports/",
+            {"type": "post", "post": post_id, "reason": "Spam or advertising"},
+            format="json",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        payload = {
+            "status": "actioned",
+            "action": "hide",
+            "note": "Copy-pasted ads belong in the selling topic.",
+        }
+        first = self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/", payload, format="json"
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertTrue(ForumPost.objects.get(pk=post_id).is_hidden)
+
+        notice = Notification.objects.filter(user=self.author, kind="report").latest("id")
+        self.assertIn("hid your forum post", notice.text)
+        self.assertIn("Looking for a study group", notice.text)  # the post's title
+        self.assertIn("Copy-pasted ads belong in the selling topic.", notice.text)
+        self.assertIn("message the RTU staff", notice.text)
+        self.assertEqual(notice.link_kind, "post")
+        self.assertEqual(notice.link_id, str(post_id))
+        self.assertTrue(
+            Notification.objects.filter(user=self.other, kind="report").exists()
+        )
+
+        # Resolving again changes nothing, so it must not ring the bell again.
+        before = Notification.objects.filter(user=self.author, kind="report").count()
+        self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/", payload, format="json"
+        )
+        after = Notification.objects.filter(user=self.author, kind="report").count()
+        self.assertEqual(before, after)
+
+    def test_removing_a_reported_comment_tells_its_author(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(self.other)
+        comment_id = self.client.post(
+            f"/api/v1/forum/posts/{post_id}/comments/", {"text": "Buy my answer key"}, format="json"
+        ).json()["id"]
+
+        self.client.force_authenticate(self.author)
+        report_id = self.client.post(
+            "/api/v1/forum/reports/",
+            {
+                "type": "comment",
+                "post": post_id,
+                "comment": comment_id,
+                "reason": "Harassment or bullying",
+            },
+            format="json",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        resolved = self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/",
+            {"status": "actioned", "action": "delete", "note": "Selling answers."},
+            format="json",
+        )
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK)
+        self.assertFalse(ForumComment.objects.filter(pk=comment_id).exists())
+
+        notice = Notification.objects.filter(user=self.other, kind="report").latest("id")
+        self.assertIn("removed your comment", notice.text)
+        self.assertIn("Buy my answer key", notice.text)
+        self.assertIn("Selling answers.", notice.text)
+        self.assertEqual(notice.link_kind, "post")
+        self.assertEqual(notice.link_id, str(post_id))
+
+    def test_hiding_a_reported_listing_tells_the_seller_once(self):
+        from apps.catalog.models import Category, Listing
+        from apps.notifications.models import Notification
+
+        category, _ = Category.objects.get_or_create(name="Snacks")
+        listing = Listing.objects.create(
+            seller=self.other,
+            category=category,
+            title="Vape starter kit",
+            description="Mint pods included.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.NEW,
+            price="350.00",
+            quantity=2,
+            meetup_place="Main gate",
+        )
+
+        self.client.force_authenticate(self.author)
+        report_id = self.client.post(
+            "/api/v1/forum/reports/",
+            {"type": "listing", "listing": listing.slug, "reason": "Prohibited item"},
+            format="json",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        payload = {"status": "actioned", "action": "hide", "note": "Vapes are banned."}
+        resolved = self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/", payload, format="json"
+        )
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK)
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.REJECTED)
+        self.assertEqual(
+            listing.availability_status, Listing.AvailabilityStatus.UNAVAILABLE
+        )
+
+        notice = Notification.objects.filter(user=self.other, kind="report").latest("id")
+        self.assertIn("hid your listing", notice.text)
+        self.assertIn("Vape starter kit", notice.text)
+        self.assertIn("Vapes are banned.", notice.text)
+
+        before = Notification.objects.filter(user=self.other, kind="report").count()
+        self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/", payload, format="json"
+        )
+        self.assertEqual(
+            Notification.objects.filter(user=self.other, kind="report").count(), before
+        )
+
+    def test_a_direct_hide_from_the_post_menu_also_tells_the_author(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(self.moderator)
+        hidden = self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/",
+            {"action": "hide", "note": "Mind the topic."},
+            format="json",
+        )
+        self.assertEqual(hidden.status_code, status.HTTP_200_OK)
+        self.assertTrue(hidden.json()["hidden"])
+
+        notice = Notification.objects.filter(user=self.author, kind="report").latest("id")
+        self.assertIn("hid your forum post", notice.text)
+        self.assertIn("Mind the topic.", notice.text)
+
+        # Hiding it again is a no-op and stays quiet.
+        before = Notification.objects.filter(user=self.author, kind="report").count()
+        self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/",
+            {"action": "hide"},
+            format="json",
+        )
+        self.assertEqual(
+            Notification.objects.filter(user=self.author, kind="report").count(), before
+        )
+
+    def test_restoring_a_hidden_post_tells_the_author_it_is_back(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(self.moderator)
+        self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/", {"action": "hide"}, format="json"
+        )
+        restored = self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/", {"action": "restore"}, format="json"
+        )
+        self.assertEqual(restored.status_code, status.HTTP_200_OK)
+        notice = Notification.objects.filter(user=self.author, kind="report").latest("id")
+        self.assertIn("restored your forum post", notice.text)
+        self.assertIn("visible again", notice.text)
+
     def test_a_member_cannot_resolve_a_report(self):
         post_id = self.post().json()["id"]
         self.client.force_authenticate(self.other)

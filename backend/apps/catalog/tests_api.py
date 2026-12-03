@@ -826,6 +826,48 @@ class ScreeningAuthorityTests(APITestCase):
         found = self.client.get(f"/api/v1/listings/{listing.slug}/")
         self.assertEqual(found.status_code, status.HTTP_200_OK)
 
+    def test_a_moderator_removal_tells_the_seller_once(self):
+        from apps.notifications.models import Notification
+
+        self.client.force_authenticate(self.seller)
+        posted = self.client.post(
+            "/api/v1/listings/",
+            self.payload(
+                title="Blue ballpen",
+                description="Blue ballpen, unused. Bought an extra one.",
+            ),
+            format="json",
+        )
+        self.assertEqual(posted.status_code, status.HTTP_201_CREATED, posted.json())
+        listing = Listing.objects.get(slug=posted.json()["slug"])
+
+        self.client.force_authenticate(self.moderator)
+        removed = self.client.post(
+            f"/api/v1/listings/{listing.slug}/remove/",
+            {"reason": "Sold outside the guidelines."},
+            format="json",
+        )
+        self.assertEqual(removed.status_code, status.HTTP_200_OK, removed.json())
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.REJECTED)
+        self.assertEqual(
+            listing.availability_status, Listing.AvailabilityStatus.UNAVAILABLE
+        )
+        notice = Notification.objects.filter(user=self.seller).latest("id")
+        self.assertIn("removed your listing", notice.text)
+        self.assertIn(listing.title, notice.text)
+        self.assertIn("Sold outside the guidelines.", notice.text)
+        self.assertEqual(notice.link_kind, "shop")
+
+        before = Notification.objects.filter(user=self.seller).count()
+        self.client.post(
+            f"/api/v1/listings/{listing.slug}/remove/",
+            {"reason": "Again."},
+            format="json",
+        )
+        self.assertEqual(Notification.objects.filter(user=self.seller).count(), before)
+
     def test_a_moderator_confirms_the_rejection(self):
         listing = self.rejected_listing()
 
