@@ -179,6 +179,7 @@ export function ForumReportsPage() {
   const cnt = (k: string) =>
     db.freports.filter((r) => k === 'all' || r.status === k).length
   const list = db.freports.filter((r) => frTab === 'all' || r.status === frTab)
+  const receivedCount = cnt('received')
   // Screening holds a post before anyone reports it, so these rows have no
   // report behind them: the queue has to read the feed itself (AI-03).
   const held = db.feed.filter((f) => f.held)
@@ -187,6 +188,10 @@ export function ForumReportsPage() {
       .filter((c) => c.held && !c.deleted)
       .map((c) => ({ post: f, comment: c })),
   )
+  // Held posts and comments are reviewed from the Under Review tab only, so
+  // they render there alone and their count rides on that tab's badge/dot.
+  const heldCount = held.length + heldComments.length
+  const underReviewCount = cnt('under_review') + heldCount
 
   return (
     <div className="fcol wide">
@@ -209,12 +214,19 @@ export function ForumReportsPage() {
             aria-selected={frTab === t[0]}
             onClick={() => setFrTab(t[0])}
           >
-            {t[1]} <span className="tnum">({cnt(t[0])})</span>
+            {((t[0] === 'received' && receivedCount > 0) ||
+              (t[0] === 'under_review' && heldCount > 0)) && (
+              <span className="tab-alert-dot" aria-hidden="true" />
+            )}
+            {t[1]}{' '}
+            <span className="tnum">
+              ({t[0] === 'under_review' ? underReviewCount : cnt(t[0])})
+            </span>
           </button>
         ))}
       </div>
 
-      {held.length ? (
+      {frTab === 'under_review' && held.length ? (
         <section className="card stack" style={{ gap: 10 }} aria-label="Held by screening">
           <div className="row between wrap" style={{ gap: 8 }}>
             <b>Held by screening ({held.length})</b>
@@ -260,7 +272,7 @@ export function ForumReportsPage() {
         </section>
       ) : null}
 
-      {heldComments.length ? (
+      {frTab === 'under_review' && heldComments.length ? (
         <section className="card stack" style={{ gap: 10 }} aria-label="Held comments">
           <div className="row between wrap" style={{ gap: 8 }}>
             <b>Held comments ({heldComments.length})</b>
