@@ -38,6 +38,7 @@ from apps.accounts.permissions import IsAdministrator, IsModerator, IsVerifiedUs
 from apps.audit.services import record
 from apps.notifications.services import notify
 from apps.screening.services import record_moderator_decision, run_screening
+from .announcements import announce_listing, retract_listing
 
 from .models import Category, Listing
 from .serializers import (
@@ -413,6 +414,9 @@ class ListingViewSet(viewsets.ModelViewSet):
                 listing.is_official = True
                 listing.save(update_fields=["is_official", "updated_at"])
             listing.approve()
+            # The forum's "New listings"/"Notices" tabs are fed here: staff
+            # stock goes up as a notice, a staff member's own item as a listing.
+            announce_listing(listing)
             record(
                 request.user,
                 "publish official listing"
@@ -453,6 +457,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             # A staff member's own listing stays live after an edit, whether it
             # is official store stock or their own campus-seller item.
             listing.approve()
+            announce_listing(listing)
         else:
             # An edit changes the words a moderator would have judged, so the
             # listing is screened again. A clean verdict leaves the status alone;
@@ -478,6 +483,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     def approve(self, request, slug=None):
         listing = self.get_object()
         listing.approve()
+        announce_listing(listing)
         # AI-11: approving a listing the screening rejected is a reversal, and
         # the row records that the human overruled the machine.
         record_moderator_decision(
@@ -512,6 +518,9 @@ class ListingViewSet(viewsets.ModelViewSet):
             )
         listing = self.get_object()
         listing.reject(reason)
+        # A listing that comes off the shelf takes its forum card with it;
+        # leaving it up would advertise something nobody can buy.
+        retract_listing(listing, by=request.user)
         record_moderator_decision(
             target=listing,
             decision="confirmed",
@@ -555,6 +564,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             # Removing it twice must not ring the seller's bell twice.
             return Response(self.get_serializer(listing).data)
         listing.reject(reason)
+        retract_listing(listing, by=request.user)
         record(
             request.user,
             "remove listing",

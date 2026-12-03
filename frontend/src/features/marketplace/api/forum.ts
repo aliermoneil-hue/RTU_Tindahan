@@ -18,6 +18,7 @@
  */
 
 import { apiFetch } from '@/common/api/client'
+import { API_ID_PREFIX } from './listings'
 
 import type {
   AnnouncementItem,
@@ -55,10 +56,12 @@ export interface ApiForumScreening {
 
 export interface ApiForumPost {
   id: number
-  kind: 'post' | 'student' | 'school' | 'notice'
+  kind: 'post' | 'student' | 'school' | 'notice' | 'listing'
   topic: string
   title: string
   body: string
+  /** Slug of the product a kind=listing announcement points at. */
+  listing: string | null
   event_date: string | null
   event_start: string | null
   event_end: string | null
@@ -160,7 +163,7 @@ export function fetchForumReports(): Promise<ApiForumReport[]> {
 }
 
 export interface ForumPostInput {
-  kind?: 'post' | 'student' | 'school' | 'notice'
+  kind?: 'post' | 'student' | 'school' | 'notice' | 'listing'
   topic?: string
   title: string
   body: string
@@ -324,6 +327,7 @@ export function forumPostFromApi(row: ApiForumPost, viewerEmail: string): ForumP
     topic: row.topic,
     title: row.title,
     body: row.body,
+    pid: row.listing ? API_ID_PREFIX + row.listing : undefined,
     by: row.author_name,
     authorEmail: row.is_mine ? viewerEmail : null,
     ts: row.created_at,

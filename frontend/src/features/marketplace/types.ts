@@ -321,7 +321,7 @@ export interface ForumComment {
 
 export interface ForumPost {
   id: string
-  kind: 'post' | 'student' | 'school' | 'notice'
+  kind: 'post' | 'student' | 'school' | 'notice' | 'listing'
   topic?: string
   title: string
   body: string

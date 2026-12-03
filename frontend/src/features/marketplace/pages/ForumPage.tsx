@@ -178,7 +178,7 @@ export function ForumPage() {
     (k === 'post'
       ? f.kind === 'post'
       : k === 'listing'
-        ? f.kind === 'student' || f.kind === 'school'
+        ? f.kind === 'listing' || f.kind === 'student' || f.kind === 'school'
         : f.kind === 'notice')
 
   const vis = db.feed.filter(fpVisible)
@@ -515,7 +515,7 @@ export function ForumPage() {
           )
           const nReact = Object.keys(f.reacts || {}).length
           const nCm = cmCount(f)
-          const showTitle = f.kind !== 'student' && f.kind !== 'school'
+          const showTitle = f.kind !== 'student' && f.kind !== 'school' && f.kind !== 'listing'
           const bodyStr = String(f.body || '')
           const menuKey = `p:${f.id}`
           const menuOpen = openMenuKey === menuKey
@@ -579,9 +579,15 @@ export function ForumPage() {
                       <b style={{ fontSize: 14 }}>{by}</b>
                       {isStaffPost && <span className="pill navy">Staff</span>}
                       {f.kind === 'notice' && <span className="pill yellow">Notice</span>}
-                      {(f.kind === 'student' || f.kind === 'school') && (
+                      {(f.kind === 'student' ||
+                        f.kind === 'school' ||
+                        f.kind === 'listing') && (
                         <span className={`srcpill ${f.kind}`}>
-                          {f.kind === 'school' ? 'Official RTU Store' : 'Campus seller'}
+                          {f.kind === 'school'
+                            ? 'Official RTU Store'
+                            : f.kind === 'listing'
+                              ? 'New listing'
+                              : 'Campus seller'}
                         </span>
                       )}
                       {f.topic && f.kind === 'post' && <span className="pill">{f.topic}</span>}

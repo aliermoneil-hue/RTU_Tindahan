@@ -470,9 +470,15 @@ export function ForumPostPage() {
                 <b style={{ fontSize: 14 }}>{by}</b>
                 {isStaffPost && <span className="pill navy">Staff</span>}
                 {f.kind === 'notice' && <span className="pill yellow">Notice</span>}
-                {(f.kind === 'student' || f.kind === 'school') && (
+                {(f.kind === 'student' ||
+                  f.kind === 'school' ||
+                  f.kind === 'listing') && (
                   <span className={`srcpill ${f.kind}`}>
-                    {f.kind === 'school' ? 'Official RTU Store' : 'Campus seller'}
+                    {f.kind === 'school'
+                      ? 'Official RTU Store'
+                      : f.kind === 'listing'
+                        ? 'New listing'
+                        : 'Campus seller'}
                   </span>
                 )}
                 {f.topic && f.kind === 'post' && <span className="pill">{f.topic}</span>}
@@ -628,7 +634,7 @@ export function ForumPostPage() {
             </div>
           )}
 
-          {f.kind === 'student' || f.kind === 'school' ? (
+          {f.kind === 'student' || f.kind === 'school' || f.kind === 'listing' ? (
             <div className="fprod">
               {prodImgs.length > 0 && imgSrc(prodImgs[0]) && (
                 <img

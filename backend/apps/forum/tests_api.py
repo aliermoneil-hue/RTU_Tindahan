@@ -702,6 +702,15 @@ class ForumApiTests(APITestCase):
         self.assertIn("restored your forum post", notice.text)
         self.assertIn("visible again", notice.text)
 
+    def test_a_member_cannot_post_a_listing_announcement(self):
+        self.client.force_authenticate(self.author)
+        response = self.client.post(
+            "/api/v1/forum/posts/",
+            {"kind": "listing", "title": "Fake item", "body": "x"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_a_member_cannot_resolve_a_report(self):
         post_id = self.post().json()["id"]
         self.client.force_authenticate(self.other)

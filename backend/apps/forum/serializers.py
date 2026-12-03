@@ -172,6 +172,7 @@ class ForumPostSerializer(serializers.ModelSerializer):
     comment_count = serializers.SerializerMethodField()
     react_counts = serializers.SerializerMethodField()
     my_reaction = serializers.SerializerMethodField()
+    listing = serializers.SlugRelatedField(slug_field="slug", read_only=True)
 
     class Meta:
         model = ForumPost
@@ -197,6 +198,7 @@ class ForumPostSerializer(serializers.ModelSerializer):
             "comment_count",
             "react_counts",
             "my_reaction",
+            "listing",
             "created_at",
             "edited_at",
         )

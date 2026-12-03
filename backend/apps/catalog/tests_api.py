@@ -868,6 +868,95 @@ class ScreeningAuthorityTests(APITestCase):
         )
         self.assertEqual(Notification.objects.filter(user=self.seller).count(), before)
 
+    def test_approving_a_listing_announces_it_on_the_forum(self):
+        from apps.forum.models import ForumPost
+
+        self.client.force_authenticate(self.seller)
+        posted = self.client.post(
+            "/api/v1/listings/",
+            self.payload(
+                title="Blue ballpen",
+                description="Blue ballpen, unused. Bought an extra one.",
+            ),
+            format="json",
+        )
+        self.assertEqual(posted.status_code, status.HTTP_201_CREATED, posted.json())
+        listing = Listing.objects.get(slug=posted.json()["slug"])
+
+        self.client.force_authenticate(self.moderator)
+        approved = self.client.post(
+            f"/api/v1/listings/{listing.slug}/approve/", {}, format="json"
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.json())
+
+        card = ForumPost.objects.get(listing=listing)
+        self.assertEqual(card.kind, ForumPost.Kind.LISTING)
+        self.assertEqual(card.moderation_status, ForumPost.ModerationStatus.VISIBLE)
+        self.assertEqual(card.author_id, self.seller.id)
+        self.assertIn(listing.title, card.body)
+        self.assertIn("150.00", card.body)
+
+        # Approving twice must not flood the forum with copies.
+        self.client.post(
+            f"/api/v1/listings/{listing.slug}/approve/", {}, format="json"
+        )
+        self.assertEqual(ForumPost.objects.filter(listing=listing).count(), 1)
+
+        # The card carries the product back to the feed, and its slug is on the
+        # wire so the client can link to the item.
+        self.client.force_authenticate(None)
+        row = self.client.get(f"/api/v1/forum/posts/{card.pk}/").json()
+        self.assertEqual(row["kind"], "listing")
+        self.assertEqual(row["listing"], listing.slug)
+
+    def test_office_stock_is_announced_as_a_forum_notice(self):
+        from apps.forum.models import ForumPost
+
+        staff = make_user("office@rtu.edu.ph", role=User.Role.OFFICE_STAFF)
+        self.client.force_authenticate(staff)
+        posted = self.client.post(
+            "/api/v1/listings/", self.payload(title="RTU Hoodie"), format="json"
+        )
+        self.assertEqual(posted.status_code, status.HTTP_201_CREATED, posted.json())
+        listing = Listing.objects.get(slug=posted.json()["slug"])
+
+        card = ForumPost.objects.get(listing=listing)
+        self.assertEqual(card.kind, ForumPost.Kind.NOTICE)
+        self.assertIn("Official Store", card.body)
+        self.assertIn("RTU Hoodie", card.body)
+
+    def test_taking_a_listing_down_hides_its_forum_card(self):
+        from apps.forum.models import ForumPost
+
+        self.client.force_authenticate(self.seller)
+        posted = self.client.post(
+            "/api/v1/listings/",
+            self.payload(
+                title="Blue ballpen",
+                description="Blue ballpen, unused. Bought an extra one.",
+            ),
+            format="json",
+        )
+        listing = Listing.objects.get(slug=posted.json()["slug"])
+
+        self.client.force_authenticate(self.moderator)
+        self.client.post(f"/api/v1/listings/{listing.slug}/approve/", {}, format="json")
+        rejected = self.client.post(
+            f"/api/v1/listings/{listing.slug}/reject/",
+            {"reason": "Prohibited item."},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.json())
+
+        card = ForumPost.objects.get(listing=listing)
+        self.assertIsNotNone(card.hidden_at)
+
+    def test_the_forum_tabs_have_their_kinds(self):
+        from apps.forum.models import ForumPost
+
+        self.assertIn("listing", ForumPost.Kind.values)
+        self.assertIn("notice", ForumPost.Kind.values)
+
     def test_a_moderator_confirms_the_rejection(self):
         listing = self.rejected_listing()
 

@@ -263,6 +263,13 @@ class ForumPostViewSet(
         kind = data.get("kind") or ForumPost.Kind.POST
         if kind == ForumPost.Kind.NOTICE and not is_staff(request.user):
             raise PermissionDenied("Only RTU staff may post a notice.")
+        if kind == ForumPost.Kind.LISTING:
+            # Written by the marketplace when a listing goes live, never by a
+            # member: a hand-made one would point at nothing.
+            raise PermissionDenied(
+                "Listing announcements are created automatically when a listing "
+                "is approved."
+            )
 
         post = ForumPost.objects.create(
             kind=kind,
@@ -919,6 +926,9 @@ class ForumReportViewSet(
                         report.listing.reject(
                             note or "It broke the marketplace guidelines."
                         )
+                        from apps.catalog.announcements import retract_listing
+
+                        retract_listing(report.listing, by=request.user)
                 elif act == "restore":
                     if report.comment_id:
                         restore_comment(report.comment)
@@ -926,6 +936,9 @@ class ForumReportViewSet(
                         restore_post(report.post)
                     elif report.listing_id and report.listing:
                         report.listing.approve()
+                        from apps.catalog.announcements import announce_listing
+
+                        announce_listing(report.listing)
                 elif act == "delete":
                     if report.comment_id:
                         delete_comment(report.comment)

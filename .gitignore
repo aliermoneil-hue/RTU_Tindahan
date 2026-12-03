@@ -61,6 +61,8 @@ cover/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+db.sqlite3-shm
+db.sqlite3-wal
 # Uploaded files (listing photos, avatars) and collected static files.
 backend/media/
 backend/staticfiles/

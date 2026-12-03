@@ -16,6 +16,9 @@ class ForumPost(models.Model):
         STUDENT = "student", "Student post"
         SCHOOL = "school", "School post"
         NOTICE = "notice", "Announcement"
+        # Written by the marketplace, not by a member: one card per approved
+        # listing, so the forum's "New listings" tab has something to show.
+        LISTING = "listing", "New listing"
 
     class ModerationStatus(models.TextChoices):
         VISIBLE = "visible", "Visible"
@@ -40,6 +43,15 @@ class ForumPost(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="forum_posts",
+    )
+    # A kind=listing card belongs to the product it announces. Deleting the
+    # listing takes its card with it, so the forum cannot point at a dead item.
+    listing = models.ForeignKey(
+        "catalog.Listing",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="forum_announcements",
     )
     # Storage names, not URLs: the serializer builds absolute media URLs.
     images = models.JSONField(default=list, blank=True)
