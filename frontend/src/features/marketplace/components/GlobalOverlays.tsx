@@ -148,6 +148,7 @@ export function GlobalOverlays() {
     closeModal,
     confirmDialog,
     closeConfirmDlg,
+    confirmDlg,
     allOnSale,
     byId,
     acctByEmail,
@@ -253,6 +254,7 @@ export function GlobalOverlays() {
             applyForumModerationAction={applyForumModerationAction}
             adminSetUserStatus={adminSetUserStatus}
             adminRemoveListing={adminRemoveListing}
+            confirmDlg={confirmDlg}
             adminActTransaction={adminActTransaction}
             apiOrders={apiOrders}
             resetEverything={resetEverything}
@@ -328,6 +330,7 @@ interface ModalContentProps {
   applyForumModerationAction: ReturnType<typeof useTindahan>['applyForumModerationAction']
   adminSetUserStatus: ReturnType<typeof useTindahan>['adminSetUserStatus']
   adminRemoveListing: ReturnType<typeof useTindahan>['adminRemoveListing']
+  confirmDlg: ReturnType<typeof useTindahan>['confirmDlg']
   adminActTransaction: ReturnType<typeof useTindahan>['adminActTransaction']
   resetEverything: ReturnType<typeof useTindahan>['resetEverything']
   bumpImgVersion: () => void
@@ -990,7 +993,16 @@ function ModalContent(props: ModalContentProps) {
                     <button
                       type="button"
                       className="btn danger sm"
-                      onClick={() => props.deleteSellerListing(i)}
+                      onClick={() =>
+                        props.confirmDlg({
+                          title: 'Remove this listing?',
+                          msg: `“${l.name}” will be taken down for good. This cannot be undone.`,
+                          yes: 'Remove listing',
+                          no: 'Cancel',
+                          danger: true,
+                          run: () => props.deleteSellerListing(i),
+                        })
+                      }
                     >
                       Delete
                     </button>

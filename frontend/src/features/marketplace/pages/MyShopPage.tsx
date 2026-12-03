@@ -1965,6 +1965,19 @@ useEffect(() => {
                       const sold = salesIndex.get(p.id)?.units || 0
                       const menuOpen = openProdMenuId === p.id
                       const firstImg = p.imgs?.[0]
+                      // A store product is permanent too: confirm before removing.
+                      const handleRemoveProduct = () => {
+                        setOpenProdMenuId(null)
+                        setOpenBottomSheetId(null)
+                        confirmDlg({
+                          title: 'Remove this product?',
+                          msg: `“${p.name}” will be removed from the Official RTU Store and from the on-sale and hidden counts. This cannot be undone. Existing orders keep their record.`,
+                          yes: 'Remove listing',
+                          no: 'Cancel',
+                          danger: true,
+                          run: () => deleteOfficialProduct(p.id),
+                        })
+                      }
                       return (
                         <div
                           key={p.id}
@@ -2102,10 +2115,7 @@ useEffect(() => {
                                 <button
                                   type="button"
                                   className="shop-prod-menu-item shop-prod-menu-item-danger"
-                                  onClick={() => {
-                                    setOpenProdMenuId(null)
-                                    deleteOfficialProduct(p.id)
-                                  }}
+                                  onClick={handleRemoveProduct}
                                 >
                                   <Icon name="trash" size="sm" />
                                   <span className="menu-item-label">Remove</span>
@@ -2130,7 +2140,7 @@ useEffect(() => {
                                 }}
                                 onRemove={() => {
                                   setOpenBottomSheetId(null)
-                                  deleteOfficialProduct(p.id)
+                                  handleRemoveProduct()
                                 }}
                                 itemName={p.name}
                                 isHidden={!!p.hidden}
@@ -2255,11 +2265,12 @@ useEffect(() => {
                       }
 
                       // Remove an API-backed listing via the backend DELETE endpoint.
-                      const handleRemove = async () => {
+                      const removeListingNow = async () => {
                         if (l.isApi && l.listing) {
                           try {
                             await deleteListing(l.listing.slug)
                             await refreshMyListings()
+                            toast('Listing removed.')
                           } catch (err) {
                             toast(
                               err instanceof Error ? err.message : 'That listing could not be removed.',
@@ -2272,9 +2283,28 @@ useEffect(() => {
                         }
                         if (typeof l.localIndex === 'number') {
                           deleteSellerListing(l.localIndex)
+                          toast('Listing removed.')
                         }
                         setOpenProdMenuId(null)
                         setOpenBottomSheetId(null)
+                      }
+
+                      // Deletion is permanent, so it is never one click away.
+                      const handleRemove = () => {
+                        setOpenProdMenuId(null)
+                        setOpenBottomSheetId(null)
+                        confirmDlg({
+                          title: 'Remove this listing?',
+                          msg: `“${l.name}” will be taken down for good and disappear from the marketplace${
+                            l.status === 'Paused' ? '' : ' and the search results'
+                          }. This cannot be undone. Pending requests keep their record, but agree with the buyer first if a meetup is already arranged.`,
+                          yes: 'Remove listing',
+                          no: 'Cancel',
+                          danger: true,
+                          run: () => {
+                            void removeListingNow()
+                          },
+                        })
                       }
 
                       return (
