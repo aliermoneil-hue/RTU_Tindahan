@@ -1635,8 +1635,8 @@ useEffect(() => {
                             <div className="shop-proof-header">
                               <b>Claim proof</b>
                               <p className="tiny muted">
-                                Add one photo of the Official Receipt (OR) or handover to mark this
-                                order as claimed.
+                                Optional — attach the OR or a photo of the handover if you
+                                have one. You can mark this order as claimed without it.
                               </p>
                             </div>
                             <div className="shop-proof-bar">
@@ -1727,10 +1727,7 @@ useEffect(() => {
                               )}
                               <button
                                 type="button"
-                                className={`shop-proof-submit ${
-                                  !claimProofPhotos[t.id]?.length ? 'disabled' : ''
-                                }`.trim()}
-                                disabled={!claimProofPhotos[t.id]?.length}
+                                className="shop-proof-submit"
                                 onClick={() => {
                                   setOpenMenuId(null)
                                   confirmDlg({
