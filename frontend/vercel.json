@@ -16,6 +16,10 @@
     {
       "source": "/media/:path(.*)",
       "destination": "https://kallisto-1.tail69492d.ts.net/media/:path"
+    },
+    {
+      "source": "/((?!api/|admin/|static/|media/|assets/|fonts/).*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [
