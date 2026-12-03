@@ -115,6 +115,44 @@ def may_see(listing, user) -> bool:
     return user.role in {User.Role.MODERATOR, User.Role.ADMINISTRATOR} or user.is_staff
 
 
+def forum_post_for(path: str):
+    """The forum post that owns `path`, or None.
+
+    `ForumPost.images` is a JSON list, and Django's JSON containment lookup is
+    not available on SQLite, so this walks the posts that carry photos. That set
+    is small — one entry per post with an attachment — and the alternative is a
+    side table and a migration for a lookup the ORM cannot express here.
+    """
+    from apps.forum.models import ForumPost
+
+    candidates = ForumPost.objects.exclude(images=[]).only(
+        "id", "images", "moderation_status", "hidden_at", "author"
+    )
+    for post in candidates:
+        if path in (post.images or []):
+            return post
+    return None
+
+
+def post_is_public(post) -> bool:
+    """A post's photo is public while the post itself is."""
+    return bool(
+        post is not None
+        and post.moderation_status == "visible"
+        and getattr(post, "hidden_at", None) is None
+    )
+
+
+def may_see_post(post, user) -> bool:
+    if post_is_public(post):
+        return True
+    if post is None or user is None:
+        return False
+    if user.id == post.author_id:
+        return True
+    return user.role in {User.Role.MODERATOR, User.Role.ADMINISTRATOR} or user.is_staff
+
+
 @require_GET
 def serve_media(request, path):
     """Serve `media/<path>`, gating listing photos on the listing's status."""
@@ -145,6 +183,29 @@ def serve_media(request, path):
             .filter(image=path)
             .first()
         )
+
+    # A forum photo follows its post: visible post, public photo; held or hidden
+    # post, the picture is evidence and only its author and the moderators see
+    # it. Without this branch these files fell through to "public", so a post
+    # taken down for review kept serving its picture to anyone with the link.
+    if path.startswith("forum/"):
+        post = forum_post_for(path)
+        public = post_is_public(post)
+        sig = (request.GET.get("sig") or "").strip()
+        allowed = public or (_signature_ok(path, sig) if sig else False)
+        if not allowed:
+            allowed = may_see_post(post, _viewer(request))
+        if not allowed:
+            raise Http404("Not found")
+        response = FileResponse(open(target, "rb"))
+        response["Cache-Control"] = (
+            "public, max-age=604800" if public else "private, no-store"
+        )
+        content_type, _ = mimetypes.guess_type(str(target))
+        if content_type:
+            response["Content-Type"] = content_type
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     # A handover photo is private to the two people in the trade. Without this
     # branch it would fall through to "anything not under listings/ is public",

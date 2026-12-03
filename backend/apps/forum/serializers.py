@@ -60,16 +60,36 @@ def save_images(data_urls, request):
     return saved
 
 
-def image_urls(names, request):
-    """Relative `/media/...` paths, never absolute.
+def image_urls(names, request, post=None):
+    """Relative `/media/...` paths, signed when the post is not public.
 
     The site is reached through a rotating host, so an absolute URL freezes one
     hostname into the payload — a forum photo posted while the backend answered
     on the tailnet address stays pointed at that address, and every reader off
     that network gets a broken picture. The browser resolves a relative path
     against whichever origin served the page, which is the frontend proxy.
+
+    A held or hidden post's photos are not public, and an `<img src>` cannot
+    send a token, so a viewer entitled to see them gets a signed, expiring
+    handle instead; everyone else gets the bare path and a 404.
     """
-    return [default_storage.url(name) for name in names or []]
+    from urllib.parse import quote
+
+    from apps.catalog.media import may_see_post, post_is_public, signed_path
+
+    user = getattr(request, "user", None) if request else None
+    entitled = post_is_public(post) or (
+        user is not None and getattr(user, "is_authenticated", False) and may_see_post(post, user)
+    )
+    public = post_is_public(post)
+
+    urls = []
+    for name in names or []:
+        url = default_storage.url(name)
+        if not public and entitled:
+            url = f"{url}?sig={quote(signed_path(name), safe='')}"
+        urls.append(url)
+    return urls
 
 
 class ForumCommentSerializer(serializers.ModelSerializer):
@@ -196,7 +216,7 @@ class ForumPostSerializer(serializers.ModelSerializer):
         return bool(user and user.is_authenticated and obj.author_id == user.id)
 
     def get_images(self, obj):
-        return image_urls(obj.images, self.context.get("request"))
+        return image_urls(obj.images, self.context.get("request"), obj)
 
     def get_hidden(self, obj):
         if not obj.hidden_at:
