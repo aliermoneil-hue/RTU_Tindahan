@@ -9,10 +9,16 @@ private exchange cannot be read to find something else to act on.
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.audit.services import record
 from apps.notifications.services import notify, notify_staff
 
 from .models import ConversationReport, Message
+
+# Roles whose words are not up for a member report: they are the office, not a
+# counterparty. A member's remedy against staff conduct is an appeal, not a
+# message report that would put the reviewer in their own queue.
+STAFF_ROLES = {User.Role.OFFICE_STAFF, User.Role.MODERATOR, User.Role.ADMINISTRATOR}
 
 
 def report_conversation(*, reporter, conversation, reason, details="", message=None):
@@ -27,6 +33,10 @@ def report_conversation(*, reporter, conversation, reason, details="", message=N
         if reporter.pk == conversation.buyer_id
         else conversation.buyer
     )
+    if reported is not None and reported.role in STAFF_ROLES:
+        raise ValidationError(
+            "Messages from RTU staff cannot be reported here."
+        )
 
     snapshot_body = ""
     snapshot_at = None
@@ -35,6 +45,10 @@ def report_conversation(*, reporter, conversation, reason, details="", message=N
             raise ValidationError("That message is not part of this conversation.")
         if message.sender_id == reporter.pk:
             raise ValidationError("You cannot report your own message.")
+        if message.sender_id and message.sender.role in STAFF_ROLES:
+            raise ValidationError(
+                "Messages from RTU staff cannot be reported here."
+            )
         snapshot_body = message.body
         snapshot_at = message.created_at
         if message.sender_id:

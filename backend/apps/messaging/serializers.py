@@ -20,18 +20,32 @@ class MessageSerializer(serializers.ModelSerializer):
     sender_name = serializers.CharField(
         source="sender.display_name", read_only=True, default=None
     )
+    # A member may not report what RTU staff or an administrator wrote. The
+    # client hides the action; this tells it who wrote the message so it can.
+    sender_role = serializers.CharField(source="sender.role", read_only=True, default=None)
 
     class Meta:
         model = Message
-        fields = ("id", "sender", "sender_email", "sender_name", "body", "created_at", "read_at")
+        fields = (
+            "id",
+            "sender",
+            "sender_email",
+            "sender_name",
+            "sender_role",
+            "body",
+            "created_at",
+            "read_at",
+        )
         read_only_fields = fields
 
 
 class ConversationSerializer(serializers.ModelSerializer):
     buyer_name = serializers.CharField(source="buyer.display_name", read_only=True)
     buyer_email = serializers.CharField(source="buyer.email", read_only=True)
+    buyer_role = serializers.CharField(source="buyer.role", read_only=True)
     seller_name = serializers.CharField(source="seller.display_name", read_only=True)
     seller_email = serializers.CharField(source="seller.email", read_only=True)
+    seller_role = serializers.CharField(source="seller.role", read_only=True)
     listing_title = serializers.CharField(source="listing.title", read_only=True, default=None)
     listing_slug = serializers.CharField(source="listing.slug", read_only=True, default=None)
     messages = MessageSerializer(many=True, read_only=True)
@@ -44,9 +58,11 @@ class ConversationSerializer(serializers.ModelSerializer):
             "buyer",
             "buyer_name",
             "buyer_email",
+            "buyer_role",
             "seller",
             "seller_name",
             "seller_email",
+            "seller_role",
             "listing",
             "listing_title",
             "listing_slug",

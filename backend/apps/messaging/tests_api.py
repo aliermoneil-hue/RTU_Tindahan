@@ -296,6 +296,55 @@ class ConversationReportTests(APITestCase):
         rows = rows["results"] if isinstance(rows, dict) else rows
         self.assertEqual(rows, [])
 
+    # -- staff words are not a member's to report --------------------------
+
+    def staff_thread(self):
+        staff = make_user("admin-222010@rtu.edu.ph", role=User.Role.ADMINISTRATOR)
+        thread = Conversation.objects.create(
+            buyer=self.buyer, seller=staff, listing=self.listing
+        )
+        note = Message.objects.create(
+            conversation=thread,
+            sender=staff,
+            body="Your listing was reviewed and approved.",
+        )
+        return thread, staff, note
+
+    def test_a_member_cannot_report_a_staff_message(self):
+        thread, _staff, note = self.staff_thread()
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            f"/api/v1/conversations/{thread.pk}/report/",
+            {"reason": "other", "details": "Admin said no.", "message": note.pk},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("RTU staff cannot be reported", str(response.json()))
+
+    def test_a_member_cannot_report_a_conversation_with_staff(self):
+        thread, _staff, _note = self.staff_thread()
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            f"/api/v1/conversations/{thread.pk}/report/",
+            {"reason": "other"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("RTU staff cannot be reported", str(response.json()))
+
+    def test_a_thread_says_who_wrote_each_message(self):
+        thread, _staff, _note = self.staff_thread()
+        self.client.force_authenticate(self.buyer)
+
+        body = self.client.get(f"/api/v1/conversations/{thread.pk}/").json()
+
+        self.assertEqual(body["seller_role"], User.Role.ADMINISTRATOR)
+        self.assertEqual(body["messages"][0]["sender_role"], User.Role.ADMINISTRATOR)
+
     def test_a_stranger_does_not_see_the_seller_reported(self):
         self.client.force_authenticate(self.buyer)
         self.report(self.offending)
