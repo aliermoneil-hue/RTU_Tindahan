@@ -41,6 +41,58 @@ export function ForumPage() {
   const [forumSort, setForumSort] = useState<'latest' | 'popular'>('latest')
   const [fpLimit, setFpLimit] = useState(10)
 
+  // Infinite scroll: the feed arrives in one fetch, so the "next page" is the
+  // next slice of a list already in memory. A sentinel below the last card
+  // reveals it when the reader approaches the bottom.
+  const [sentinelNode, setSentinelNode] = useState<HTMLDivElement | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadTick, setLoadTick] = useState(0)
+  const loadLockRef = useRef(false)
+  const moreRef = useRef(false)
+  const loadTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!sentinelNode) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        // One reveal at a time, and nothing once the tab is exhausted.
+        if (!moreRef.current || loadLockRef.current) return
+        loadLockRef.current = true
+        setLoadingMore(true)
+        loadTimerRef.current = window.setTimeout(() => {
+          loadTimerRef.current = null
+          setFpLimit((n) => n + 10)
+          setLoadingMore(false)
+          loadLockRef.current = false
+          // Re-create the observer: if the sentinel is still on screen (a tall
+          // monitor, a short tab) it fires again and fills the viewport.
+          setLoadTick((t) => t + 1)
+        }, 180)
+      },
+      // Start a little before the footer so the next cards are already there
+      // when the reader arrives.
+      { rootMargin: '200px 0px' },
+    )
+    observer.observe(sentinelNode)
+    return () => {
+      observer.disconnect()
+      if (loadTimerRef.current !== null) {
+        window.clearTimeout(loadTimerRef.current)
+        loadTimerRef.current = null
+      }
+      loadLockRef.current = false
+    }
+  }, [sentinelNode, loadTick])
+
+  // Switching tab or sort is a new list; start from the top of it.
+  useEffect(() => {
+    setFpLimit(10)
+    setLoadingMore(false)
+    loadLockRef.current = false
+    setLoadTick((t) => t + 1)
+  }, [forumTab, forumSort])
+
   // Create post modal state (Facebook two-step pattern)
   const [createPostOpen, setCreatePostOpen] = useState(false)
   const [showPhotos, setShowPhotos] = useState(false)
@@ -191,6 +243,8 @@ export function ForumPage() {
         String(b.ts).localeCompare(String(a.ts)),
     )
   const shown = list.slice(0, fpLimit)
+  // Read by the observer, which is created before this line runs.
+  moreRef.current = list.length > shown.length
   const nOpenReports = isStaffUser
     ? db.freports.filter((r) => r.status !== 'resolved').length
     : 0
@@ -980,15 +1034,20 @@ export function ForumPage() {
         </div>
       )}
 
-      {list.length > shown.length && (
-        <button
-          type="button"
-          className="btn ghost"
-          style={{ alignSelf: 'center' }}
-          onClick={() => setFpLimit((n) => n + 10)}
-        >
-          Show more posts
-        </button>
+      {list.length > 0 && (
+        <>
+          {/* The observer watches this strip; keep it out of the tab order. */}
+          <div ref={setSentinelNode} className="fsentinel" aria-hidden="true" />
+          {loadingMore && (
+            <div className="fsentinel-load" role="status" aria-live="polite">
+              <span className="fspin" aria-hidden="true" />
+              Loading more posts…
+            </div>
+          )}
+          {!moreRef.current && (
+            <p className="fsentinel-end small muted">You&rsquo;re all caught up.</p>
+          )}
+        </>
       )}
     </div>
   )

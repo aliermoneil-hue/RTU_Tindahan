@@ -931,3 +931,40 @@
   font-size: 13px;
   padding: 6px 8px;
 }
+
+/* ---- Forum: infinite scroll sentinel ----------------------------------- */
+.fsentinel {
+  height: 1px;
+  width: 100%;
+}
+.fsentinel-load {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fspin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--blue);
+  animation: fspin 0.7s linear infinite;
+}
+@keyframes fspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fspin {
+    animation-duration: 2s;
+  }
+}
+.fsentinel-end {
+  text-align: center;
+  padding: 10px 0 2px;
+}
