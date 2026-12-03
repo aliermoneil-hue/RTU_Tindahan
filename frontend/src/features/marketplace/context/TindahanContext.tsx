@@ -862,8 +862,8 @@ interface TindahanContextValue {
   bumpImgVersion: () => void
 
   // BAO v1.6 Official RTU Store Management
-  baoTab: 'list' | 'f2f' | 'sheet' | 'email' | 'settings'
-  setBaoTab: (t: 'list' | 'f2f' | 'sheet' | 'email' | 'settings') => void
+  baoTab: 'list' | 'f2f' | 'sheet'
+  setBaoTab: (t: 'list' | 'f2f' | 'sheet') => void
   baoSearch: string
   setBaoSearch: (q: string) => void
   baoStatusFilter: string
@@ -1653,7 +1653,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const [modTab, setModTab] = useState<'open' | 'done'>('open')
 
   // BAO v1.6 UI state
-  const [baoTab, setBaoTab] = useState<'list' | 'f2f' | 'sheet' | 'email' | 'settings'>('list')
+  const [baoTab, setBaoTab] = useState<'list' | 'f2f' | 'sheet'>('list')
   const [baoSearch, setBaoSearch] = useState('')
   const [baoStatusFilter, setBaoStatusFilter] = useState('')
   const [invTab, setInvTab] = useState<'items' | 'ledger' | 'types' | 'rules' | 'recon'>('items')

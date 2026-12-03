@@ -493,7 +493,7 @@
 }
 
 /* ==========================================================================
-   STORE ORDERS - SCOPED 6-TAB BAR (does not leak to other pages)
+   STORE ORDERS - SCOPED TAB BAR (does not leak to other pages)
    ========================================================================== */
 /* Desktop: scoped .bao-tabs - soft track with pill segments */
 .bao-tabs {

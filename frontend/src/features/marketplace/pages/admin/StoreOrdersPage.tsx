@@ -1,18 +1,16 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { playSuccess } from '@/common/sounds'
 import {
-  BAO_EMAIL_EVENTS,
   BAO_OPEN,
   BAO_PILL,
   BAO_SOURCES,
   BAO_STATUSES,
   baoDate,
-  baoDefaultEmailConfig,
   baoDownloadCsv,
   baoIsOfficialTxn,
   baoReserved,
@@ -51,10 +49,7 @@ export function StoreOrdersPage() {
     baoStatusFilter,
     setBaoStatusFilter,
     baoTransitionTicket,
-    baoSaveOrderSettings,
     baoCreateFaceToFaceOrder,
-    baoSaveEmailSettings,
-    baoExportPreparedEmailsJson,
     openModal,
     openThreadWith,
     toast,
@@ -160,28 +155,7 @@ export function StoreOrdersPage() {
   const [shFrom, setShFrom] = useState('')
   const [shTo, setShTo] = useState('')
 
-  // Email settings state
-  const emCfg = useMemo(() => baoDefaultEmailConfig(db.bao.email), [db.bao.email])
-  const [emEvents, setEmEvents] = useState<Record<string, boolean>>(() => ({ ...emCfg.events }))
-  const [emLow, setEmLow] = useState<boolean>(emCfg.lowStock)
-  const [emTo, setEmTo] = useState<string>(() => emCfg.lowStockTo.join(', '))
-
-  // Settings tab local state
-  const sCfg = db.bao.settings
-  const [transitions, setTransitions] = useState<Record<BaoStatus, BaoStatus[]>>(() =>
-    JSON.parse(JSON.stringify(sCfg.transitions)),
-  )
-  const [reasonReq, setReasonReq] = useState<BaoStatus[]>(() => [...sCfg.reasonRequired])
-  const [studentCancel, setStudentCancel] = useState<BaoStatus[]>(() => [
-    ...sCfg.studentCancelFrom,
-  ])
-  const [qEnabled, setQEnabled] = useState<boolean>(sCfg.queue.enabled)
-  const [qPrefix, setQPrefix] = useState<string>(sCfg.queue.prefix)
-  const [qPad, setQPad] = useState<string>(String(sCfg.queue.pad || 3))
-  const [qDailyReset, setQDailyReset] = useState<boolean>(sCfg.queue.dailyReset)
-  const [claimNote, setClaimNote] = useState<string>(sCfg.claimNote || '')
-
-  // Mobile tab dropdown state (6-tab navigation)
+  // Mobile tab dropdown state (3-tab navigation)
   const baoTabDropdownRef = useRef<HTMLDivElement>(null)
   const [baoTabDropdownOpen, setBaoTabDropdownOpen] = useState(false)
 
@@ -444,14 +418,10 @@ export function StoreOrdersPage() {
       .sort((a, b) => a.name.localeCompare(b.name) || a.label.localeCompare(b.label))
   })()
 
-  const tabs: Array<
-    ['list' | 'f2f' | 'sheet' | 'email' | 'settings', string]
-  > = [
+  const tabs: Array<['list' | 'f2f' | 'sheet', string]> = [
     ['list', 'Tickets'],
     ['f2f', 'Face to face'],
     ['sheet', 'Order sheet'],
-    ['email', 'Email'],
-    ['settings', 'Settings'],
   ]
 
   return (
@@ -507,7 +477,7 @@ export function StoreOrdersPage() {
         ))}
       </div>
 
-      {/* Mobile 6-tab dropdown */}
+      {/* Mobile tab dropdown */}
       <div className="bao-tab-dropdown orders-tab-dropdown" ref={baoTabDropdownRef}>
         <button
           type="button"
@@ -1538,411 +1508,6 @@ export function StoreOrdersPage() {
         </>
       )}
 
-      {/* TAB 5: EMAIL OUTBOX & SETTINGS */}
-      {baoTab === 'email' && (
-        <>
-          <div className="note" role="status" data-email-off>
-            <Icon name="lock" />
-            <span>
-              <b>Email sending is off. Nothing is sent.</b> This tab shows the messages the system
-              would send once the IT Office sets up a mail service on a server. A prototype that
-              runs only in the browser cannot send email safely.
-            </span>
-          </div>
-
-          <form
-            className="stack"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault()
-              baoSaveEmailSettings(emEvents, emLow, emTo)
-            }}
-          >
-            <div className="card stack">
-              <b>Messages the system prepares</b>
-              <p className="small muted">
-                To the student&rsquo;s RTU email (@{emCfg.domain}). Same facts as the in-app
-                ticket. No payment links and no student number.
-              </p>
-              <div className="row wrap" style={{ gap: 14 }}>
-                {BAO_EMAIL_EVENTS.map((ev) => (
-                  <label key={ev} className="bao-checkbox-row" style={{ gap: 6 }}>
-                    <input
-                      type="checkbox"
-                      className="bao-checkbox"
-                      checked={emEvents[ev] !== false}
-                      onChange={(e) =>
-                        setEmEvents((prev) => ({ ...prev, [ev]: e.target.checked }))
-                      }
-                    />
-                    <span>{ev}</span>
-                  </label>
-                ))}
-              </div>
-              <label className="bao-checkbox-row" style={{ gap: 6 }}>
-                <input
-                  type="checkbox"
-                  className="bao-checkbox"
-                  checked={emLow}
-                  onChange={(e) => setEmLow(e.target.checked)}
-                />
-                <span>Low stock warning to staff</span>
-              </label>
-              <div className="field">
-                <label htmlFor="em-to">
-                  Staff email addresses for low stock (separate with commas)
-                </label>
-                <input
-                  className="input"
-                  id="em-to"
-                  value={emTo}
-                  placeholder="Empty until the BAU says who should get them"
-                  onChange={(e) => setEmTo(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="card stack">
-              <b>Sending</b>
-              <label className="bao-checkbox-row" style={{ gap: 6 }}>
-                <input
-                  type="checkbox"
-                  className="bao-checkbox"
-                  disabled
-                  checked={false}
-                />
-                <span>Send emails</span>
-              </label>
-              <p className="tiny muted">
-                This switch is locked in the prototype. It needs a server, an approved mail service
-                and approval from the university. No provider or password is stored in this app.
-              </p>
-            </div>
-
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn">
-                Save email settings
-              </button>
-            </div>
-          </form>
-
-          <div className="card stack">
-            <div className="row between wrap">
-              <b>Prepared messages (newest first)</b>
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={baoExportPreparedEmailsJson}
-              >
-                <Icon name="upload" size="sm" />
-                Export JSON
-              </button>
-            </div>
-            {db.bao.outbox.length ? (
-              <div className="scroll-x">
-                <table className="tbl" style={{ minWidth: 760 }} id="outbox-table">
-                  <thead>
-                    <tr>
-                      <th>When</th>
-                      <th>Event</th>
-                      <th>To</th>
-                      <th>Ticket</th>
-                      <th>State</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {db.bao.outbox
-                      .slice()
-                      .reverse()
-                      .slice(0, 60)
-                      .map((e) => (
-                        <tr key={e.id}>
-                          <td className="tnum" style={{ whiteSpace: 'nowrap' }}>
-                            {stamp(e.ts)}
-                          </td>
-                          <td>{e.event}</td>
-                          <td className="tiny" style={{ overflowWrap: 'anywhere' }}>
-                            {e.to.length ? (
-                              e.to.join(', ')
-                            ) : (
-                              <span className="muted">None</span>
-                            )}
-                          </td>
-                          <td className="tnum">{e.ticket}</td>
-                          <td>
-                            <span
-                              className={`pill ${e.state === 'skipped' ? 'yellow' : ''}`.trim()}
-                            >
-                              {e.state === 'skipped' ? 'Skipped' : 'Prepared, not sent'}
-                            </span>
-                            <div className="tiny muted">{e.note}</div>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="rowbtn"
-                              onClick={() =>
-                                openModal({ kind: 'bao-email-prev', emailId: e.id })
-                              }
-                            >
-                              Preview
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="small muted">
-                Nothing prepared yet. A message is prepared when a request is sent or its status
-                changes.
-              </p>
-            )}
-          </div>
-
-          <div className="card stack">
-            <b>Decisions needed from the university IT Office</b>
-            <ol className="small stack" style={{ gap: 6, paddingLeft: 18, margin: 0 }}>
-              <li>
-                Which mail service may be used (for example the university&rsquo;s own mail system)
-                and which sender address and name. Who owns that address?
-              </li>
-              <li>
-                Where the server will run, who looks after it, and whether it may reach the mail
-                service.
-              </li>
-              <li>
-                How the mail login is kept (on the server only, never in this website) and who
-                changes it.
-              </li>
-              <li>
-                Sending limits, and the sender domain settings (SPF, DKIM, DMARC) so mail is not
-                marked as spam.
-              </li>
-              <li>
-                Whether student emails may be passed to an outside mail service, how long records
-                are kept, and review by the RTU data protection officer.
-              </li>
-              <li>How failed or bounced emails are handled and who sees them.</li>
-              <li>
-                BAU sign-off of the wording of each message, and who gets the low stock email.
-              </li>
-              <li>
-                The sign-up code email in this prototype uses a separate setting in the website
-                itself (config.ts). It should be moved to the same server.
-              </li>
-            </ol>
-          </div>
-        </>
-      )}
-
-      {/* TAB 6: WORKFLOW & QUEUE SETTINGS */}
-      {baoTab === 'settings' && (
-        <form
-          className="stack"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            const pad = Math.min(6, Math.max(1, parseInt(qPad, 10) || 3))
-            baoSaveOrderSettings({
-              transitions,
-              reasonRequired: reasonReq,
-              studentCancelFrom: studentCancel,
-              queue: {
-                enabled: qEnabled,
-                prefix: qPrefix.trim().slice(0, 6),
-                pad,
-                dailyReset: qDailyReset,
-              },
-              claimNote: claimNote.trim(),
-            })
-          }}
-        >
-          <div className="note">
-            <Icon name="info" />
-            <span>
-              Everything on this tab is <b>proposed</b>. The BAU has not confirmed these steps yet.
-              Change them here when the BAU decides. Existing tickets keep their history.
-            </span>
-          </div>
-
-          <div className="card stack">
-            <b>Which status can follow which</b>
-            <p className="small muted">
-              Tick a box to allow the change. Claimed and Cancelled are final.
-            </p>
-            <div className="scroll-x">
-              <table className="tbl bao-matrix">
-                <thead>
-                  <tr>
-                    <th>From \ To</th>
-                    {BAO_STATUSES.map((x) => (
-                      <th key={x}>{x}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {BAO_STATUSES.map((from, i) => {
-                    const isFinal = from === 'Claimed' || from === 'Cancelled'
-                    return (
-                      <tr key={from}>
-                        <td>
-                          <b>{from}</b>
-                        </td>
-                        {BAO_STATUSES.map((to, j) => {
-                          if (i === j || isFinal) {
-                            return (
-                              <td key={to} style={{ textAlign: 'center' }}>
-                                <span className="muted">-</span>
-                              </td>
-                            )
-                          }
-                          const allowed = (transitions[from] || []).includes(to)
-                          return (
-                            <td key={to} style={{ textAlign: 'center' }}>
-                              <input
-                                type="checkbox"
-                                className="bao-checkbox"
-                                aria-label={`${from} to ${to}`}
-                                checked={allowed}
-                                onChange={(e) => {
-                                  const checked = e.target.checked
-                                  setTransitions((prev) => {
-                                    const curList = prev[from] || []
-                                    const nextList = checked
-                                      ? [...curList, to]
-                                      : curList.filter((item) => item !== to)
-                                    return { ...prev, [from]: nextList }
-                                  })
-                                }}
-                              />
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="card stack">
-            <b>A reason is required when moving to</b>
-            <div className="row wrap" style={{ gap: 14 }}>
-              {BAO_STATUSES.map((x) => (
-                <label key={x} className="bao-checkbox-row" style={{ gap: 6 }}>
-                  <input
-                    type="checkbox"
-                    className="bao-checkbox"
-                    checked={reasonReq.includes(x)}
-                    onChange={(e) => {
-                      const checked = e.target.checked
-                      setReasonReq((prev) =>
-                        checked ? [...prev, x] : prev.filter((item) => item !== x),
-                      )
-                    }}
-                  />
-                  {x}
-                </label>
-              ))}
-            </div>
-
-            <b>A student can cancel their own request while it is</b>
-            <div className="row wrap" style={{ gap: 14 }}>
-              {BAO_STATUSES.filter((x) => x !== 'Claimed' && x !== 'Cancelled').map((x) => (
-                <label key={x} className="bao-checkbox-row" style={{ gap: 6 }}>
-                  <input
-                    type="checkbox"
-                    className="bao-checkbox"
-                    checked={studentCancel.includes(x)}
-                    onChange={(e) => {
-                      const checked = e.target.checked
-                      setStudentCancel((prev) =>
-                        checked ? [...prev, x] : prev.filter((item) => item !== x),
-                      )
-                    }}
-                  />
-                  {x}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="card stack">
-            <b>Queue number</b>
-            <p className="small muted">
-              A short daily number for the pickup line. It is separate from the TXN id and it does
-              not replace it. It is off until the BAU decides to use it.
-            </p>
-            <label className="bao-checkbox-row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                className="bao-checkbox"
-                checked={qEnabled}
-                onChange={(e) => setQEnabled(e.target.checked)}
-              />
-              <span>Use a daily queue number</span>
-            </label>
-            <div className="grid2">
-              <div className="field">
-                <label htmlFor="q-pre">Letters before the number (optional)</label>
-                <input
-                  className="input"
-                  id="q-pre"
-                  maxLength={6}
-                  value={qPrefix}
-                  onChange={(e) => setQPrefix(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="q-pad">Digits</label>
-                <input
-                  className="input tnum"
-                  id="q-pad"
-                  type="number"
-                  min="1"
-                  max="6"
-                  value={qPad}
-                  onChange={(e) => setQPad(e.target.value)}
-                />
-              </div>
-            </div>
-            <label className="bao-checkbox-row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                className="bao-checkbox"
-                checked={qDailyReset}
-                onChange={(e) => setQDailyReset(e.target.checked)}
-              />
-              <span>Start again from 1 each day</span>
-            </label>
-          </div>
-
-          <div className="card stack">
-            <b>Claim notes shown on every ticket</b>
-            <p className="small muted">
-              Leave empty until the BAU gives the wording (for example what to bring when
-              claiming). Nothing is shown while it is empty.
-            </p>
-            <textarea
-              className="input"
-              id="cn-text"
-              maxLength={400}
-              value={claimNote}
-              onChange={(e) => setClaimNote(e.target.value)}
-            />
-          </div>
-
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button type="submit" className="btn">
-              Save settings
-            </button>
-          </div>
-        </form>
-      )}
     </>
   )
 }
