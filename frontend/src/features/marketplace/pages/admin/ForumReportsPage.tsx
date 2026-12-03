@@ -467,7 +467,7 @@ export function ForumReportsPage() {
                     Reopen
                   </button>
                 )}
-                {r.type !== 'order' && (
+                {r.status !== 'resolved' && (
                   <button
                     type="button"
                     className="btn sm"

@@ -1880,10 +1880,21 @@ function ForumReportDialog(
 
 function ForumModActionDialog(props: ModalContentProps & { reportId: string }) {
   const r = props.db.freports.find((x) => x.id === props.reportId)
-  const [action, setAction] = useState<'hide' | 'restore' | 'delete' | 'warn'>('hide')
+  // Only a post or a comment has words to hide, restore or delete. An order or
+  // a member report can still warn the reported member — that is the one
+  // moderation action those queues share.
+  const contentReport = r ? r.type === 'post' || r.type === 'comment' : false
+  const actions: Array<'hide' | 'restore' | 'delete' | 'warn'> = contentReport
+    ? ['hide', 'restore', 'delete', 'warn']
+    : ['warn']
+  const [action, setAction] = useState<'hide' | 'restore' | 'delete' | 'warn'>(
+    contentReport ? 'hide' : 'warn',
+  )
   const [note, setNote] = useState('')
 
   if (!r) return null
+  const needsNote = action !== 'restore'
+  const canApply = !needsNote || note.trim().length > 0
 
   return (
     <DialogShell title="Take moderation action" onClose={props.closeModal}>
@@ -1893,6 +1904,7 @@ function ForumModActionDialog(props: ModalContentProps & { reportId: string }) {
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
+          if (!canApply) return
           const ok = props.applyForumModerationAction(r.id, action, note)
           if (ok) props.closeModal()
         }}
@@ -1910,28 +1922,47 @@ function ForumModActionDialog(props: ModalContentProps & { reportId: string }) {
               setAction(e.target.value as 'hide' | 'restore' | 'delete' | 'warn')
             }
           >
-            <option value="hide">{FR_ACTIONS.hide[0]}</option>
-            <option value="restore">{FR_ACTIONS.restore[0]}</option>
-            <option value="delete">{FR_ACTIONS.delete[0]}</option>
-            <option value="warn">{FR_ACTIONS.warn[0]}</option>
+            {actions.map((a) => (
+              <option key={a} value={a}>
+                {FR_ACTIONS[a][0]}
+              </option>
+            ))}
           </select>
+          {!contentReport && (
+            <span className="tiny muted">
+              An order report has no post to hide — the member is warned and the
+              decision is logged.
+            </span>
+          )}
         </div>
         <div className="field">
-          <label htmlFor="fma-note">Note for the moderation log (optional)</label>
+          <label htmlFor="fma-note">
+            Note for the moderation log{needsNote ? '' : ' (optional)'}
+          </label>
           <textarea
             id="fma-note"
             className="input"
             rows={2}
             maxLength={300}
+            placeholder={
+              needsNote
+                ? 'Say what happened - the member receives this note'
+                : 'Optional note'
+            }
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
+          {needsNote && !note.trim() && (
+            <span className="tiny muted">
+              Write the note the reported member will receive before applying.
+            </span>
+          )}
         </div>
         <div className="row dlg-actions">
           <button type="button" className="btn ghost" onClick={props.closeModal}>
             Cancel
           </button>
-          <button type="submit" className="btn">
+          <button type="submit" className="btn" disabled={!canApply}>
             Apply action
           </button>
         </div>

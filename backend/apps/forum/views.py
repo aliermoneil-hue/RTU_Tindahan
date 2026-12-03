@@ -975,6 +975,21 @@ class ForumReportViewSet(
                 target = report.post.author
                 text = f"A moderator warned you about your forum post: {warning}"
                 link_kind, link_id = "post", report.post_id
+            elif report.order_id:
+                # An order report names no member: the reported party is the
+                # other side of that order. Warning the reporter would be the
+                # opposite of what the moderator decided.
+                order = report.order
+                target = (
+                    order.seller
+                    if report.reporter_id == order.buyer_id
+                    else order.buyer
+                )
+                text = (
+                    f"A moderator warned you about order {order.reference}: "
+                    f"{warning}"
+                )
+                link_kind, link_id = "", ""
             else:
                 target = report.reported_user
                 text = f"A moderator sent you a warning: {warning}"

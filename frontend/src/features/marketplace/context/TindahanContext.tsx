@@ -6929,10 +6929,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         return false
       }
       const r = db.freports.find((x) => x.id === reportId)
-      // A report about an order, a listing or a member is resolved through the
-      // server without a post/comment to hide or restore; only posts and
-      // comments have those two actions.
-      if (!r || r.type === 'order') return false
+      // An order, listing or member report has no post to hide or restore, but
+      // it still has a member to warn: that path goes to the server like any
+      // other API-backed report.
+      if (!r) return false
       const targetKind: 'post' | 'comment' | null =
         r.type === 'post' || r.type === 'comment' ? r.type : null
       const apiId = apiForumId(reportId)
@@ -6944,6 +6944,35 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           note: note.trim().slice(0, 300),
         })
           .then(async () => {
+            // One log for every decision: the server resolves the report, the
+            // snapshot records it so the Moderation log shows the action.
+            const now = new Date().toISOString()
+            setDb((prev) => {
+              const next: DatabaseSnapshot = JSON.parse(JSON.stringify(prev))
+              const row = next.freports.find((x) => x.id === reportId)
+              if (row) {
+                row.status = 'resolved'
+                row.resolution = 'actioned'
+                row.note = note.trim().slice(0, 300)
+                row.handledBy = currentAccount.name
+                row.handledAt = now
+              }
+              next.modlog.unshift({
+                id: 'm' + uid(),
+                ts: now,
+                by: currentAccount.name,
+                byEmail: currentAccount.email,
+                kind: act,
+                type: r.type,
+                postId: r.postId,
+                commentId: r.commentId,
+                reportId: r.id,
+                targetName: r.targetName,
+                note: note.trim().slice(0, 300),
+                outcome: 'Report resolved: ' + FR_ACTIONS[act][1],
+              })
+              return next
+            })
             await refreshForum()
             toast('Done: ' + FR_ACTIONS[act][1] + '.')
           })

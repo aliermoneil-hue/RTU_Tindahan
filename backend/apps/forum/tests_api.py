@@ -702,6 +702,47 @@ class ForumApiTests(APITestCase):
         self.assertIn("restored your forum post", notice.text)
         self.assertIn("visible again", notice.text)
 
+    def test_warning_an_order_report_notifies_the_other_party(self):
+        from apps.notifications.models import Notification
+        from apps.orders.models import Order
+
+        order = Order.objects.create(
+            reference="ORD-261203-777",
+            buyer=self.author,
+            seller=self.other,
+            status=Order.Status.COMPLETED,
+        )
+
+        self.client.force_authenticate(self.author)
+        report_id = self.client.post(
+            "/api/v1/forum/reports/",
+            {"type": "order", "order": order.reference, "reason": "Prohibited item"},
+            format="json",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        resolved = self.client.post(
+            f"/api/v1/forum/reports/{report_id}/resolve/",
+            {
+                "status": "actioned",
+                "action": "warn",
+                "note": "Delivered a different item than advertised.",
+            },
+            format="json",
+        )
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK, resolved.json())
+
+        # The seller is the party the buyer reported; the buyer is not warned.
+        notice = Notification.objects.filter(user=self.other, kind="report").latest("id")
+        self.assertIn("ORD-261203-777", notice.text)
+        self.assertIn("Delivered a different item than advertised.", notice.text)
+        self.assertFalse(
+            Notification.objects.filter(
+                user=self.author, kind="report", text__contains="warned you"
+            ).exists()
+        )
+        self.assertEqual(resolved.json()["status"], "resolved")
+
     def test_a_member_cannot_post_a_listing_announcement(self):
         self.client.force_authenticate(self.author)
         response = self.client.post(
