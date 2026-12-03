@@ -424,9 +424,17 @@ def change_ticket_status(ticket, new_status, *, by=None, note=""):
         )
 
     if by is None or by.pk != ticket.buyer_id:
+        text = f"Store request {ticket.reference} is now {ticket.get_status_display().lower()}."
+        # The reason is what the buyer acts on: "cancelled" alone leaves them
+        # guessing whether to reorder or ask the office why.
+        if note.strip() and new_status in {
+            OfficialTicket.Status.CANCELLED,
+            OfficialTicket.Status.ON_HOLD,
+        }:
+            text += f" Reason: {note.strip()}."
         notify(
             ticket.buyer,
-            f"Store request {ticket.reference} is now {ticket.get_status_display().lower()}.",
+            text,
             kind="ticket",
             actor=by,
         )

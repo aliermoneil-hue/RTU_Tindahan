@@ -8,6 +8,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Listing, ListingVariant
+from apps.notifications.models import Notification
 from apps.store.models import EmailOutbox, OfficialTicket, StockMovement, StoreSetting
 from apps.store.services import record_stock_in
 
@@ -385,6 +386,36 @@ class TicketApiTests(StoreApiTestCase):
 
         self.listing.refresh_from_db()
         self.assertEqual(self.listing.sold_count, 0)
+
+    def test_declining_a_ticket_needs_a_reason(self):
+        reference = self.order(2).json()["reference"]
+        self.client.force_authenticate(self.staff)
+
+        refused = self.client.post(
+            f"/api/v1/store/tickets/{reference}/transition/",
+            {"status": "cancelled"},
+            format="json",
+        )
+
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("reason is required", str(refused.json()))
+
+    def test_the_buyer_is_told_why_a_ticket_was_declined(self):
+        reference = self.order(2).json()["reference"]
+        self.client.force_authenticate(self.staff)
+
+        response = self.client.post(
+            f"/api/v1/store/tickets/{reference}/transition/",
+            {"status": "cancelled", "note": "Out of stock"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ticket = OfficialTicket.objects.get(reference=reference)
+        self.assertEqual(ticket.status, OfficialTicket.Status.CANCELLED)
+        self.assertEqual(ticket.cancelled_reason, "Out of stock")
+        notice = Notification.objects.filter(user=self.student).latest("id")
+        self.assertIn("Out of stock", notice.text)
 
     def test_a_student_cannot_cancel_someone_elses_request(self):
         reference = self.order(1).json()["reference"]
