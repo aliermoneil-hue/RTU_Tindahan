@@ -480,7 +480,10 @@ class ForumApiTests(APITestCase):
         images = response.json()["images"]
         self.assertEqual(len(images), 1)
         self.assertIn("/media/forum/", images[0])
-        self.assertTrue(images[0].startswith("http"))
+        # Relative, so the reader's browser resolves it against the site it is
+        # already on. An absolute URL pins one backend host and breaks for
+        # everyone who reaches the app through the public origin instead.
+        self.assertTrue(images[0].startswith("/media/forum/"))
 
     def test_a_bad_photo_is_refused(self):
         response = self.post(images=["not-a-data-url"])

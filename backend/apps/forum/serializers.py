@@ -61,11 +61,15 @@ def save_images(data_urls, request):
 
 
 def image_urls(names, request):
-    urls = []
-    for name in names or []:
-        url = default_storage.url(name)
-        urls.append(request.build_absolute_uri(url) if request else url)
-    return urls
+    """Relative `/media/...` paths, never absolute.
+
+    The site is reached through a rotating host, so an absolute URL freezes one
+    hostname into the payload — a forum photo posted while the backend answered
+    on the tailnet address stays pointed at that address, and every reader off
+    that network gets a broken picture. The browser resolves a relative path
+    against whichever origin served the page, which is the frontend proxy.
+    """
+    return [default_storage.url(name) for name in names or []]
 
 
 class ForumCommentSerializer(serializers.ModelSerializer):
