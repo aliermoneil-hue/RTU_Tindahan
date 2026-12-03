@@ -183,8 +183,8 @@ const HELP_SECTIONS: HelpSection[] = [
       'Up to 10 photos, Adjust crop/zoom, Make main cover, variations & stock. Automatic prohibited-content screening notice. 3-5 working days moderator review. Manage My Shop: pause/resume/edit/delete, incoming orders, sales history & CSV export.',
     icon: 'tag',
     actions: [
-      { label: 'Sell an Item', route: 'sell', icon: 'tag', authOnly: true },
-      { label: 'My Shop', route: 'myshop', icon: 'shop', authOnly: true },
+      { label: 'Sell an Item', route: 'create', icon: 'tag', authOnly: true },
+      { label: 'My Shop', route: 'shop', icon: 'shop', authOnly: true },
     ],
     articles: [
       {
@@ -236,7 +236,7 @@ const HELP_SECTIONS: HelpSection[] = [
     icon: 'print',
     actions: [
       { label: 'Browse Services', route: 'browse', icon: 'grid' },
-      { label: 'Offer a Service', route: 'sell', icon: 'print', authOnly: true },
+      { label: 'Offer a Service', route: 'create', icon: 'print', authOnly: true },
     ],
     articles: [
       {

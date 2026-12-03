@@ -291,7 +291,7 @@ export function AppealPage() {
                 <button
                   type="button"
                   className="card-action"
-                  onClick={() => navigate('myshop')}
+                  onClick={() => navigate('shop')}
                 >
                   Open My Shop <Icon name="arrow" size="sm" />
                 </button>
