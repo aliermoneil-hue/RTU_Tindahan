@@ -299,7 +299,11 @@ useEffect(() => {
     { key: 'ready', label: 'Awaiting to be claimed', count: readyStaffTxns.length },
     { key: 'past', label: 'Past', count: pastStaffTxns.length },
   ]
-  const staffNewCount = newStaffTxns.length
+  // The tab badge must agree with the three pills under it, so it is the sum
+  // of exactly those lists — not "new" with an unrelated open-order count as
+  // its fallback, which read (1) while every pill said 0.
+  const activeIncomingCount =
+    newStaffTxns.length + acceptedStaffTxns.length + readyStaffTxns.length
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns
@@ -935,7 +939,7 @@ useEffect(() => {
       'orders',
       'Incoming orders',
       isStaffUser
-        ? String(staffNewCount || openOrdersCount)
+        ? String(activeIncomingCount)
         : newApiReqs.length + newReqs.length > 0
           ? `${newApiReqs.length + newReqs.length} new`
           : String(openOrdersCount),
@@ -979,7 +983,7 @@ useEffect(() => {
               aria-selected={shopTab === t[0]}
               onClick={() => setShopTab(t[0])}
             >
-              {t[0] === 'orders' && (isStaffUser ? staffNewCount : openOrdersCount) > 0 && (
+              {t[0] === 'orders' && (isStaffUser ? activeIncomingCount : openOrdersCount) > 0 && (
                 <span className="tab-alert-dot" aria-hidden="true" />
               )}
               {t[1]}{' '}
@@ -1094,15 +1098,8 @@ useEffect(() => {
                       ],
                       [
                         'Open store requests',
-                        String(
-                          db.txn.filter(
-                            (t) =>
-                              t.type === 'official' &&
-                              !t.sellerEmail &&
-                              (t.status === 'Pending' || t.status === 'Confirmed'),
-                          ).length,
-                        ),
-                        'Managed in Store orders',
+                        String(activeIncomingCount),
+                        'Waiting in Incoming orders',
                       ],
                       ['Completed pickups', String(completedCount), 'Confirmed on campus'],
                     ] as const)
