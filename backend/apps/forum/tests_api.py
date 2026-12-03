@@ -658,6 +658,54 @@ class ForumScreeningApiTests(APITestCase):
         self.assertEqual(response.json()["moderation_status"], "visible")
         self.assertEqual(len(self.feed()), 1)
 
+    def test_releasing_a_held_post_tells_the_author_it_is_published(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post(
+            title="Selling answer keys",
+            body="Complete exam answers for the midterm. Message me.",
+        ).json()["id"]
+        # The hold already told the author it was held; clear that row so the
+        # assertion is about the release notice.
+        Notification.objects.filter(
+            user=self.author, text__contains="held for review"
+        ).delete()
+
+        self.client.force_authenticate(self.moderator)
+        response = self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/",
+            {"action": "restore"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        notice = Notification.objects.filter(user=self.author).latest("id")
+        self.assertIn("now published", notice.text)
+        self.assertEqual(notice.link_kind, "post")
+        self.assertEqual(notice.link_id, str(post_id))
+
+    def test_restoring_an_ordinary_post_does_not_invent_an_approval(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post(title="Ordinary question", body="Where is room 305?").json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/", {"action": "hide"}, format="json"
+        )
+        Notification.objects.all().delete()
+        self.client.post(
+            f"/api/v1/forum/posts/{post_id}/moderate/",
+            {"action": "restore"},
+            format="json",
+        )
+
+        # A post that was merely hidden was never held for review, so there is
+        # no "approved" message to send.
+        self.assertFalse(
+            Notification.objects.filter(user=self.author, text__contains="now published").exists()
+        )
+
     def test_the_queue_filter_and_its_error(self):
         held_id = self.post(
             title="Selling answer keys",

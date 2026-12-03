@@ -19,7 +19,10 @@
 .fpost {
   padding: 0;
   gap: 0;
-  overflow: hidden;
+  /* The action menu opens past the last row, and the "Release post" entry sat
+     under the card's clipped edge. Nothing inside needs the radius to clip:
+     the media band is mid-card and the foot keeps the bottom corners. */
+  overflow: visible;
   border-radius: 14px;
 }
 .fpost.pinned {

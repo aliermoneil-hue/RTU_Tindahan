@@ -354,6 +354,7 @@ class ForumPostViewSet(
             # Restoring means "this is fit to be seen": it puts the post back
             # in the feed and clears a hold that screening left on it. When the
             # hold came from the screening, that is a reversal (AI-11, AI-15).
+            was_held = post.moderation_status == ForumPost.ModerationStatus.NEEDS_REVIEW
             restore_post(post)
             post.release_from_review()
             record_moderator_decision(
@@ -362,6 +363,25 @@ class ForumPostViewSet(
                 moderator=request.user,
                 note=(request.data.get("note") or "").strip(),
             )
+            # Releasing a held post is an approval, and the author has been
+            # waiting without knowing why. Tell them it is live now.
+            if (
+                was_held
+                and post.author_id
+                and post.author_id != request.user.id
+            ):
+                summary = (post.title or post.body or f"Post {post.pk}").strip()[:80]
+                notify(
+                    post.author,
+                    (
+                        f'Your post "{summary}" was reviewed and is now '
+                        "published on the forum."
+                    )[:240],
+                    kind="system",
+                    link_kind="post",
+                    link_id=post.pk,
+                    actor=request.user,
+                )
         elif act == "pin":
             post.pinned = True
             post.save(update_fields=["pinned"])
