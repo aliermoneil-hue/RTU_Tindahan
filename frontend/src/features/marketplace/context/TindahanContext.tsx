@@ -3843,6 +3843,27 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         no: 'Keep request',
         danger: true,
         run: () => {
+          // A server order is cancelled on the server. Editing only the local
+          // snapshot made the tab move for a moment and snap back to Requesting
+          // on the next refresh, because the server still said "requested".
+          if (/^ORD-\d/.test(curOrd.id) || apiOrders.some((row) => row.reference === curOrd.id)) {
+            void (async () => {
+              try {
+                await transitionApiOrder(curOrd.id, 'cancelled')
+                await refreshOrders()
+                setOrderTab('Cancelled')
+                toast('Request cancelled.')
+              } catch (err) {
+                toast(
+                  err instanceof ApiRequestError
+                    ? err.message
+                    : 'The server did not accept that cancellation.',
+                )
+                void refreshOrders()
+              }
+            })()
+            return
+          }
           setDb((prev) => {
             const next: DatabaseSnapshot = JSON.parse(JSON.stringify(prev))
             const findProductInNext = (pid: string): PrototypeProduct | undefined =>
@@ -3900,7 +3921,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         },
       })
     },
-    [currentAccount, db.txn, baoTransitionTicket, confirmDlg, toast],
+    [currentAccount, db.txn, baoTransitionTicket, confirmDlg, toast, apiOrders, refreshOrders],
   )
 
   const cancelMultipleOrders = useCallback(
@@ -3934,13 +3955,34 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         no: 'Keep requests',
         danger: true,
         run: () => {
+          // Server-backed rows are cancelled on the server; the local edit is
+          // only for prototype rows. Without this a cancelled request came
+          // back on the next refresh, because the server still held it open.
+          const serverOrderRefs = cancellable
+            .filter((o) => /^ORD-\d/.test(o.id))
+            .map((o) => o.id)
+          const serverTicketRefs = cancellable
+            .filter((o) => {
+              const t = baoTxnFor(o, db.txn ?? [])
+              return Boolean(t && t.id.startsWith(STORE_ID_PREFIX))
+            })
+            .map((o) => {
+              const t = baoTxnFor(o, db.txn ?? [])
+              return t ? t.id.slice(STORE_ID_PREFIX.length) : ''
+            })
+            .filter(Boolean)
+          const localOnly = cancellable.filter(
+            (o) =>
+              !/^ORD-\d/.test(o.id) &&
+              !(baoTxnFor(o, db.txn ?? [])?.id || '').startsWith(STORE_ID_PREFIX),
+          )
           setDb((prev) => {
             const next: DatabaseSnapshot = JSON.parse(JSON.stringify(prev))
             const buyer = next.accounts.find((a) => a.email === currentAccount.email)
             const now = new Date().toISOString()
             const TX = TX_NOTE.Cancelled
 
-            for (const o of cancellable) {
+            for (const o of localOnly) {
               const ord = buyer?.orders.find((x) => x.id === o.id)
               if (!ord) continue
 
@@ -4062,14 +4104,47 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
             return next
           })
-          setOrderTab('Cancelled')
-          toast(
-            `Cancelled ${cancellable.length} request${cancellable.length === 1 ? '' : 's'}.`,
-          )
+          if (localOnly.length) {
+            setOrderTab('Cancelled')
+            toast(
+              `Cancelled ${localOnly.length} request${localOnly.length === 1 ? '' : 's'}.`,
+            )
+          }
+          if (serverOrderRefs.length || serverTicketRefs.length) {
+            void (async () => {
+              let failed = 0
+              for (const ref of serverOrderRefs) {
+                try {
+                  await transitionApiOrder(ref, 'cancelled')
+                } catch {
+                  failed += 1
+                }
+              }
+              for (const reference of serverTicketRefs) {
+                try {
+                  await postTicketTransition(
+                    reference,
+                    'Cancelled',
+                    'Cancelled by the student',
+                  )
+                } catch {
+                  failed += 1
+                }
+              }
+              await Promise.all([refreshOrders(), refreshMyTickets()])
+              setOrderTab('Cancelled')
+              const done = serverOrderRefs.length + serverTicketRefs.length - failed
+              toast(
+                failed
+                  ? `${done} cancelled, ${failed} could not be changed.`
+                  : `Cancelled ${done} request${done === 1 ? '' : 's'}.`,
+              )
+            })()
+          }
         },
       })
     },
-    [currentAccount, db.txn, baoTxnFor, baoIsOfficialTxn, baoStatusOf, applyLedgerOnSnapshot, hasVars, findVar, syncLeft, confirmDlg, setOrderTab, toast, nowT],
+    [currentAccount, db.txn, baoTxnFor, baoIsOfficialTxn, baoStatusOf, applyLedgerOnSnapshot, hasVars, findVar, syncLeft, confirmDlg, setOrderTab, toast, nowT, refreshOrders, refreshMyTickets],
   )
 
   // Seller Request Actions
