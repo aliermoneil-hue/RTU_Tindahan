@@ -516,8 +516,10 @@ export interface DatabaseShape {
 
 /**
  * Replace the backend-sourced entries in the snapshot with a fresh copy.
- * Local entries (ids that do not carry the API prefix) are left untouched, so
- * nothing a user created in the prototype disappears.
+ * Student listings created in the prototype (ids without the API prefix) are
+ * left untouched, so nothing a seller published offline disappears. Official
+ * products are not: once the API answers, its store is the whole truth, and a
+ * local copy that is not in it is a stale duplicate from an old save.
  */
 export function mergeApiCatalogue<T extends DatabaseShape>(prev: T, listings: ApiListing[]): T {
   const isFromApi = (id: string) => id.startsWith(API_ID_PREFIX)
@@ -537,7 +539,7 @@ export function mergeApiCatalogue<T extends DatabaseShape>(prev: T, listings: Ap
 
   return {
     ...prev,
-    official: [...officialFromApi, ...prev.official.filter((p) => !isFromApi(p.id))],
+    official: officialFromApi.length ? officialFromApi : prev.official,
     userListings: [
       ...studentRecords,
       ...prev.userListings.filter((l) => !isFromApi(l.lid)),

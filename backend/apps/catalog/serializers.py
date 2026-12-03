@@ -14,6 +14,7 @@ import json
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import Category, Listing, ListingPhoto, ListingVariant, validate_image_size
@@ -415,16 +416,24 @@ class ListingWriteSerializer(serializers.ModelSerializer):
         if current is None:
             title = (attrs.get("title") or "").strip()
             seller = self.context["request"].user
-            if title and Listing.objects.filter(
-                seller=seller, title__iexact=title
-            ).exclude(moderation_status=Listing.ModerationStatus.REJECTED).exists():
-                raise serializers.ValidationError(
-                    {
-                        "title": f"You already have a listing called “{title}”. "
-                        "Open it in My shop and press Edit instead of creating "
-                        "a second one."
-                    }
+            if title:
+                # Compare slugs, not raw titles: “Women’s” and "Women's" are
+                # the same listing to a buyer, and produce the same slug.
+                twin = (
+                    Listing.objects.filter(
+                        seller=seller, slug=slugify(title)
+                    )
+                    .exclude(moderation_status=Listing.ModerationStatus.REJECTED)
+                    .first()
                 )
+                if twin is not None:
+                    raise serializers.ValidationError(
+                        {
+                            "title": f"You already have a listing called “{twin.title}”. "
+                            "Open it in My shop and press Edit instead of creating "
+                            "a second one."
+                        }
+                    )
 
         # Mirrors Listing.clean(); DRF never calls full_clean().
         if (

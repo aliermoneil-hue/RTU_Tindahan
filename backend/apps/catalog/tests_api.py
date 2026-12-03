@@ -95,6 +95,21 @@ class ListingApiTests(APITestCase):
             Listing.objects.filter(seller=self.seller, title="Ballpen").count(), 1
         )
 
+    def test_a_curly_apostrophe_does_not_make_a_second_listing(self):
+        self.client.force_authenticate(self.seller)
+        curly = self.client.post(
+            "/api/v1/listings/", self.payload(title="Women’s Blouse")
+        )
+        straight = self.client.post(
+            "/api/v1/listings/", self.payload(title="Women's Blouse")
+        )
+
+        self.assertEqual(curly.status_code, status.HTTP_201_CREATED, curly.json())
+        self.assertEqual(straight.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            Listing.objects.filter(seller=self.seller).count(), 1
+        )
+
     def test_variations_are_saved_with_their_own_stock(self):
         self.client.force_authenticate(self.seller)
         response = self.client.post(

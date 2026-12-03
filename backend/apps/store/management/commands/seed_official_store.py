@@ -8,6 +8,7 @@ Run after `seed_demo_users` and `seed_categories`:
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
+from django.utils.text import slugify
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Listing, ListingVariant
@@ -46,11 +47,16 @@ class Command(BaseCommand):
                 name=item["category"],
                 defaults={"parent": None, "sort_order": 40, "is_active": True},
             )
+            # Key on the slug, not the title: a straight apostrophe here and a
+            # curly one in the admin form produced two "Women's Blouse" rows
+            # from the same seed. Two runs must not add a second item.
+            target_slug = slugify(item["title"])
             listing, created = Listing.objects.update_or_create(
-                title=item["title"],
+                slug=target_slug,
                 defaults={
                     "seller": staff,
                     "category": category,
+                    "title": item["title"],
                     "description": item["description"],
                     "listing_type": Listing.Type.PRODUCT,
                     "condition": Listing.Condition.NEW,
