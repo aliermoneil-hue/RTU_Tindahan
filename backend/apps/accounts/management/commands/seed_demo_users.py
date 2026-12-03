@@ -13,6 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.accounts.lockout import reset
 
 DEMO_ACCOUNTS = [
     {
@@ -67,10 +68,20 @@ class Command(BaseCommand):
             default="Tindahan2026!",
             help="Password for every demo account (default: Tindahan2026!).",
         )
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help=(
+                "Run even when DEBUG is off. Needed to seed the accounts on the "
+                "demonstration server, whose database is not a laptop copy."
+            ),
+        )
 
     def handle(self, *args, **options):
-        if not settings.DEBUG:
-            raise CommandError("seed_demo_users only runs when DJANGO_DEBUG=True.")
+        if not settings.DEBUG and not options["force"]:
+            raise CommandError(
+                "seed_demo_users only runs when DJANGO_DEBUG=True (or pass --force)."
+            )
 
         password = options["password"]
         now = timezone.now()
@@ -93,6 +104,11 @@ class Command(BaseCommand):
             )
             user.set_password(password)
             user.save(update_fields=["password"])
+
+            # A lockout row left behind by failures against an address that had
+            # no account yet (or by someone mistyping during setup) would greet
+            # the demo with "temporarily restricted" instead of a login form.
+            reset(email=spec["email"])
 
             action = "Created" if created else "Updated"
             self.stdout.write(f"{action}: {user.email} ({user.get_role_display()})")

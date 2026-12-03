@@ -109,10 +109,21 @@ class OrderSerializer(serializers.ModelSerializer):
         return (getattr(party, "contact_number", "") or "").strip() or None
 
     def get_proof_photo_url(self, obj):
-        """The /media path, gated on the two parties by serve_media."""
+        """The /media path, gated on the two parties by serve_media.
+
+        An `<img src>` cannot send an Authorization header, so the permission
+        has to travel in the URL: a signed, expiring handle. The API only hands
+        this link to the order's own people, and `serve_media` still refuses the
+        file once the signature is older than its window.
+        """
         if not obj.proof_photo:
             return None
-        return f"/media/{obj.proof_photo.name}"
+        from urllib.parse import quote
+
+        from apps.catalog.media import signed_path
+
+        name = obj.proof_photo.name
+        return f"/media/{name}?sig={quote(signed_path(name), safe='')}"
 
     def get_buyer_contact(self, obj):
         # The buyer's number goes to the seller.

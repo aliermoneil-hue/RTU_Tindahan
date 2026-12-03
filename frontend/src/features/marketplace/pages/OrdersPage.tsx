@@ -474,7 +474,9 @@ export function OrdersPage() {
               })}
             </ol>
 
-            {s.tab === 'Active' && s.proofPhoto && imgSrc(s.proofPhoto) && (
+            {(s.tab === 'Active' || s.tab === 'Completed') &&
+              s.proofPhoto &&
+              imgSrc(s.proofPhoto) && (
               <div
                 className="card flat stack"
                 style={{ background: 'var(--bg)', padding: 12, gap: 6 }}

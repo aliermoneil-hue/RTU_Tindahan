@@ -153,12 +153,19 @@ def serve_media(request, path):
         from apps.orders.models import Order
 
         proof_order = Order.objects.filter(proof_photo=path).first()
-        viewer = _viewer(request)
-        allowed = proof_order is not None and viewer is not None and (
-            viewer.id in (proof_order.buyer_id, proof_order.seller_id)
-            or viewer.role in {User.Role.MODERATOR, User.Role.ADMINISTRATOR}
-            or viewer.is_staff
-        )
+        # A signed, expiring link is how an <img src> gets in: it cannot send a
+        # header, and without this the order screen requested a URL that could
+        # only ever answer 404. The signature names this exact path and is only
+        # minted for a viewer the API already decided may see the order.
+        sig = (request.GET.get("sig") or "").strip()
+        allowed = _signature_ok(path, sig) if sig else False
+        if not allowed:
+            viewer = _viewer(request)
+            allowed = proof_order is not None and viewer is not None and (
+                viewer.id in (proof_order.buyer_id, proof_order.seller_id)
+                or viewer.role in {User.Role.MODERATOR, User.Role.ADMINISTRATOR}
+                or viewer.is_staff
+            )
         if not allowed:
             raise Http404("Not found")
         response = FileResponse(open(target, "rb"))

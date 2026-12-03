@@ -105,7 +105,12 @@ class HandoverProofTests(APITestCase):
         self.assertTrue(self.order.proof_photo)
         self.assertTrue(self.order.proof_photo.name.startswith("order-proofs/"))
         self.assertEqual(self.order.proof_uploaded_by_id, self.buyer.id)
-        self.assertEqual(response.json()["proof_photo_url"], f"/media/{self.order.proof_photo.name}")
+        # An <img src> cannot send a token, so the URL carries a signed handle.
+        self.assertTrue(
+            response.json()["proof_photo_url"].startswith(
+                f"/media/{self.order.proof_photo.name}?sig="
+            )
+        )
         self.assertEqual(response.json()["proof_uploaded_by_name"], self.buyer.display_name)
 
     def test_a_confirmation_without_a_photo_still_stands(self):
@@ -133,6 +138,32 @@ class HandoverProofTests(APITestCase):
         self.assertEqual(as_seller["Cache-Control"], "private, no-store")
         self.assertEqual(as_stranger.status_code, 404)
         self.assertEqual(anonymous.status_code, 404)
+
+    def test_the_signed_link_shows_the_photo_without_a_header(self):
+        """The order screen is an `<img src>`, so the link itself must work.
+
+        Without this the two parties saw a broken picture and every request for
+        it answered 404 — the photo was on the order but nobody could open it.
+        """
+        response = self.confirm(self.buyer, data={"proof_photo": a_photo()}, format="multipart")
+        self.assertEqual(response.status_code, 200, response.json())
+        self.order.refresh_from_db()
+
+        signed = response.json()["proof_photo_url"]
+        self.assertTrue(signed.startswith(f"/media/{self.order.proof_photo.name}?sig="))
+
+        as_anyone = self.client.get(signed)
+        self.assertEqual(as_anyone.status_code, 200)
+        self.assertEqual(as_anyone["Cache-Control"], "private, no-store")
+
+        # A signature minted for another file does not open this one.
+        from apps.catalog.media import signed_path
+
+        wrong = signed_path("order-proofs/2026/12/someone-elses.png")
+        self.assertEqual(self.client.get(signed.split("?")[0] + f"?sig={wrong}").status_code, 404)
+
+        # Nor does a bare guess at the path.
+        self.assertEqual(self.client.get(signed.split("?")[0]).status_code, 404)
 
     def test_an_unreadable_file_is_refused(self):
         response = self.confirm(
