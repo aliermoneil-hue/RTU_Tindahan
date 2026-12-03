@@ -80,6 +80,14 @@ export const TIMES = [
   '4:00 PM to 5:30 PM',
 ]
 
+/**
+ * The Official RTU Store hands over at the BAU Office window and nothing else,
+ * so buyers pick the day only. Kept in one place so every official surface —
+ * product page, cart summary, checkout — names the same window.
+ */
+export const OFFICIAL_PICKUP_PLACE = 'BAU Office'
+export const OFFICIAL_PICKUP_WINDOW = '12:00 to 1:00 PM'
+
 export const SVC_TYPES: Record<string, [string, IconName]> = {
   Printing: ['t-print', 'print'],
   Rental: ['t-tech', 'calc'],

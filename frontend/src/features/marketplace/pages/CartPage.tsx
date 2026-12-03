@@ -5,7 +5,7 @@ import type { IconName } from '@/common/components/icons'
 import { playRemove, playSuccess } from '@/common/sounds'
 import { navigate } from '@/common/router/router'
 import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
-import { PLACES, getSellerTimeWindows, isSvc, peso, unitPrice } from '../constants'
+import { PLACES, OFFICIAL_PICKUP_PLACE, OFFICIAL_PICKUP_WINDOW, getSellerTimeWindows, isSvc, peso, unitPrice } from '../constants'
 import { getPickupDates } from '../dateHelper'
 import { useTindahan } from '../context/TindahanContext'
 import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
@@ -669,10 +669,14 @@ export function CartPage() {
 
               const isOfficial = p.cat === 'Official' || sellerKind(p) === 'school'
               const sellerTimeSlots = getSellerTimeWindows(p)
-              const activeTime = sellerTimeSlots.includes(c.time)
-                ? c.time
-                : sellerTimeSlots[0] || c.time
-              const officialPlace = (p.when.split(',')[0] || 'BAU Office').trim()
+              // The store keeps its own window; the buyer only chooses the day.
+              const activeTime = isOfficial
+                ? OFFICIAL_PICKUP_WINDOW
+                : sellerTimeSlots.includes(c.time)
+                  ? c.time
+                  : sellerTimeSlots[0] || c.time
+              const officialPlace =
+                (p.when.split(',')[0] || '').trim() || OFFICIAL_PICKUP_PLACE
 
               const { options: dateOpts, todayStatus, windowEndText } = getPickupDates(p)
               const activeDateLabel =
@@ -789,7 +793,9 @@ export function CartPage() {
                         <div className={`cart-detail mobile-sheet sheet-open${mobileEditOpen ? ' is-open' : ''}`}>
                           <div className="mobile-sheet-header">
                             <div>
-                              <span className="tiny muted">Change pickup date & time</span>
+                              <span className="tiny muted">
+                                {isOfficial ? 'Change pickup date' : 'Change pickup date & time'}
+                              </span>
                               <h3 style={{ overflowWrap: 'anywhere' }}>
                                 <ItemTitleWithVariant
                                   as="span"
@@ -887,7 +893,9 @@ export function CartPage() {
                     >
                       {c.edit || c.editing
                         ? 'Done'
-                        : `Change ${chosenMethod === 'delivery' ? 'delivery' : 'pickup'} date & time`}
+                        : isOfficial
+                          ? 'Change pickup date'
+                          : `Change ${chosenMethod === 'delivery' ? 'delivery' : 'pickup'} date & time`}
                     </button>
                     </div>
 
