@@ -44,7 +44,7 @@ export interface ApiOrder {
   status: ApiOrderStatus
   status_display: string
   /** OT-06: cash at the meet-up, or a transfer between the two students. */
-  payment_method: 'cash' | 'p2p'
+  payment_method: 'direct' | 'cash' | 'p2p'
   payment_method_display: string
   /** OT-12: when an unanswered request cancels itself; null when the clock is off. */
   expires_at: string | null
@@ -98,7 +98,8 @@ export async function createOrder(input: {
   meetupDate?: string | null
   meetupTime?: string
   note?: string
-  paymentMethod?: 'cash' | 'p2p'
+  /** Off-platform settlement: `direct` unless someone deliberately set cash/p2p. */
+  paymentMethod?: 'direct' | 'cash' | 'p2p'
 }): Promise<ApiOrder> {
   return apiFetch<ApiOrder>('/orders/', {
     method: 'POST',
@@ -109,7 +110,9 @@ export async function createOrder(input: {
       meetup_date: input.meetupDate || null,
       meetup_time: input.meetupTime ?? '',
       note: input.note ?? '',
-      payment_method: input.paymentMethod ?? 'cash',
+      // Left to the server's default (`direct`): the buyer no longer picks a
+      // method, the two sides agree when they meet.
+      ...(input.paymentMethod ? { payment_method: input.paymentMethod } : {}),
     },
   })
 }

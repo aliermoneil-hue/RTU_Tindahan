@@ -561,8 +561,16 @@ class PaymentMethodTests(APITestCase):
         self.client.force_authenticate(self.buyer)
         return self.client.post("/api/v1/orders/", payload, format="json")
 
-    def test_cash_is_the_default_and_from_the_exchange(self):
+    def test_an_order_without_a_chosen_method_records_direct_settlement(self):
         body = self.request_order().json()
+
+        self.assertEqual(body["payment_method"], "direct")
+        self.assertEqual(
+            body["payment_method_display"], "Settled directly between buyer and seller"
+        )
+
+    def test_a_buyer_may_still_state_cash_up_front(self):
+        body = self.request_order(payment_method="cash").json()
 
         self.assertEqual(body["payment_method"], "cash")
         self.assertEqual(body["payment_method_display"], "Cash at the campus meet-up")

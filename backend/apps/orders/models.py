@@ -43,14 +43,15 @@ class Order(models.Model):
         default=Listing.Fulfillment.PICKUP,
     )
     class Payment(models.TextChoices):
-        # OT-06: the platform records the choice and handles no money. There is
-        # no online payment and no wallet balance — cash changes hands at the
-        # meet-up, or the two students transfer to each other directly.
+        # The platform records nothing more than "settled off-platform": no
+        # online payment, no wallet balance, and no method chosen at checkout.
+        # Buyer and seller agree between themselves, in cash or by transfer.
+        DIRECT = "direct", "Settled directly between buyer and seller"
         CASH = "cash", "Cash at the campus meet-up"
         P2P = "p2p", "Person-to-person transfer (GCash, Maya or bank)"
 
     payment_method = models.CharField(
-        max_length=8, choices=Payment.choices, default=Payment.CASH
+        max_length=8, choices=Payment.choices, default=Payment.DIRECT
     )
     payment_set_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

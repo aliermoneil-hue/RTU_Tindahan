@@ -202,7 +202,7 @@ def place_order(
                     meetup_date=meetup_date,
                     meetup_time=meetup_time[:40],
                     note=note,
-                    payment_method=payment_method or Order.Payment.CASH,
+                    payment_method=payment_method or Order.Payment.DIRECT,
                     payment_set_by=buyer,
                     expires_at=_expiry_for(timezone.now()),
                 )

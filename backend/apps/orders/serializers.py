@@ -149,7 +149,7 @@ class OrderCreateSerializer(serializers.Serializer):
     meetup_time = serializers.CharField(required=False, allow_blank=True, default="", max_length=40)
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
     payment_method = serializers.ChoiceField(
-        choices=Order.Payment.choices, required=False, default=Order.Payment.CASH
+        choices=Order.Payment.choices, required=False, default=Order.Payment.DIRECT
     )
 
     def validate_lines(self, value):
@@ -168,7 +168,7 @@ class OrderCreateSerializer(serializers.Serializer):
                 meetup_date=validated_data.get("meetup_date"),
                 meetup_time=validated_data.get("meetup_time", ""),
                 note=validated_data.get("note", ""),
-                payment_method=validated_data.get("payment_method", Order.Payment.CASH),
+                payment_method=validated_data.get("payment_method", Order.Payment.DIRECT),
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(details(exc))

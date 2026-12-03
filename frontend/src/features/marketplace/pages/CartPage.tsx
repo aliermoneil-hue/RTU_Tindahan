@@ -13,6 +13,26 @@ import type { ChosenFulfillment, FulfillmentMethod, OrderRecord, PrototypeProduc
 import { RequestSentView } from './RequestSentView'
 import './CartPage.css'
 
+/**
+ * One wording for the payment terms, shown on both checkout steps.
+ *
+ * Nothing is chosen at checkout: the two sides settle between themselves, and
+ * the platform disclaims liability for money that moves outside the campus
+ * meetup — particularly before the buyer has seen the item.
+ */
+const PAYMENT_NOTICE = (
+  <div className="note summary-payment-notice">
+    <Icon name="shield" />
+    <span>
+      <b>Payment is between you and the seller.</b> Agree on how to settle when you meet — cash
+      after inspecting the item, or a direct transfer you both prefer. RTU Tindahan only
+      coordinates the campus meetup and is not responsible or liable for any scam, fraud,
+      non-payment or financial loss, including money sent through GCash, Maya, a bank transfer or
+      any other external channel, especially before you have inspected the item in person.
+    </span>
+  </div>
+)
+
 const getFulfillment = (
   p: PrototypeProduct | undefined,
   c: CartLine,
@@ -390,8 +410,8 @@ export function CartPage() {
             <span className="eyebrow">PICKUP & DELIVERY REQUEST</span>
             <h1>Review and schedule your order</h1>
             <p className="muted small">
-              No online checkout. You are sending a pickup or delivery request to the seller and paying
-              in person on campus.
+              No online checkout. You are sending a pickup or delivery request to the seller and
+              settling payment with them when you meet.
             </p>
           </>
         )}
@@ -1166,7 +1186,7 @@ export function CartPage() {
             </div>
             <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
             <div className="row between">
-              <b>Pay in person</b>
+              <b>Amount to settle</b>
               <span className="price tnum" style={{ fontSize: 22 }}>
                 {peso(selectedCartTotal)}
               </span>
@@ -1174,9 +1194,10 @@ export function CartPage() {
             <div className="note">
               <Icon name="info" />
               <span>
-                Bring exact cash and settle at the meet-up, after inspecting the item.
+                You settle payment with the seller when you meet — nothing is charged here.
               </span>
             </div>
+            {cartStep === 1 ? PAYMENT_NOTICE : null}
             {selectedCount === 0 ? (
               <div className="note blue">
                 <Icon name="info" size="sm" />
@@ -1213,26 +1234,9 @@ export function CartPage() {
                   />
                 </div>
                 <div className="field summary-field">
-                  <label className="summary-label">How will you pay?</label>
-                  {/* Platform policy: cash only, agreed in person. No selector,
-                      because there is nothing to choose. */}
-                  <div className="summary-payment-group" aria-label="Payment method">
-                    <label className="summary-payment-option is-locked">
-                      <input
-                        type="radio"
-                        name="cpay"
-                        className="summary-payment-input"
-                        value="cash"
-                        checked
-                        readOnly
-                      />
-                      <span>Cash at the campus meet-up (only option)</span>
-                    </label>
-                  </div>
-                  <p className="summary-payment-note tiny muted">
-                    Pay in cash when you meet on campus, after inspecting the item. RTU Tindahan
-                    never handles your money and does not accept online transfers.
-                  </p>
+                  {/* No method is chosen here: buyer and seller settle it
+                      themselves. The notice carries the liability terms. */}
+                  {PAYMENT_NOTICE}
                 </div>
                 <label className="summary-agree-label">
                   <input
@@ -1247,7 +1251,8 @@ export function CartPage() {
                   />
                   <span>
                     I understand that RTU Tindahan only coordinates the campus pickup or delivery.
-                    Payment is settled directly with the seller in person after inspecting the item.
+                    Payment is settled directly with the seller, and RTU Tindahan is not liable for
+                    scams, fraud or losses from money sent outside the campus meetup.
                   </span>
                 </label>
                 {cartErr && (
@@ -1363,7 +1368,7 @@ export function CartPage() {
                     </div>
                     <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
                     <div className="row between">
-                      <b>Pay in person</b>
+                      <b>Amount to settle</b>
                       <span className="price tnum" style={{ fontSize: 22 }}>
                         {peso(submittedTotalAcrossBatch)}
                       </span>
@@ -1448,7 +1453,7 @@ export function CartPage() {
                     </div>
                     <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
                     <div className="row between">
-                      <b>Pay in person</b>
+                      <b>Amount to settle</b>
                       <span className="price tnum" style={{ fontSize: 22 }}>
                         {peso(selectedCartTotal)}
                       </span>
@@ -1456,9 +1461,10 @@ export function CartPage() {
                     <div className="note">
                       <Icon name="info" />
                       <span>
-                        Bring exact cash and settle at the meet-up, after inspecting the item.
+                        You settle payment with the seller when you meet — nothing is charged here.
                       </span>
                     </div>
+                    {cartStep === 1 ? PAYMENT_NOTICE : null}
                     {selectedCount === 0 ? (
                       <div className="note blue">
                         <Icon name="info" size="sm" />
@@ -1508,7 +1514,8 @@ export function CartPage() {
                           />
                           <span>
                             I understand that RTU Tindahan only coordinates the campus pickup or delivery.
-                            Payment is settled directly with the seller in person after inspecting the item.
+                            Payment is settled directly with the seller, and RTU Tindahan is not liable
+                            for scams, fraud or losses from money sent outside the campus meetup.
                           </span>
                         </label>
                         {cartErr && (
