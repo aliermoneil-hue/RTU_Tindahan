@@ -4633,6 +4633,8 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     }
     if (!draft.agree) {
       setDraftErrs({ agree: 'Please confirm the statement to publish.' })
+      // The box sits above the button, so a silent no-op reads as a broken save.
+      toast('Tick the guidelines box to save your changes.')
       return
     }
 
@@ -4775,7 +4777,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         icon: svc ? SVC_TYPES[draft.svcType][1] : CAT_META[draft.cat][1],
         tag: svc ? 'Service' : draft.sub === 'Uniform' ? 'Uniform' : CAT_META[draft.cat][2],
         seller: sellerLabel(currentAccount),
-        owner: currentAccount.email,
+        // An official item is the store's, not the staff member's: the card
+        // badge and the storefront bucket both read `off`, so a locally built
+        // product without it showed up as a campus seller listing.
+        owner: isStaffUser && !svc ? 'official' : currentAccount.email,
+        off: isStaffUser && !svc,
         when: `${draft.place}, ${formattedWin}`,
         fulfillment: draft.fulfillment || 'pickup',
         avail: cleanDays(draft.days).join(', '),

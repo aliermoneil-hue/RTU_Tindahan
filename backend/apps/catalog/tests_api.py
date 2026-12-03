@@ -82,6 +82,19 @@ class ListingApiTests(APITestCase):
 
     # -- variations --------------------------------------------------------
 
+    def test_a_second_listing_with_the_same_title_is_refused(self):
+        self.client.force_authenticate(self.seller)
+        first = self.client.post("/api/v1/listings/", self.payload())
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.json())
+
+        again = self.client.post("/api/v1/listings/", self.payload())
+
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("already have a listing", again.json()["title"][0])
+        self.assertEqual(
+            Listing.objects.filter(seller=self.seller, title="Ballpen").count(), 1
+        )
+
     def test_variations_are_saved_with_their_own_stock(self):
         self.client.force_authenticate(self.seller)
         response = self.client.post(

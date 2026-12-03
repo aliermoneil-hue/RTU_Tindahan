@@ -409,6 +409,23 @@ class ListingWriteSerializer(serializers.ModelSerializer):
         listing_type = attrs.get("listing_type", getattr(current, "listing_type", None))
         condition = attrs.get("condition", getattr(current, "condition", None))
 
+        # A staff member who means to change an item often ends up creating a
+        # second one: "Sell an Item" starts a blank draft, "Edit" does not. One
+        # listing per title per seller catches that, and says what to do.
+        if current is None:
+            title = (attrs.get("title") or "").strip()
+            seller = self.context["request"].user
+            if title and Listing.objects.filter(
+                seller=seller, title__iexact=title
+            ).exclude(moderation_status=Listing.ModerationStatus.REJECTED).exists():
+                raise serializers.ValidationError(
+                    {
+                        "title": f"You already have a listing called “{title}”. "
+                        "Open it in My shop and press Edit instead of creating "
+                        "a second one."
+                    }
+                )
+
         # Mirrors Listing.clean(); DRF never calls full_clean().
         if (
             listing_type == Listing.Type.SERVICE
