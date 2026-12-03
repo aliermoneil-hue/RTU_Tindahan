@@ -658,7 +658,7 @@ interface TindahanContextValue {
   /** Seller side: accept, decline or complete. Buyer side: cancel. */
   actOnOrder: (
     reference: string,
-    status: 'accepted' | 'ready' | 'declined' | 'completed' | 'cancelled',
+    status: 'accepted' | 'declined' | 'completed' | 'cancelled',
   ) => Promise<boolean>
   /** OT-10: this side confirms the meet-up; the order completes when both have.
    *  `proof` is an optional photo of the handover, kept with the order. */
@@ -1018,6 +1018,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             const remote = list.find((row) => row.reference === order.id)
             if (!remote) return order
             const { status, tab } = orderStatusFromApi(remote)
+            // The stage drives which tab an Active order lands in. It used to
+            // be left at the creation value (1), so an accepted order stayed
+            // in Requesting forever even after the seller answered.
+            const stage = orderRecordFromApi(remote).stage
             // Local checkout lines carry the UI id only. Copy the backend
             // listing id across so a sold-out item can still be rated from the
             // completed order.
@@ -1028,9 +1032,15 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               return match?.apiListingId ? { ...line, apiListingId: match.apiListingId } : line
             })
             const linesChanged = lines.some((line, i) => line !== (order.lines || [])[i])
-            if (order.status === status && order.tab === tab && !linesChanged) return order
+            if (
+              order.status === status &&
+              order.tab === tab &&
+              order.stage === stage &&
+              !linesChanged
+            )
+              return order
             changed = true
-            return { ...order, status, tab, lines }
+            return { ...order, status, tab, stage, lines }
           })
           // Orders the server knows about but this browser never created (a
           // request sent from another device, or one that predates the local
@@ -9194,7 +9204,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const actOnOrder = useCallback(
     async (
       reference: string,
-      status: 'accepted' | 'ready' | 'declined' | 'completed' | 'cancelled',
+      status: 'accepted' | 'declined' | 'completed' | 'cancelled',
     ): Promise<boolean> => {
       try {
         await transitionApiOrder(reference, status)
@@ -9202,7 +9212,6 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         // Say it the way the screen says it: "ready" alone reads like an error.
         const said: Record<string, string> = {
           accepted: 'accepted',
-          ready: 'ready for meet-up',
           declined: 'declined',
           completed: 'completed',
           cancelled: 'cancelled',

@@ -62,6 +62,7 @@ export function MyShopPage() {
     apiOrders,
     refreshOrders,
     actOnOrder,
+    confirmHandover,
     openThreadWith,
     confirmDlg,
     toast,
@@ -69,6 +70,8 @@ export function MyShopPage() {
   } = useTindahan()
 
   const [proofPhotos, setProofPhotos] = useState<Record<string, string[]>>({})
+  // Server-backed orders upload the real File (not a local image id).
+  const [apiProof, setApiProof] = useState<Record<string, { file: File; url: string }>>({})
 const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
 const [claimProofPhotos, setClaimProofPhotos] = useState<Record<string, string[]>>({})
 const [claimProofMeta, setClaimProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
@@ -716,6 +719,20 @@ useEffect(() => {
   )
 }
 
+  // Seller's half of the handover on a server order. The photo is optional;
+  // it rides along as proof. The order completes when the buyer confirms too.
+  const confirmApiHandover = async (reference: string) => {
+    const picked = apiProof[reference]
+    const ok = await confirmHandover(reference, picked?.file ?? null)
+    if (!ok) return
+    setApiProof((prev) => {
+      const next = { ...prev }
+      if (next[reference]) URL.revokeObjectURL(next[reference].url)
+      delete next[reference]
+      return next
+    })
+  }
+
   const renderApiReqRow = (order: (typeof incomingApi)[number]) => {
     const menuOpen = openMenuId === order.reference
 
@@ -768,38 +785,13 @@ useEffect(() => {
               </>
             ) : order.status === 'accepted' ? (
               <div className="row wrap" style={{ gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => {
-                    setOpenMenuId(null)
-                    void actOnOrder(order.reference, 'ready')
-                  }}
-                >
-                  Ready for meet-up
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => {
-                    setOpenMenuId(null)
-                    void actOnOrder(order.reference, 'completed')
-                  }}
-                >
-                  Mark completed
-                </button>
+                <span className="pill yellow">
+                  {order.fulfillment === 'delivery' ? 'For delivery' : 'For pickup'}
+                </span>
+                {order.awaiting_confirmation === 'buyer' && (
+                  <span className="pill navy">Waiting for the buyer</span>
+                )}
               </div>
-            ) : order.status === 'ready' ? (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
-                  setOpenMenuId(null)
-                  void actOnOrder(order.reference, 'completed')
-                }}
-              >
-                Mark completed
-              </button>
             ) : (
               <span
                 className={`pill ${
@@ -846,6 +838,89 @@ useEffect(() => {
             </div>
           </div>
         </div>
+
+        {order.status === 'accepted' && !order.seller_confirmed_at && (
+          <div className="shop-proof-panel">
+            <div className="shop-proof-header">
+              <b>{order.fulfillment === 'delivery' ? 'Delivery photo' : 'Pickup photo'}</b>
+              <p className="tiny muted">
+                Optional — a photo of the handover stays with the order as proof.
+                You can mark it handed over without one.
+              </p>
+            </div>
+            <div className="shop-proof-bar">
+              {apiProof[order.reference] ? (
+                <div className="shop-proof-file">
+                  <img src={apiProof[order.reference].url} alt="Handover proof" />
+                  <div className="shop-proof-file-info">
+                    <span className="shop-proof-file-name">
+                      {apiProof[order.reference].file.name}
+                    </span>
+                    <span className="shop-proof-file-size">
+                      {apiProof[order.reference].file.size / 1048576 > 1
+                        ? (apiProof[order.reference].file.size / 1048576).toFixed(1) + ' MB'
+                        : (apiProof[order.reference].file.size / 1024).toFixed(0) + ' KB'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="shop-proof-remove"
+                    aria-label="Remove photo"
+                    onClick={() => {
+                      setApiProof((prev) => {
+                        const next = { ...prev }
+                        if (next[order.reference]) URL.revokeObjectURL(next[order.reference].url)
+                        delete next[order.reference]
+                        return next
+                      })
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              ) : (
+                <label className="shop-proof-drop">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                    id={`api-handover-photo-${order.reference}`}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (!file) return
+                      if (file.size > 5 * 1024 * 1024) {
+                        toast('That photo is over 5 MB. Choose a smaller one.')
+                        return
+                      }
+                      setApiProof((prev) => {
+                        const next = { ...prev }
+                        if (next[order.reference]) URL.revokeObjectURL(next[order.reference].url)
+                        next[order.reference] = { file, url: URL.createObjectURL(file) }
+                        return next
+                      })
+                    }}
+                  />
+                  <Icon name="img" size="sm" style={{ flex: 'none', color: 'var(--muted)' }} />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                    <b>Add handover photo</b>
+                    <span className="tiny muted">JPEG, PNG or WebP · up to 5 MB</span>
+                  </div>
+                </label>
+              )}
+              <button
+                type="button"
+                className="shop-proof-submit"
+                onClick={() => {
+                  setOpenMenuId(null)
+                  void confirmApiHandover(order.reference)
+                }}
+              >
+                {order.fulfillment === 'delivery' ? 'Mark as delivered' : 'Mark as handed over'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -1183,27 +1258,18 @@ useEffect(() => {
                           </button>
                         </>
                       )}
-                      {order.status === 'accepted' && (
-                        <button
-                          type="button"
-                          className="btn ghost sm"
-                          onClick={() => void actOnOrder(order.reference, 'ready')}
-                        >
-                          Ready for meet-up
-                        </button>
-                      )}
-                      {(order.status === 'accepted' || order.status === 'ready') && (
+                      {order.status === 'accepted' && !order.seller_confirmed_at && (
                         <button
                           type="button"
                           className={`btn sm ${order.awaiting_confirmation === 'seller' ? '' : 'ghost'}`.trim()}
-                          onClick={() => void actOnOrder(order.reference, 'completed')}
+                          onClick={() => void confirmHandover(order.reference)}
                         >
                           {order.awaiting_confirmation === 'seller'
                             ? 'The buyer confirmed - confirm the handover'
                             : 'I handed the item over'}
                         </button>
                       )}
-                      {order.status === 'ready' && order.awaiting_confirmation === 'buyer' && (
+                      {order.status === 'accepted' && order.seller_confirmed_at && (
                         <span className="pill">Waiting for the buyer to confirm</span>
                       )}
                     </div>
@@ -2607,7 +2673,7 @@ function SalesHistoryCard({
   sellerEmail: string
 }) {
   const [status, setStatus] = useState<
-    'all' | 'requested' | 'accepted' | 'ready' | 'completed' | 'cancelled' | 'declined'
+    'all' | 'requested' | 'accepted' | 'completed' | 'cancelled' | 'declined'
   >('all')
   const [statusOpen, setStatusOpen] = useState(false)
   const statusRef = useRef<HTMLDivElement>(null)
@@ -2842,7 +2908,6 @@ function SalesHistoryCard({
     switch (st) {
       case 'requested': return 'yellow'
       case 'accepted': return 'green'
-      case 'ready': return 'green'
       case 'completed': return 'navy'
       case 'cancelled':
       case 'declined': return 'red'
@@ -2886,7 +2951,7 @@ function SalesHistoryCard({
             }}
           >
             <span className="sales-status-label">
-              {status === 'all' ? 'All' : status === 'requested' ? 'Requested' : status === 'accepted' ? 'Accepted' : status === 'ready' ? 'Ready for meet-up' : status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : 'Declined'}
+              {status === 'all' ? 'All' : status === 'requested' ? 'Requested' : status === 'accepted' ? 'Accepted' : status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : 'Declined'}
             </span>
             <Icon name="chev" size="sm" className={`sales-status-chev ${statusOpen ? 'open' : ''}`.trim()} />
           </button>
@@ -2906,7 +2971,6 @@ function SalesHistoryCard({
               {[
                 { value: 'all', label: 'All' },
                 { value: 'requested', label: 'Requested' },
-                { value: 'ready', label: 'Ready for meet-up' },
                 { value: 'accepted', label: 'Accepted' },
                 { value: 'completed', label: 'Completed' },
                 { value: 'cancelled', label: 'Cancelled' },

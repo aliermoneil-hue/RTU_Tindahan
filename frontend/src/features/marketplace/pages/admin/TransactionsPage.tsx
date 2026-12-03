@@ -65,7 +65,6 @@ export function TransactionsPage() {
     const statusMap: Record<ApiOrder['status'], TransactionRecord['status']> = {
       requested: 'Pending',
       accepted: 'Confirmed',
-      ready: 'Confirmed',
       completed: 'Completed',
       declined: 'Cancelled',
       cancelled: 'Cancelled',

@@ -109,7 +109,7 @@ export function OrdersPage() {
       const st = baoStatusOf(t)
       return st === 'Request Received'
     }
-    return o.status === 'Awaiting seller' || o.stage <= 1
+    return o.status === 'Awaiting seller'
   }
 
   const isForPickupOrder = (o: OrderRecord): boolean => {
@@ -119,7 +119,7 @@ export function OrdersPage() {
       const st = baoStatusOf(t)
       return st === 'Confirmed' || st === 'Ready for Pickup'
     }
-    return o.status === 'Meetup set' || o.status === 'Ready for meet-up' || o.stage >= 2
+    return o.status === 'Meetup set'
   }
 
   const list = orders.filter((o) => {
@@ -250,7 +250,7 @@ export function OrdersPage() {
           o.tab === 'Completed' ? 'green' : o.tab === 'Cancelled' ? 'red' : 'yellow'
         }`}
       >
-        {o.status}
+        {o.status === 'Meetup set' ? 'For pickup' : o.status}
       </span>
     )
   }
@@ -274,9 +274,9 @@ export function OrdersPage() {
   const sellerAccepted = sel ? sel.status === 'Meetup set' : false
 
   // Strict cancel check: only while still pending (Requesting).
-  // Allowed: Active + status Awaiting seller / Pending / stage <= 1 (student seller),
-  //          or BAO status Request Received (Official RTU Store).
-  // Blocked: Meetup set, Confirmed, Ready, Completed, Cancelled.
+  // Allowed: Active + status Awaiting seller (student seller), or BAO status
+  //          Request Received (Official RTU Store).
+  // Blocked: accepted (For pickup), Completed, Cancelled.
   const canCancelOrder = (o?: OrderRecord): boolean => {
     if (!o || o.tab !== 'Active') return false
     if (o.status === 'Completed' || o.status === 'Cancelled') return false
@@ -285,7 +285,7 @@ export function OrdersPage() {
       const st = baoStatusOf(t)
       return st === 'Request Received'
     }
-    return o.status === 'Awaiting seller' || o.stage <= 1
+    return o.status === 'Awaiting seller'
   }
 
   const selCanCancel = canCancelOrder(sel)
@@ -441,13 +441,15 @@ export function OrdersPage() {
           <div className="stack" style={{ gap: 10 }}>
             <ol className="bstep bstep-3" aria-label="Order progress">
               {[
-                { label: 'Requested', stageThreshold: 1 },
-                { label: 'Meetup set', stageThreshold: 2 },
-                { label: 'Completed', stageThreshold: 4 },
+                { label: 'Requested' },
+                { label: 'For pickup' },
+                { label: 'Completed' },
               ].map((step, i) => {
+                // Requested -> For pickup -> Completed. No ready step in
+                // between: accepting an order is what puts it up for pickup.
                 const currentStep =
-                  s.tab === 'Completed' || s.stage >= 4
-                    ? 4
+                  s.tab === 'Completed' || s.stage >= 3
+                    ? 3
                     : s.status === 'Meetup set' || s.stage >= 2
                       ? 2
                       : 1

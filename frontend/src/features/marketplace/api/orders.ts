@@ -25,7 +25,6 @@ export interface ApiOrderLine {
 export type ApiOrderStatus =
   | 'requested'
   | 'accepted'
-  | 'ready'
   | 'declined'
   | 'completed'
   | 'cancelled'
@@ -156,16 +155,16 @@ export function orderStatusFromApi(row: ApiOrder): {
   status: OrderRecord['status']
   tab: OrderRecord['tab']
 } {
+  // "Meetup set" is the internal name the screens have always used for an
+  // accepted order; it is displayed as "For pickup". There is no ready step.
   const status: OrderRecord['status'] =
-    row.status === 'ready'
-      ? 'Ready for meet-up'
-      : row.status === 'accepted'
-        ? 'Meetup set'
-        : row.status === 'completed'
-          ? 'Completed'
-          : row.status === 'requested'
-            ? 'Awaiting seller'
-            : 'Cancelled'
+    row.status === 'accepted'
+      ? 'Meetup set'
+      : row.status === 'completed'
+        ? 'Completed'
+        : row.status === 'requested'
+          ? 'Awaiting seller'
+          : 'Cancelled'
   const tab: OrderRecord['tab'] =
     row.status === 'completed'
       ? 'Completed'
@@ -206,12 +205,8 @@ export function orderRecordFromApi(row: ApiOrder): OrderRecord {
     ...orderStatusFromApi(row),
     seller: row.seller_name,
     when,
-    stage:
-      row.status === 'completed'
-        ? 3
-        : row.status === 'accepted' || row.status === 'ready'
-          ? 2
-          : 1,
+    // 1 Requested, 2 Accepted (for pickup), 3 Completed.
+    stage: row.status === 'completed' ? 3 : row.status === 'accepted' ? 2 : 1,
     tone: 'yellow',
     icon: 'bag',
     buyerEmail: row.buyer_email,

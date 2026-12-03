@@ -2,8 +2,8 @@
 
 Two requirements that only make sense together:
 
-* OT-03 asks for six statuses, including **Ready for Meet-up** between Accepted
-  and Completed.
+* The ladder is Requested -> Accepted -> Completed (Ready for Meet-up was
+  retired: an accepted order is already the order awaiting pickup).
 * The stock has to leave the listing when the seller *accepts*, not when both
   sides confirm the handover. Accepting used to promise nothing: a seller with
   one laptop could accept three buyers and find out at the meet-up.
@@ -187,7 +187,9 @@ class HoldStockOnAcceptTests(APITestCase):
         self.assertEqual(self.listing.sold_count, 1)
 
 
-class ReadyForMeetupTests(APITestCase):
+class AcceptedThenCompletedTests(APITestCase):
+    """The shortened ladder: no status sits between accept and handover."""
+
     def setUp(self):
         self.seller = make_user("2024-710001@rtu.edu.ph", contact_number="09170000011")
         self.buyer = make_user("2024-710002@rtu.edu.ph", contact_number="09170000012")
@@ -225,70 +227,48 @@ class ReadyForMeetupTests(APITestCase):
             format="json",
         )
 
-    def test_the_ladder_runs_requested_accepted_ready_completed(self):
-        self.assertEqual(self.move(self.seller, "accepted").json()["status"], "accepted")
+    def confirm(self, user, **extra):
+        self.client.force_authenticate(user)
+        return self.client.post(f"/api/v1/orders/{self.order.reference}/confirm/", **extra)
 
-        ready = self.move(self.seller, "ready")
+    def test_the_ladder_runs_requested_accepted_completed(self):
+        accepted = self.move(self.seller, "accepted")
+        self.assertEqual(accepted.json()["status"], "accepted")
+        self.assertEqual(accepted.json()["status_display"], "Accepted")
 
-        self.assertEqual(ready.status_code, status.HTTP_200_OK, ready.json())
-        self.assertEqual(ready.json()["status"], "ready")
-        self.assertEqual(ready.json()["status_display"], "Ready for meet-up")
+        self.confirm(self.seller)
+        done = self.confirm(self.buyer)
 
-    def test_ready_is_seller_only(self):
+        self.assertEqual(done.status_code, status.HTTP_200_OK, done.json())
+        self.assertEqual(done.json()["status"], "completed")
+
+    def test_ready_is_no_longer_a_status(self):
         self.move(self.seller, "accepted")
 
-        response = self.move(self.buyer, "ready")
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("Only the seller", str(response.json()))
-        self.order.refresh_from_db()
-        self.assertEqual(self.order.status, Order.Status.ACCEPTED)
-
-    def test_ready_cannot_be_set_before_acceptance(self):
         response = self.move(self.seller, "ready")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.ACCEPTED)
 
-    def test_a_ready_order_can_be_cancelled_by_either_side(self):
+    def test_the_seller_cannot_finish_alone(self):
         self.move(self.seller, "accepted")
-        self.move(self.seller, "ready")
 
-        response = self.move(self.buyer, "cancelled")
+        half = self.confirm(self.seller)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        self.listing.refresh_from_db()
-        self.assertEqual(self.listing.quantity, 2)
+        self.assertEqual(half.json()["status"], "accepted")
+        self.assertEqual(half.json()["awaiting_confirmation"], "buyer")
 
-    def test_a_ready_order_completes_when_both_confirm(self):
-        self.move(self.seller, "accepted")
-        self.move(self.seller, "ready")
-
-        self.client.force_authenticate(self.seller)
-        self.client.post(f"/api/v1/orders/{self.order.reference}/confirm/")
-        self.client.force_authenticate(self.buyer)
-        done = self.client.post(f"/api/v1/orders/{self.order.reference}/confirm/")
-
-        self.assertEqual(done.json()["status"], "completed")
-        self.listing.refresh_from_db()
-        self.assertEqual(self.listing.quantity, 1)
-        self.assertEqual(self.listing.sold_count, 1)
-
-    def test_the_contact_number_is_visible_while_accepted_and_ready(self):
-        """OT-07 keys off both middle statuses, not just Accepted."""
+    def test_the_contact_number_is_visible_while_accepted(self):
         self.move(self.seller, "accepted")
         self.client.force_authenticate(self.seller)
-        accepted = self.client.get(f"/api/v1/orders/{self.order.reference}/").json()
+        seen = self.client.get(f"/api/v1/orders/{self.order.reference}/").json()
 
-        self.move(self.seller, "ready")
-        ready = self.client.get(f"/api/v1/orders/{self.order.reference}/").json()
-
-        self.assertEqual(accepted["buyer_contact"], "09170000012")
-        self.assertEqual(ready["buyer_contact"], "09170000012")
-        self.assertEqual(ready["seller_contact"], None)  # your own number, not repeated
+        self.assertEqual(seen["buyer_contact"], "09170000012")
+        self.assertIsNone(seen["seller_contact"])  # your own number, not repeated
 
     def test_the_contact_number_goes_away_when_the_order_closes(self):
         self.move(self.seller, "accepted")
-        self.move(self.seller, "ready")
         self.move(self.buyer, "cancelled")
 
         self.client.force_authenticate(self.seller)
@@ -296,9 +276,8 @@ class ReadyForMeetupTests(APITestCase):
 
         self.assertIsNone(closed["buyer_contact"])
 
-    def test_a_ready_order_is_still_open_and_still_holding_the_unit(self):
+    def test_an_accepted_order_is_still_open_and_still_holding_the_unit(self):
         self.move(self.seller, "accepted")
-        self.move(self.seller, "ready")
 
         self.order.refresh_from_db()
         self.assertTrue(self.order.is_open)
@@ -307,9 +286,8 @@ class ReadyForMeetupTests(APITestCase):
         self.assertEqual(self.listing.quantity, 1)
 
     def test_expired_requests_do_not_touch_held_units(self):
-        """OT-12's sweeper cancels Pending requests; a Ready order is not one."""
+        """OT-12's sweeper cancels Pending requests; an Accepted order is not one."""
         self.move(self.seller, "accepted")
-        self.move(self.seller, "ready")
         Order.objects.filter(pk=self.order.pk).update(
             expires_at=timezone.now() - timedelta(hours=1)
         )
@@ -319,6 +297,6 @@ class ReadyForMeetupTests(APITestCase):
         call_command("expire_order_requests", verbosity=0)
 
         self.order.refresh_from_db()
-        self.assertEqual(self.order.status, Order.Status.READY)
+        self.assertEqual(self.order.status, Order.Status.ACCEPTED)
         self.listing.refresh_from_db()
         self.assertEqual(self.listing.quantity, 1)

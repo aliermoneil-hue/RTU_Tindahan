@@ -10,13 +10,13 @@ class Order(models.Model):
     """One buyer's request to one seller, for one or more of their listings."""
 
     class Status(models.TextChoices):
-        # OT-03: Pending, Accepted, Ready for Meet-up, Completed, Declined,
-        # Cancelled. "Ready" is the step between agreeing and meeting: the
-        # seller has packed or set the item aside and the two have fixed a place
-        # and a time, which is a different thing to "I will sell it to you".
+        # The order moves Requested -> Accepted -> Completed, or leaves the
+        # ladder through Declined/Cancelled. An accepted order *is* the order
+        # waiting for pickup; "Ready for meet-up" sat between agree and meet
+        # without changing what either side had to do, and it split the same
+        # order across two tabs for no reason (removed 2026-12-03).
         REQUESTED = "requested", "Requested"
         ACCEPTED = "accepted", "Accepted"
-        READY = "ready", "Ready for meet-up"
         DECLINED = "declined", "Declined"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
@@ -113,7 +113,7 @@ class Order(models.Model):
         None means either nobody has confirmed yet on an order that is not at the
         handover stage, or both have and it is completed.
         """
-        if self.status not in {self.Status.ACCEPTED, self.Status.READY}:
+        if self.status != self.Status.ACCEPTED:
             return None
         if self.seller_confirmed_at and not self.buyer_confirmed_at:
             return "buyer"
@@ -133,7 +133,6 @@ class Order(models.Model):
         return self.status in {
             self.Status.REQUESTED,
             self.Status.ACCEPTED,
-            self.Status.READY,
         }
 
     @property

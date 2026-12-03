@@ -100,7 +100,7 @@ class OrderSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if not (user and user.is_authenticated):
             return None
-        if obj.status not in {Order.Status.ACCEPTED, Order.Status.READY}:
+        if obj.status != Order.Status.ACCEPTED:
             return None
         if party is None or user.id == party.id:
             return None

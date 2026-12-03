@@ -20,17 +20,14 @@ from .models import Order, OrderLine
 # separated so a seller can never play the buyer and vice versa.
 SELLER_TRANSITIONS = {
     Order.Status.REQUESTED: {Order.Status.ACCEPTED, Order.Status.DECLINED},
-    Order.Status.ACCEPTED: {Order.Status.READY, Order.Status.COMPLETED},
-    Order.Status.READY: {Order.Status.COMPLETED},
+    Order.Status.ACCEPTED: {Order.Status.COMPLETED},
 }
 BUYER_TRANSITIONS = {
     Order.Status.REQUESTED: {Order.Status.CANCELLED},
     Order.Status.ACCEPTED: {Order.Status.CANCELLED},
-    Order.Status.READY: {Order.Status.CANCELLED},
 }
 SELLER_ACTIONS = {
     Order.Status.ACCEPTED,
-    Order.Status.READY,
     Order.Status.DECLINED,
     Order.Status.COMPLETED,
 }
@@ -283,7 +280,7 @@ def confirm_handover(order, *, by, proof=None):
         raise ValidationError("This is not your order.")
     if order.status == Order.Status.COMPLETED:
         raise ValidationError("This order is already completed.")
-    if order.status not in {Order.Status.ACCEPTED, Order.Status.READY}:
+    if order.status not in {Order.Status.ACCEPTED}:
         raise ValidationError("Confirm the handover after the request is accepted.")
 
     if proof is not None:
