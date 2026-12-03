@@ -3,7 +3,7 @@ import { ScreeningNotice } from '@/common/components/ScreeningNotice'
 import { ScheduleLine } from '../components/ScheduleLine'
 import { Icon } from '@/common/components/Icon'
 import { navigate, useRoute } from '@/common/router/router'
-import { REACTS, ago, peso, priceLabel, stamp } from '../constants'
+import { REACTS, ago, peso, priceLabel, reactionEmoji, stamp } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import type { ForumComment, ForumPost } from '../types'
@@ -118,6 +118,20 @@ export function ForumPostPage() {
     !c.hidden &&
     (!c.held || isStaffUser || (Boolean(c.email) && c.email === currentAccount.email))
   const nReact = Object.keys(f.reacts || {}).length
+  const reactCounts = Object.values(f.reacts || {}).reduce<Record<string, number>>(
+    (acc, key) => {
+      acc[key] = (acc[key] ?? 0) + 1
+      return acc
+    },
+    {},
+  )
+  const topReacts = Object.entries(reactCounts)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 3)
+  // My reaction first; otherwise the post's most common one. A post crowded
+  // with 😢 must not render a 👍 trigger.
+  const myReaction = f.reacts?.[currentAccount.email]
+  const firstReactEmoji = reactionEmoji(myReaction || topReacts[0]?.[0])
   const nCm = (f.comments || []).filter(cmLive).length
   const postMenuKey = `p:${f.id}`
   const postMenuOpen = openMenuKey === postMenuKey
@@ -714,10 +728,7 @@ export function ForumPostPage() {
                 }}
               >
                 <span>
-                  {f.reacts[currentAccount.email]
-                    ? REACTS.find((r) => r[0] === f.reacts[currentAccount.email])?.[1] ||
-                      REACTS[0][1]
-                    : REACTS[0][1]}
+                  {firstReactEmoji}
                 </span>{' '}
                 {nReact > 0 ? `${nReact}` : 'React'}
               </button>
@@ -763,28 +774,35 @@ export function ForumPostPage() {
           </div>
 
           <div className="freact-stack">
-            {Object.entries(
-              Object.values(f.reacts || {}).reduce<Record<string, number>>((acc, key) => {
-                acc[key] = (acc[key] ?? 0) + 1
-                return acc
-              }, {}),
-            )
-              .sort(([, a], [, b]) => b - a)
-              .slice(0, 3)
-              .map(([emoji, count]) => {
-                const label =
-                  REACTS.find((r) => r[0] === emoji)?.[2] || emoji
-                return (
-                  <span
-                    key={emoji}
-                    className="freact-badge"
-                    title={`${label} (${count})`}
-                    aria-hidden="true"
-                  >
-                    {emoji}
-                  </span>
-                )
-              })}
+            {nReact > 0 && (
+              <button
+                type="button"
+                className="freact-pill"
+                title="See who reacted"
+                aria-label={`${nReact} reactions. See who reacted.`}
+                onClick={() =>
+                  openModal({ kind: 'forum-reactions', postId: f.id })
+                }
+              >
+                <span className="freact-pill-emoji" aria-hidden="true">
+                  {topReacts.map(([key]) => reactionEmoji(key)).join('')}
+                </span>
+                <span className="tnum">{nReact}</span>
+              </button>
+            )}
+            {nReact > 0 && (
+              <button
+                type="button"
+                className="freact-more"
+                aria-label="Who reacted"
+                title="Who reacted"
+                onClick={() =>
+                  openModal({ kind: 'forum-reactions', postId: f.id })
+                }
+              >
+                <span aria-hidden="true">⋯</span>
+              </button>
+            )}
           </div>
         </div>
       </article>

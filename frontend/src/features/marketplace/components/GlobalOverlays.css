@@ -1140,3 +1140,64 @@
     max-height: calc(100dvh - 32px) !important;
   }
 }
+
+/* ---- Forum: who reacted ------------------------------------------------ */
+.freact-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.freact-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.freact-tab:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--ink);
+}
+.freact-tab.on {
+  border-color: var(--blue);
+  background: var(--soft);
+  color: var(--ink);
+}
+.freact-tab:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.freact-tab .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.freact-people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(50vh, 360px);
+  overflow: auto;
+}
+.freact-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 4px;
+  border-radius: 8px;
+}
+.freact-person:hover {
+  background: var(--soft);
+}
+.freact-person-emoji {
+  font-size: 18px;
+  line-height: 1;
+}

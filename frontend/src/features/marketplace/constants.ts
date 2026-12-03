@@ -115,7 +115,16 @@ export const REACTS: [ReactionKey, string, string][] = [
   ['haha', '😂', 'Haha'],
   ['wow', '😮', 'Wow'],
   ['sad', '😢', 'Sad'],
+  ['angry', '😡', 'Angry'],
 ]
+
+/** Reaction key -> emoji, and the reverse, for every place that draws one. */
+export const REACTION_EMOJI: Record<ReactionKey, string> = Object.fromEntries(
+  REACTS.map(([key, emoji]) => [key, emoji]),
+) as Record<ReactionKey, string>
+
+export const reactionEmoji = (key?: string | null): string =>
+  (key && REACTION_EMOJI[key as ReactionKey]) || '👍'
 
 export const TOPICS = ['General', 'Questions', 'Selling schedule', 'Buy & sell tips', 'Lost & found', 'Events']
 

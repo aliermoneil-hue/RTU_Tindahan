@@ -295,7 +295,7 @@ export interface AnnouncementItem {
   b: string
 }
 
-export type ReactionKey = 'like' | 'love' | 'haha' | 'wow' | 'sad'
+export type ReactionKey = 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry'
 
 export interface ForumComment {
   id: string

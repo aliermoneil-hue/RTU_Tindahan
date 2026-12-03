@@ -21,16 +21,19 @@ import {
   ORDER_REPORT_REASONS_BUYER,
   ORDER_REPORT_REASONS_SELLER,
   PROGRAMS,
+  REACTS,
   TX_PILL,
   initialsOf,
   peso,
+  reactionEmoji,
   stamp,
 } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
+import { apiForumId, fetchPostReactors } from '../api/forum'
 import { imgAdd, imgSrc, imgSrcAt, imgValidate } from '../imageStore'
 import { API_ID_PREFIX } from '../api/listings'
 import type { ApiOrder } from '../api/orders'
-import type { ListingKind, TransactionLine, TransactionRecord, ConfirmDialogConfig } from '../types'
+import type { ListingKind, TransactionLine, TransactionRecord, ConfirmDialogConfig, ReactionKey } from '../types'
 import { AvatarBadge } from './AvatarBadge'
 import { AvatarAdjustModal } from './PhotoUploader'
 import { RatingText } from './StarRating'
@@ -1043,6 +1046,9 @@ function ModalContent(props: ModalContentProps) {
     case 'forum-edit-post':
       return <ForumEditPostDialog {...props} postId={activeModal.postId} />
 
+    case 'forum-reactions':
+      return <ForumReactionsDialog {...props} postId={activeModal.postId} />
+
     case 'forum-report':
       return (
         <ForumReportDialog
@@ -1398,6 +1404,136 @@ function EditProfileDialog(props: ModalContentProps) {
           onSave={handleAvatarAdjustSave}
         />
       )}
+    </DialogShell>
+  )
+}
+
+function ForumReactionsDialog(props: ModalContentProps & { postId: string }) {
+  const f = props.db.feed.find((x) => x.id === props.postId)
+  const apiId = apiForumId(props.postId)
+  type Row = {
+    name: string
+    email: string
+    avatar: string | null
+    reaction: ReactionKey
+  }
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [err, setErr] = useState('')
+  const [filter, setFilter] = useState<'all' | ReactionKey>('all')
+
+  // The server knows who reacted; a feed payload only carries counts. Ask for
+  // the names when the dialog opens, not on every page load.
+  useEffect(() => {
+    if (apiId === null) return
+    let live = true
+    fetchPostReactors(apiId)
+      .then((list) => {
+        if (!live) return
+        setRows(
+          list.map((row) => ({
+            name: row.name,
+            email: row.email,
+            avatar: row.avatar,
+            reaction: row.reaction,
+          })),
+        )
+      })
+      .catch(() => {
+        if (live) setErr('Could not load who reacted. Try again in a moment.')
+      })
+    return () => {
+      live = false
+    }
+  }, [apiId])
+
+  const people: Row[] =
+    apiId !== null
+      ? rows ?? []
+      : Object.entries(f?.reacts || {}).map(([email, key]) => {
+          const acct = props.acctByEmail(email)
+          return {
+            name: acct?.name || email,
+            email,
+            avatar: acct?.avatar ? imgSrc(acct.avatar) : null,
+            reaction: key as ReactionKey,
+          }
+        })
+
+  const counts = people.reduce<Record<string, number>>((acc, row) => {
+    acc[row.reaction] = (acc[row.reaction] ?? 0) + 1
+    return acc
+  }, {})
+  const shown = filter === 'all' ? people : people.filter((row) => row.reaction === filter)
+
+  if (!f) return null
+
+  return (
+    <DialogShell title="Reactions" onClose={props.closeModal}>
+      {err && (
+        <p className="small" role="alert" style={{ color: 'var(--danger, #b3261e)' }}>
+          {err}
+        </p>
+      )}
+      <div className="freact-tabs" role="tablist" aria-label="Filter reactions">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'all'}
+          className={`freact-tab ${filter === 'all' ? 'on' : ''}`.trim()}
+          onClick={() => setFilter('all')}
+        >
+          All <span className="tnum">{people.length}</span>
+        </button>
+        {REACTS.map(([key, emoji, label]) => {
+          const n = counts[key] ?? 0
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={filter === key}
+              aria-label={`${label} (${n})`}
+              title={label}
+              disabled={!n}
+              className={`freact-tab ${filter === key ? 'on' : ''}`.trim()}
+              onClick={() => setFilter(key)}
+            >
+              <span>{emoji}</span>
+              <span className="tnum">{n}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="freact-people">
+        {apiId !== null && rows === null && !err ? (
+          <p className="small muted">Loading…</p>
+        ) : shown.length ? (
+          shown.map((row, index) => (
+            <div className="freact-person" key={`${row.email}-${index}`}>
+              <AvatarBadge name={row.name} photoUrl={row.avatar} size="sm" noTip />
+              <span className="grow small">{row.name}</span>
+              <span
+                className="freact-person-emoji"
+                title={reactionEmoji(row.reaction)}
+                aria-label={reactionEmoji(row.reaction)}
+              >
+                {reactionEmoji(row.reaction)}
+              </span>
+            </div>
+          ))
+        ) : (
+          <p className="small muted">
+            {people.length ? 'Nobody chose that reaction.' : 'No reactions yet.'}
+          </p>
+        )}
+      </div>
+
+      <div className="row dlg-actions">
+        <button type="button" className="btn ghost" onClick={props.closeModal}>
+          Close
+        </button>
+      </div>
     </DialogShell>
   )
 }

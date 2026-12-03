@@ -223,6 +223,46 @@ class ForumApiTests(APITestCase):
         self.assertEqual(cleared.json()["react_counts"], {})
         self.assertFalse(ForumReaction.objects.exists())
 
+    def test_angry_is_a_valid_reaction(self):
+        post_id = self.post().json()["id"]
+
+        self.client.force_authenticate(self.other)
+        response = self.client.post(
+            f"/api/v1/forum/posts/{post_id}/react/", {"key": "angry"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["my_reaction"], "angry")
+        self.assertEqual(response.json()["react_counts"], {"angry": 1})
+
+    def test_the_reactions_endpoint_names_who_reacted(self):
+        post_id = self.post().json()["id"]
+
+        for user, key in ((self.other, "wow"), (self.moderator, "sad")):
+            self.client.force_authenticate(user)
+            self.client.post(
+                f"/api/v1/forum/posts/{post_id}/react/", {"key": key}, format="json"
+            )
+
+        # The feed shows counts; the dialog asks for names, and needs no login
+        # to see who is on a public post.
+        self.client.force_authenticate(None)
+        response = self.client.get(f"/api/v1/forum/posts/{post_id}/reactions/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        listed = {row["email"]: row["reaction"] for row in response.json()}
+        self.assertEqual(
+            listed, {self.other.email: "wow", self.moderator.email: "sad"}
+        )
+        for row in response.json():
+            self.assertTrue(row["name"])
+            self.assertIsNone(row["avatar"])
+
+    def test_the_reactions_endpoint_is_empty_before_anyone_reacts(self):
+        post_id = self.post().json()["id"]
+        self.client.force_authenticate(None)
+        response = self.client.get(f"/api/v1/forum/posts/{post_id}/reactions/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json(), [])
+
     def test_a_hidden_post_leaves_the_public_feed_but_not_its_author(self):
         post_id = self.post().json()["id"]
 

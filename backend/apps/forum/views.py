@@ -101,7 +101,7 @@ class ForumPostViewSet(
     viewsets.GenericViewSet,
 ):
     def get_permissions(self):
-        if self.action in {"list", "retrieve"}:
+        if self.action in {"list", "retrieve", "reactions"}:
             return [AllowAny()]
         return [IsVerifiedUser()]
 
@@ -313,6 +313,35 @@ class ForumPostViewSet(
             ForumCommentSerializer(comment, context=self.get_serializer_context()).data,
             status=status.HTTP_201_CREATED,
         )
+
+    @action(detail=True, methods=["get"])
+    def reactions(self, request, pk=None):
+        """Who reacted to this post, and with which reaction.
+
+        The feed carries counts only (a member's own reaction included); the
+        "who reacted" dialog asks for this when it opens, so a long thread does
+        not pay for a list of names on every page load.
+        """
+        post = self.get_object()
+        rows = (
+            post.reactions.select_related("user")
+            .order_by("created_at", "id")
+        )
+        data = []
+        for reaction in rows:
+            user = reaction.user
+            data.append(
+                {
+                    "user_id": user.pk,
+                    "name": user.display_name or user.email,
+                    "email": user.email,
+                    "avatar": (
+                        user.profile_photo.url if user.profile_photo else None
+                    ),
+                    "reaction": reaction.key,
+                }
+            )
+        return Response(data)
 
     @action(detail=True, methods=["post"])
     def react(self, request, pk=None):

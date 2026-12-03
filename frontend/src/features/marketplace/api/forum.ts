@@ -261,7 +261,21 @@ export function resolveForumReportApi(
   })
 }
 
-const REACTION_KEYS: ReactionKey[] = ['like', 'love', 'haha', 'wow', 'sad']
+const REACTION_KEYS: ReactionKey[] = ['like', 'love', 'haha', 'wow', 'sad', 'angry']
+
+/** One member's reaction, as the "who reacted" dialog lists it. */
+export interface ApiReactor {
+  user_id: number
+  name: string
+  email: string
+  avatar: string | null
+  reaction: ReactionKey
+}
+
+/** Who reacted to one post. Counts stay in the feed; names are fetched on demand. */
+export function fetchPostReactors(postId: number): Promise<ApiReactor[]> {
+  return apiFetch<ApiReactor[]>(`/forum/posts/${postId}/reactions/`)
+}
 
 function reactionKey(value: string): ReactionKey | null {
   return REACTION_KEYS.includes(value as ReactionKey) ? (value as ReactionKey) : null

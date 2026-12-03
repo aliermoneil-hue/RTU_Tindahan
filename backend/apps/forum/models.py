@@ -162,7 +162,7 @@ class ForumComment(models.Model):
 class ForumReaction(models.Model):
     """One reaction per member per post; a new choice replaces the old one."""
 
-    KEYS = ("like", "love", "haha", "wow", "sad")
+    KEYS = ("like", "love", "haha", "wow", "sad", "angry")
 
     post = models.ForeignKey(ForumPost, on_delete=models.CASCADE, related_name="reactions")
     user = models.ForeignKey(

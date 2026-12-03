@@ -610,6 +610,7 @@ export type ActiveModal =
   | { kind: 'manage-listings' }
   | { kind: 'txn-view'; txnId: string }
   | { kind: 'forum-photo'; postId: string; index: number }
+  | { kind: 'forum-reactions'; postId: string }
   | { kind: 'forum-edit-post'; postId: string }
   | { kind: 'forum-report'; postId: string; commentId: string | null }
   | { kind: 'order-report'; orderId: string; role: 'buyer' | 'seller'; targetEmail: string | null; targetName: string; itemTitle: string }

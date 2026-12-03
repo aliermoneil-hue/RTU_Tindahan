@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from '@/common/components/Icon'
 import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
-import { REACTS, TOPICS, ago, peso, priceLabel, stamp } from '../constants'
+import { REACTS, TOPICS, ago, peso, priceLabel, reactionEmoji, stamp } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { IMG_RULES, imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import type { ForumPost } from '../types'
@@ -546,12 +546,14 @@ export function ForumPage() {
           const topReacts: Array<[string, number]> = Object.entries(reactCounts)
             .sort(([, a], [, b]) => b - a)
             .slice(0, 3)
+          const reactTotal = Object.values(reactCounts).reduce((sum, n) => sum + n, 0)
 
-          const firstReactEmoji =
-            f.reacts && Object.keys(f.reacts).length > 0
-              ? REACTS.find((r) => r[0] === f.reacts[currentAccount.email])?.[1] ||
-                REACTS[0][1]
-              : REACTS[0][1]
+          // The pill shows the viewer's own reaction; with none, the post's
+          // most common one. A post with reactions must never show 👍 by
+          // default when everyone chose 😢.
+          const firstReactEmoji = reactionEmoji(
+            f.reacts?.[currentAccount.email] || topReacts[0]?.[0],
+          )
 
           const myReact = f.reacts[currentAccount.email]
           const reactLabel = myReact ? reactLabels[myReact] || 'React' : 'React'
@@ -882,19 +884,37 @@ export function ForumPage() {
                 </div>
 
                 <div className="freact-stack">
-                  {topReacts.map(([emoji, count]) => {
-                    const label = reactLabels[emoji] || emoji
-                    return (
-                      <span
-                        key={emoji}
-                        className="freact-badge"
-                        title={`${label} (${count})`}
-                        aria-hidden="true"
-                      >
-                        {emoji}
+                  {reactTotal > 0 && (
+                    <button
+                      type="button"
+                      className="freact-pill"
+                      title="See who reacted"
+                      aria-label={`${reactTotal} reactions. See who reacted.`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openModal({ kind: 'forum-reactions', postId: f.id })
+                      }}
+                    >
+                      <span className="freact-pill-emoji" aria-hidden="true">
+                        {topReacts.map(([key]) => reactionEmoji(key)).join('')}
                       </span>
-                    )
-                  })}
+                      <span className="tnum">{reactTotal}</span>
+                    </button>
+                  )}
+                  {reactTotal > 0 && (
+                    <button
+                      type="button"
+                      className="freact-more"
+                      aria-label="Who reacted"
+                      title="Who reacted"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openModal({ kind: 'forum-reactions', postId: f.id })
+                      }}
+                    >
+                      <span aria-hidden="true">⋯</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </article>
