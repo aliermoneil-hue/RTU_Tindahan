@@ -201,7 +201,9 @@ import {
   imgSrc,
   imgsOf,
   loadImgs,
+  purgeOrphans,
   removeImg,
+  setImageReferences,
   type StoredImage,
 } from '../imageStore'
 import type {
@@ -956,6 +958,35 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   })
   const [imgVersion, setImgVersion] = useState(0)
   const bumpImgVersion = useCallback(() => setImgVersion((v) => v + 1), [])
+
+  /**
+   * Tell the image store which photos are still in use, and let it clear the
+   * rest. Without this the store kept every picture ever picked — published,
+   * abandoned, or replaced — until localStorage refused to take another.
+   */
+  useEffect(() => {
+    const refs = new Set<string>()
+    const add = (value?: string | null) => {
+      if (typeof value === 'string' && value.startsWith('im_')) refs.add(value)
+    }
+    for (const account of db.accounts) {
+      add(account.avatar)
+      if (account.draft) {
+        try {
+          const parsed = JSON.parse(account.draft) as { images?: string[] }
+          for (const id of parsed.images || []) add(id)
+        } catch {
+          /* a broken draft string is not an image reference */
+        }
+      }
+    }
+    for (const row of db.userListings) for (const id of row.product.imgs || []) add(id)
+    for (const product of db.official) for (const id of product.imgs || []) add(id)
+    for (const post of db.feed) for (const id of post.imgs || []) add(id)
+    setImageReferences(refs)
+    if (purgeOrphans() > 0) bumpImgVersion()
+  }, [db, bumpImgVersion])
+
   const [listingsLoading, setListingsLoading] = useState<boolean>(true)
   const [hasSettledInitialFetch, setHasSettledInitialFetch] = useState<boolean>(false)
   // Guards against a double click posting the same new listing twice.

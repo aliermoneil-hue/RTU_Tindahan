@@ -17,7 +17,15 @@ export const IMG_RULES = {
   quality: 0.8,
   listing: 10,
   post: 4,
-  budget: 8.5e6,
+  /**
+   * Chars of base64 we allow ourselves to hold, not bytes on disk.
+   * localStorage is counted in UTF-16 characters and the browser quota is
+   * about 5M of them, so 8.5M — the old figure — could never be reached: the
+   * write threw "quota exceeded" long before the guard spoke.
+   */
+  budget: 4.2e6,
+  /** One photo above this is re-encoded smaller before it is stored. */
+  comfortable: 220_000,
 }
 
 export const IMG_URL = /^data:image\/(jpeg|png|webp);base64,/
@@ -222,6 +230,36 @@ export function imgSize(): number {
   return n
 }
 
+/** Every id the app still needs, so a purge can tell the difference. */
+let REFS: Set<string> = new Set()
+
+export function setImageReferences(refs: Iterable<string>) {
+  REFS = new Set(refs)
+}
+
+/**
+ * Drop images nothing points at any more.
+ *
+ * A photo belongs to a listing draft, a saved listing, a forum post or an
+ * avatar. Anything else is the leftovers of a draft that was published,
+ * edited or abandoned, and leftover photos are what filled the quota: the
+ * store kept every picture ever added. `olderThanMs` protects an image the
+ * seller has just picked but not yet attached to anything.
+ */
+export function purgeOrphans(olderThanMs = 6 * 3_600_000): number {
+  ensureLoaded()
+  const now = Date.now()
+  let removed = 0
+  for (const id of Object.keys(IMGS)) {
+    if (REFS.has(id)) continue
+    if (now - (IMGS[id].t || 0) < olderThanMs) continue
+    delete IMGS[id]
+    removed += 1
+  }
+  if (removed) saveImgs()
+  return removed
+}
+
 export function imgSniff(buf: ArrayBuffer): string {
   const b = new Uint8Array(buf)
   const at = (i: number, s: string) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0))
@@ -307,22 +345,40 @@ export async function imgAdd(
     const sh = sq ? Math.min(w0, h0) : h0
     const sx = sq ? (w0 - sw) / 2 : 0
     const sy = sq ? (h0 - sh) / 2 : 0
-    const k = Math.min(1, maxS / Math.max(sw, sh))
-    const w = Math.max(1, Math.round(sw * k))
-    const h = Math.max(1, Math.round(sh * k))
-    const c = document.createElement('canvas')
-    c.width = w
-    c.height = h
-    const g = c.getContext('2d')
-    if (!g) return { err: `${file.name}: the photo could not be prepared.` }
-    g.fillStyle = '#fff'
-    g.fillRect(0, 0, w, h)
-    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h)
+    const fit = (side: number) => {
+      const k = Math.min(1, side / Math.max(sw, sh))
+      return { w: Math.max(1, Math.round(sw * k)), h: Math.max(1, Math.round(sh * k)) }
+    }
+    let { w, h } = fit(maxS)
+    const canvas = (cw: number, ch: number) => {
+      const c = document.createElement('canvas')
+      c.width = cw
+      c.height = ch
+      const g = c.getContext('2d')
+      if (!g) return null
+      g.fillStyle = '#fff'
+      g.fillRect(0, 0, cw, ch)
+      g.drawImage(bmp, sx, sy, sw, sh, 0, 0, cw, ch)
+      return { c, g }
+    }
+    let painted = canvas(w, h)
+    if (!painted) return { err: `${file.name}: the photo could not be prepared.` }
+    let d = painted.c.toDataURL('image/jpeg', IMG_RULES.quality)
+    // A big JPEG eats the whole budget in three pictures. Re-encode smaller
+    // instead of refusing the fourth: the grid never shows more than ~800 px.
+    for (let side = Math.round(maxS * 0.85); d.length > IMG_RULES.comfortable && side >= 480; side = Math.round(side * 0.85)) {
+      ;({ w, h } = fit(side))
+      painted = canvas(w, h)
+      if (!painted) break
+      d = painted.c.toDataURL('image/jpeg', 0.72)
+    }
     if ('close' in bmp && typeof bmp.close === 'function') bmp.close()
-    const d = c.toDataURL('image/jpeg', IMG_RULES.quality)
     if (!d.startsWith('data:image/jpeg')) {
       return { err: `${file.name}: the photo could not be prepared.` }
     }
+    // Leftovers from drafts nobody finished are usually the reason a quota is
+    // full; clear them before telling the seller there is no room.
+    if (imgSize() + d.length > IMG_RULES.budget) purgeOrphans()
     if (imgSize() + d.length > IMG_RULES.budget) {
       return {
         err: 'Photo storage is nearly full. Remove a photo from an old listing and try again.',
@@ -331,8 +387,18 @@ export async function imgAdd(
     const id = 'im_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)
     IMGS[id] = { d, w, h, n: String(file.name || '').slice(0, 80), t: Date.now() }
     if (!saveImgs()) {
+      // One last chance: drop every photo nothing points at, then retry.
       delete IMGS[id]
-      return { err: 'The browser could not save this photo (storage is full).' }
+      purgeOrphans(0)
+      IMGS[id] = { d, w, h, n: String(file.name || '').slice(0, 80), t: Date.now() }
+      if (!saveImgs()) {
+        delete IMGS[id]
+        return {
+          err:
+            'The browser could not save this photo: its storage is full. ' +
+            'Remove photos from an older listing, or finish a draft, and try again.',
+        }
+      }
     }
     return { id }
   } catch {
