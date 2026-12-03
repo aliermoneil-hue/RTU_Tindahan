@@ -98,6 +98,16 @@ export function OrdersPage() {
   const [editPlace, setEditPlace] = useState(PLACES[0])
   const [editOthersMode, setEditOthersMode] = useState(false)
   const [editTime, setEditTime] = useState(TIMES[0])
+  // The campus day is Manila's, not the device's: a laptop set to UTC late in
+  // the evening would offer "yesterday" and the server would refuse it.
+  const campusToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+  const todayIso = campusToday
+  const [editDate, setEditDate] = useState(todayIso)
 
   const orders = currentAccount?.orders || []
   const tabs: ('Requesting' | 'For Pickup' | 'Completed' | 'Cancelled')[] = ['Requesting', 'For Pickup', 'Completed', 'Cancelled']
@@ -668,11 +678,43 @@ export function OrdersPage() {
               style={{ background: 'var(--bg)' }}
               onSubmit={(e) => {
                 e.preventDefault()
-                proposeOrderMeetup(s.id, editPlace, editTime)
+                proposeOrderMeetup(s.id, editPlace, editTime, editDate)
                 setOpenBox('')
               }}
             >
               <b className="small">Propose a new meetup</b>
+              <div className="grid2">
+                <div className="field">
+                  <label htmlFor="oed">Date</label>
+                  <input
+                    className="input"
+                    id="oed"
+                    type="date"
+                    min={todayIso}
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value || todayIso)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="oet">Time window</label>
+                  <select
+                    className="input"
+                    id="oet"
+                    value={
+                      selTimeOptions.includes(editTime)
+                        ? editTime
+                        : selTimeOptions[0] || editTime
+                    }
+                    onChange={(e) => setEditTime(e.target.value)}
+                  >
+                    {selTimeOptions.map((tm) => (
+                      <option key={tm} value={tm}>
+                        {tm}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <div className="grid2">
                 <div className="field">
                   <label htmlFor="oep">Location</label>
@@ -710,25 +752,6 @@ export function OrdersPage() {
                       onChange={(e) => setEditPlace(e.target.value)}
                     />
                   )}
-                </div>
-                <div className="field">
-                  <label htmlFor="oet">Time window</label>
-                  <select
-                    className="input"
-                    id="oet"
-                    value={
-                      selTimeOptions.includes(editTime)
-                        ? editTime
-                        : selTimeOptions[0] || editTime
-                    }
-                    onChange={(e) => setEditTime(e.target.value)}
-                  >
-                    {selTimeOptions.map((tm) => (
-                      <option key={tm} value={tm}>
-                        {tm}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'flex-end' }}>

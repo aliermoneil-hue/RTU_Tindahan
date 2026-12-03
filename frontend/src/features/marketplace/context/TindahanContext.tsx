@@ -121,6 +121,7 @@ import {
   fetchOrders as fetchApiOrders,
   orderRecordFromApi,
   orderStatusFromApi,
+  rescheduleOrder as rescheduleOrderApi,
   setOrderPayment as setOrderPaymentApi,
   confirmOrder as confirmApiOrder,
   transitionOrder as transitionApiOrder,
@@ -748,7 +749,12 @@ interface TindahanContextValue {
   setSelectedOrderId: (id: string | null) => void
   orderTab: 'Requesting' | 'For Pickup' | 'Completed' | 'Cancelled'
   setOrderTab: (t: 'Requesting' | 'For Pickup' | 'Completed' | 'Cancelled') => void
-  proposeOrderMeetup: (orderId: string, place: string, time: string) => void
+  proposeOrderMeetup: (
+    orderId: string,
+    place: string,
+    time: string,
+    dateIso?: string,
+  ) => void
   confirmOrderPickup: (orderId: string, proofImgId?: string | null) => void
   cancelOrderRequest: (orderId: string) => void
   cancelMultipleOrders: (orderIds: string[]) => void
@@ -1043,12 +1049,16 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               order.proofPhoto !== mapped.proofPhoto ||
               order.proofBy !== mapped.proofBy ||
               order.proofAt !== mapped.proofAt
+            // The meetup schedule (place, day, window) lives on the server too;
+            // without this a reschedule only showed after a fresh login.
+            const whenChanged = order.when !== mapped.when
             if (
               order.status === status &&
               order.tab === tab &&
               order.stage === stage &&
               !linesChanged &&
-              !proofChanged
+              !proofChanged &&
+              !whenChanged
             )
               return order
             changed = true
@@ -1057,6 +1067,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               status,
               tab,
               stage,
+              when: mapped.when,
               lines,
               proofPhoto: mapped.proofPhoto,
               proofBy: mapped.proofBy,
@@ -3254,11 +3265,42 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
   // Buyer Order Actions
   const proposeOrderMeetup = useCallback(
-    (orderId: string, place: string, time: string) => {
+    (orderId: string, place: string, time: string, dateIso?: string) => {
       if (!currentAccount) return
       const curOrd = currentAccount.orders.find((x) => x.id === orderId)
       if (curOrd && (!curOrd.sellerEmail || baoIsOfficialOrder(curOrd, db.txn))) {
         toast('Location and time window for Official RTU Store orders are managed by the administrators.')
+        return
+      }
+      const dayLabel = dateIso
+        ? new Date(dateIso + 'T00:00:00').toLocaleDateString('en-PH', {
+            month: 'short',
+            day: 'numeric',
+          })
+        : 'Today'
+      const when = `${place}, ${dayLabel} ${time}`
+      // The schedule lives on the server for a real order, so a change kept in
+      // the snapshot alone came back on the next poll.
+      if (
+        apiOrders.some((row) => row.reference === orderId) ||
+        /^ORD-\d{6}-\d{3}$/.test(orderId)
+      ) {
+        void rescheduleOrderApi(orderId, {
+          place,
+          time,
+          date: dateIso || null,
+        })
+          .then(async () => {
+            await refreshOrders()
+            toast('New meetup proposal sent.')
+          })
+          .catch((err) =>
+            toast(
+              err instanceof ApiRequestError
+                ? err.message
+                : 'That proposal could not be saved.',
+            ),
+          )
         return
       }
       setDb((prev) => {
@@ -3266,14 +3308,14 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         const buyer = next.accounts.find((a) => a.email === currentAccount.email)
         const o = buyer?.orders.find((x) => x.id === orderId)
         if (!buyer || !o) return prev
-        o.when = `${place}, Today ${time}`
+        o.when = when
         o.status = 'Awaiting seller'
         o.stage = 1
         const ow = o.sellerEmail ? next.accounts.find((a) => a.email === o.sellerEmail) : undefined
         const r = ow?.sellerReq.find((x) => x.orderId === o.id)
         if (ow && r) {
           r.state = 'new'
-          r.when = `${place}, Today`
+          r.when = when
           ow.notifs.unshift({
             t: `${buyer.name} proposed a new meetup for ${o.id}: ${o.when}.`,
             read: false,
@@ -3298,7 +3340,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       })
       toast('New meetup proposal sent.')
     },
-    [currentAccount, toast],
+    [currentAccount, toast, db.txn, apiOrders, refreshOrders],
   )
 
   const confirmOrderPickup = useCallback(

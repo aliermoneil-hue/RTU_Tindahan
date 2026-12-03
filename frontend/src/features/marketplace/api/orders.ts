@@ -150,6 +150,20 @@ export async function transitionOrder(
   })
 }
 
+/** Either party proposes a new meetup place, day and window. */
+export async function rescheduleOrder(
+  reference: string,
+  plan: { place: string; date: string | null; time: string },
+): Promise<ApiOrder> {
+  return apiFetch<ApiOrder>(
+    `/orders/${encodeURIComponent(reference)}/reschedule/`,
+    {
+      method: 'POST',
+      body: { place: plan.place, date: plan.date, time_window: plan.time },
+    },
+  )
+}
+
 /** The server's status, in the two vocabularies the order screens render. */
 export function orderStatusFromApi(row: ApiOrder): {
   status: OrderRecord['status']
@@ -194,7 +208,19 @@ export function orderRecordFromApi(row: ApiOrder): OrderRecord {
   }))
   const method = row.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'
   const place = row.meetup_place || 'Campus meetup'
-  const when = `${method} · ${place}${row.meetup_time ? `, ${row.meetup_time}` : ''}`
+  const day = row.meetup_date
+    ? new Date(row.meetup_date + 'T00:00:00').toLocaleDateString('en-PH', {
+        month: 'short',
+        day: 'numeric',
+      })
+    : ''
+  // Older rows stored the place in meetup_time too ("BAU Office BAU Office");
+  // printing it twice reads like two different spots.
+  const window =
+    row.meetup_time && row.meetup_time !== row.meetup_place ? row.meetup_time : ''
+  const when = `${method} · ${place}${day ? `, ${day}` : ''}${
+    window ? ` ${window}` : ''
+  }`
   const first = lines[0]?.name ?? 'Order'
   const title = lines.length > 1 ? `${first} + ${lines.length - 1} more` : first
 

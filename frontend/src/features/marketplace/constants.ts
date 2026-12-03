@@ -534,13 +534,15 @@ export function vSyncRows(d: ListingDraft): DraftVariationRow[] {
 }
 
 export function getSellerTimeWindows(p?: PrototypeProduct | null): string[] {
-  if (!p) return [TIMES[1]]
+  if (!p) return TIMES
   const rawWhen = String(p.when || '')
   const commaIdx = rawWhen.indexOf(',')
   const winPart = commaIdx > -1 ? rawWhen.slice(commaIdx + 1).trim() : rawWhen.trim()
-  if (!winPart) return [TIMES[1]]
   const parsed = parseWindow(winPart)
-  if (!parsed) return [winPart]
+  // `when` on an API listing is its meetup place ("Main lobby"), not a window.
+  // Offering that back as a time slot put a location in the Time window menu;
+  // fall back to the campus windows instead of echoing whatever is there.
+  if (!parsed) return TIMES
   const { s, e } = parsed
   const slots: string[] = [winText(s, e)]
   // If seller's window is wider than 60 mins, also offer 1-hour slots strictly inside the seller's window

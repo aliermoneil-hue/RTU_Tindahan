@@ -82,6 +82,70 @@ class OrderApiTests(APITestCase):
         bought = self.client.get("/api/v1/orders/?role=buyer")
         self.assertEqual(bought.json()["count"], 1)
 
+    def test_either_party_can_propose_a_new_meetup(self):
+        created = self.request_order().json()
+        reference = created["reference"]
+
+        response = self.client.post(
+            f"/api/v1/orders/{reference}/reschedule/",
+            {"place": "Canteen", "date": "2099-01-05", "time_window": "12:00 to 1:00 PM"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertEqual(body["meetup_place"], "Canteen")
+        self.assertEqual(body["meetup_date"], "2099-01-05")
+        self.assertEqual(body["meetup_time"], "12:00 to 1:00 PM")
+
+        notice = Notification.objects.filter(
+            user=self.seller, link_id=reference
+        ).latest("id")
+        self.assertIn("proposed a new meetup", notice.text)
+        self.assertIn("Canteen", notice.text)
+        self.assertIn("12:00 to 1:00 PM", notice.text)
+
+    def test_a_reschedule_needs_a_place_a_window_and_a_future_day(self):
+        reference = self.request_order().json()["reference"]
+        url = f"/api/v1/orders/{reference}/reschedule/"
+
+        blank_place = self.client.post(
+            url, {"place": "", "time_window": "12:00 to 1:00 PM"}, format="json"
+        )
+        self.assertEqual(blank_place.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("place", blank_place.json())
+
+        blank_window = self.client.post(
+            url, {"place": "Canteen", "time_window": ""}, format="json"
+        )
+        self.assertEqual(blank_window.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("time_window", blank_window.json())
+
+        yesterday = self.client.post(
+            url,
+            {"place": "Canteen", "date": "2000-01-01", "time_window": "12:00 to 1:00 PM"},
+            format="json",
+        )
+        self.assertEqual(yesterday.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("date", yesterday.json())
+
+    def test_a_closed_order_cannot_be_rescheduled(self):
+        reference = self.request_order().json()["reference"]
+
+        self.client.post(
+            f"/api/v1/orders/{reference}/transition/",
+            {"status": "cancelled"},
+            format="json",
+        )
+        response = self.client.post(
+            f"/api/v1/orders/{reference}/reschedule/",
+            {"place": "Canteen", "time_window": "12:00 to 1:00 PM"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("status", response.json())
+
     def test_a_stranger_sees_no_orders(self):
         self.request_order()
 

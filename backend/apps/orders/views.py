@@ -12,6 +12,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsVerifiedUser
+from apps.audit.services import record
+from apps.notifications.services import notify
 
 from .models import Order
 from .serializers import (
@@ -190,6 +192,69 @@ class OrderViewSet(
         except DjangoValidationError as exc:
             raise serializers.ValidationError(details(exc))
         return Response(OrderSerializer(order, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=["post"])
+    def reschedule(self, request, reference=None):
+        """Either party proposes a new meetup place, day and window.
+
+        A reschedule is a proposal, not a state change: the order keeps its
+        status and the other side is notified with the new details. Only an
+        order that is still waiting (requested or accepted) can move.
+        """
+        order = self.get_object()
+        if order.status not in (Order.Status.REQUESTED, Order.Status.ACCEPTED):
+            raise serializers.ValidationError(
+                {"status": "This order is closed and cannot be rescheduled."}
+            )
+        place = (request.data.get("place") or "").strip()
+        window = (request.data.get("time_window") or "").strip()
+        raw_date = request.data.get("date") or ""
+        if not place:
+            raise serializers.ValidationError({"place": "Choose a meetup place."})
+        if not window:
+            raise serializers.ValidationError(
+                {"time_window": "Choose a time window."}
+            )
+        meetup_date = None
+        if raw_date:
+            try:
+                meetup_date = date.fromisoformat(str(raw_date))
+            except ValueError:
+                raise serializers.ValidationError(
+                    {"date": "Send the day as YYYY-MM-DD."}
+                )
+            if meetup_date < timezone.localdate():
+                raise serializers.ValidationError(
+                    {"date": "A meetup cannot be set in the past."}
+                )
+
+        order.meetup_place = place[:200]
+        order.meetup_time = window[:40]
+        order.meetup_date = meetup_date
+        order.save(update_fields=["meetup_place", "meetup_time", "meetup_date"])
+
+        other = order.seller if request.user.id == order.buyer_id else order.buyer
+        when = f"{place}, {window}"
+        if meetup_date:
+            when = f"{place}, {meetup_date.strftime('%b %-d')} {window}"
+        notify(
+            other,
+            f"{request.user.display_name or request.user.email} proposed a new "
+            f"meetup for {order.reference}: {when}.",
+            kind="order",
+            link_kind="order",
+            link_id=order.reference,
+            actor=request.user,
+        )
+        record(
+            request.user,
+            "reschedule order meetup",
+            target_type="order",
+            target_id=order.reference,
+            target_name=order.lines.first().title if order.lines.exists() else "",
+            note=when,
+        )
+        return Response(OrderSerializer(order).data)
 
     @action(detail=True, methods=["post"])
     def transition(self, request, reference=None):
