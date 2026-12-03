@@ -16,13 +16,15 @@
 
 import { apiFetch } from '@/common/api/client'
 
-import { BAO_LEGACY } from '../baoHelpers'
+import { BAO_LEGACY, BAO_ORDER_STATUS, BAO_STAGE } from '../baoHelpers'
 import type {
   BaoLedgerEntry,
   BaoLedgerType,
   BaoReconRecord,
   BaoState,
   BaoStatus,
+  OrderRecord,
+  PrototypeAccount,
   PrototypeProduct,
   TransactionHistoryItem,
   TransactionLine,
@@ -479,13 +481,17 @@ export interface StorePayload {
  * the buyer's half of `mergeApiStore`. Tickets are replaced wholesale because
  * the server owns them; student-to-student rows are left alone.
  */
-export function mergeApiTickets<T extends { txn: TransactionRecord[] }>(
+export function mergeApiTickets<
+  T extends { txn: TransactionRecord[]; accounts?: PrototypeAccount[] },
+>(
   prev: T,
   payload: { tickets: ApiTicket[]; products: PrototypeProduct[] },
 ): T {
   const byListing = new Map<number, PrototypeProduct>()
+  const byPid = new Map<string, PrototypeProduct>()
   payload.products.forEach((product) => {
     if (product.apiListingId) byListing.set(product.apiListingId, product)
+    byPid.set(product.id, product)
   })
 
   const tickets = payload.tickets.map((dto) =>
@@ -494,7 +500,96 @@ export function mergeApiTickets<T extends { txn: TransactionRecord[] }>(
   const studentTxns = prev.txn.filter(
     (txn) => !(txn.type === 'official' && !txn.sellerEmail),
   )
-  return { ...prev, txn: [...tickets, ...studentTxns] }
+  let next: T = { ...prev, txn: [...tickets, ...studentTxns] }
+
+  // A ticket is also a row in the buyer's My Orders, and the two are not the
+  // same store: the ticket above lives in `db.txn`, while the tabs, their
+  // counts and the sidebar badge read `accounts[].orders`. The office claiming
+  // a ticket updates the server only, so without this the buyer kept an
+  // "Active" record that belonged in Completed — invisible in every tab and
+  // still counted by the badge.
+  if (prev.accounts?.length) {
+    const stamp = (dto: ApiTicket): Pick<OrderRecord, 'status' | 'tab' | 'stage'> => {
+      const status = BAO_ORDER_STATUS[toBaoStatus(dto.status)]
+      return {
+        status,
+        tab:
+          status === 'Completed' ? 'Completed' : status === 'Cancelled' ? 'Cancelled' : 'Active',
+        stage: BAO_STAGE[toBaoStatus(dto.status)] ?? 1,
+      }
+    }
+
+    let changed = false
+    const accounts = prev.accounts.map((account) => {
+      const own = payload.tickets.filter(
+        (dto) => (dto.buyer_email || '').toLowerCase() === account.email.toLowerCase(),
+      )
+      if (!own.length) return account
+      const byRef = new Map(own.map((dto) => [dto.reference, dto]))
+
+      let accountChanged = false
+      const orders = account.orders.map((order) => {
+        const dto = byRef.get(order.id)
+        if (!dto) return order
+        const patch = stamp(dto)
+        if (
+          order.status === patch.status &&
+          order.tab === patch.tab &&
+          order.stage === patch.stage
+        ) {
+          return order
+        }
+        accountChanged = true
+        return { ...order, ...patch }
+      })
+
+      // A request sent from another device never built a local record; the
+      // ticket is still the buyer's order and belongs in the tabs.
+      const known = new Set(orders.map((order) => order.id))
+      const additions: OrderRecord[] = own
+        .filter((dto) => !known.has(dto.reference))
+        .map((dto) => {
+          const record = tickets.find((txn) => txn.orderId === dto.reference)
+          const lines = (record?.lines ?? []).filter(
+            (line): line is typeof line & { pid: string } => Boolean(line.pid),
+          )
+          const first = lines[0]
+          const product = first ? byPid.get(first.pid) : undefined
+          return {
+            id: dto.reference,
+            title:
+              lines.length > 1
+                ? `${first?.name ?? 'Order'} + ${lines.length - 1} more`
+                : first?.name ?? 'Official RTU Store order',
+            total: Number(dto.total_amount),
+            ...stamp(dto),
+            seller: 'Official RTU Store',
+            when: 'Official RTU Store',
+            tone: product?.tone || 't-yellow',
+            icon: product?.icon || 'bag',
+            buyerEmail: account.email,
+            sellerEmail: null,
+            lines: lines.map((line) => ({
+              pid: line.pid,
+              qty: line.qty,
+              vid: line.vid,
+              price: line.price,
+              name: line.name,
+              kind: line.kind,
+            })),
+            fulfillment: 'pickup' as const,
+          }
+        })
+
+      if (!accountChanged && !additions.length) return account
+      changed = true
+      return { ...account, orders: [...additions, ...orders] }
+    })
+
+    if (changed) next = { ...next, accounts }
+  }
+
+  return next
 }
 
 export function mergeApiStore<T extends StoreShape>(prev: T, payload: StorePayload): T {
