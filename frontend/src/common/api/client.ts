@@ -101,14 +101,19 @@ async function parse<T>(response: Response): Promise<T> {
         : undefined
 
     // SE-05: the session ended while it was open - idle for half an hour, or the
-    // token aged out. The stored token will never work again, so it goes now and
-    // the app is told, rather than every later request failing one at a time.
-    if (response.status === 401 && (code === 'session_idle' || code === 'token_expired')) {
+    // token aged out. A token the server no longer knows (signed out on another
+    // device, deleted by the lifetime prune, or left over from an earlier
+    // database) is the same situation, and DRF used to answer it with the bare
+    // phrase "Invalid token." — which read as a bug in whatever form was being
+    // submitted. Every 401 here is "this browser cannot prove who it is", so the
+    // stored token goes and the app is told once, rather than every later write
+    // failing one at a time.
+    if (response.status === 401) {
       setToken(null)
       window.dispatchEvent(
         new CustomEvent('rtu:session-expired', {
           detail: {
-            code,
+            code: code ?? 'token_invalid',
             message: messageFrom(data, 'Your session has ended. Sign in again to continue.'),
           },
         }),

@@ -52,6 +52,26 @@ def token_lifetime() -> timedelta | None:
 class ExpiringTokenAuthentication(TokenAuthentication):
     """Reject a token older than `AUTH_TOKEN_TTL_DAYS`."""
 
+    def authenticate(self, request):
+        """Give a deleted token a sentence a person can act on.
+
+        DRF's own answer is the bare phrase "Invalid token." That is what a
+        browser holding a token the server no longer has (signed out elsewhere,
+        deleted by the lifetime prune, or issued by a different database) sends
+        at every write, and it reads like a bug in the form rather than an
+        ended session. The code lets the client clear the token and ask for a
+        fresh sign-in, the same way it already handles `token_expired`.
+        """
+        try:
+            return super().authenticate(request)
+        except AuthenticationFailed as exc:
+            if str(getattr(exc, "detail", "")) == "Invalid token.":
+                raise AuthenticationFailed(
+                    "Your sign-in is no longer valid. Sign in again to continue.",
+                    code="token_invalid",
+                ) from exc
+            raise
+
     def authenticate_credentials(self, key):
         user, token = super().authenticate_credentials(key)
 

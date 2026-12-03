@@ -404,10 +404,29 @@ class ListingViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         listing = serializer.save()
-        # AI-01: every new listing is screened before anyone can see it. A
-        # flagged verdict moves it to needs_review; a clean one keeps waiting
-        # for a moderator, because screening never publishes on its own.
-        run_screening(listing)
+        if request.user.is_office_staff:
+            # BR-04 with the store's own workflow: what Office Staff (and an
+            # administrator) posts IS official store stock. It is published
+            # immediately — a staff member does not queue behind their own
+            # moderation queue — and it is stamped `is_official` so the
+            # marketplace shows it as the Official RTU Store rather than
+            # guessing from the seller's role on the client.
+            listing.is_official = True
+            listing.save(update_fields=["is_official", "updated_at"])
+            listing.approve()
+            record(
+                request.user,
+                "publish official listing",
+                target_type="listing",
+                target_id=listing.slug,
+                target_name=listing.title,
+                note="Posted by office staff; published without approval.",
+            )
+        else:
+            # AI-01: every new listing is screened before anyone can see it. A
+            # flagged verdict moves it to needs_review; a clean one keeps waiting
+            # for a moderator, because screening never publishes on its own.
+            run_screening(listing)
         # Answer with the read shape so the client gets the id and slug back.
         return Response(
             ListingReadSerializer(
@@ -429,10 +448,16 @@ class ListingViewSet(viewsets.ModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        # An edit changes the words a moderator would have judged, so the
-        # listing is screened again. A clean verdict leaves the status alone;
-        # a flagged one pulls it back to needs_review.
-        run_screening(listing)
+        if listing.is_official and request.user.is_office_staff:
+            # An official listing a staff member edits stays published: the
+            # moderation queue is for members' submissions, not for the office's
+            # own stock.
+            listing.approve()
+        else:
+            # An edit changes the words a moderator would have judged, so the
+            # listing is screened again. A clean verdict leaves the status alone;
+            # a flagged one pulls it back to needs_review.
+            run_screening(listing)
         return Response(
             ListingReadSerializer(
                 listing, context=self.get_serializer_context()

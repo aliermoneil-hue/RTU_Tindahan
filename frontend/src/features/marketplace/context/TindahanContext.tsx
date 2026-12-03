@@ -4627,7 +4627,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           setDraft(blankDraft(isStaffUser))
           setDraftErrs({})
           setListStep(1)
-          toast('Listing saved. It is checked by RTU staff before buyers can see it.')
+          toast(
+            isStaffUser
+              ? 'Published to the Official RTU Store. It is live now.'
+              : 'Listing saved. It is checked by RTU staff before buyers can see it.',
+          )
           navigate('shop')
         } catch (err) {
           toast(

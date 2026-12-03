@@ -470,6 +470,112 @@ class ListingApiTests(APITestCase):
         self.assertEqual(listing.rejection_reason, "Prohibited item.")
 
 
+class StaffListingPublicationTests(APITestCase):
+    """What Office Staff and an administrator post is official and already live.
+
+    The client's own headers say "As RTU staff, what you post goes live right
+    away"; the server used to ignore that and queue the listing for approval,
+    and the marketplace then showed it as a campus seller's item because
+    `is_official` was never stamped.
+    """
+
+    def setUp(self):
+        self.category = Category.objects.create(name="Uniforms")
+        self.admin = make_user("admin@rtu.edu.ph", role=User.Role.ADMINISTRATOR)
+        self.staff = make_user("staff@rtu.edu.ph", role=User.Role.OFFICE_STAFF)
+        self.member = make_user("2024-111111@rtu.edu.ph")
+
+    def payload(self, **overrides):
+        data = {
+            "category": self.category.pk,
+            "title": "PE Uniform",
+            "description": "Official PE uniform, size medium.",
+            "listing_type": "product",
+            "condition": "new",
+            "price": "350.00",
+            "quantity": 2,
+            "meetup_place": "BAU Office",
+        }
+        data.update(overrides)
+        return data
+
+    def post_as(self, user, **overrides):
+        self.client.force_authenticate(user)
+        return self.client.post("/api/v1/listings/", self.payload(**overrides), format="json")
+
+    def test_an_administrator_post_is_live_at_once_and_official(self):
+        response = self.post_as(self.admin)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.json()["moderation_status"], "approved")
+        self.assertTrue(response.json()["is_official"])
+        listing = Listing.objects.get(slug=response.json()["slug"])
+        self.assertIsNotNone(listing.published_at)
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.APPROVED)
+
+    def test_office_staff_post_is_live_at_once_and_official(self):
+        response = self.post_as(self.staff)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()["is_official"])
+        self.assertEqual(response.json()["moderation_status"], "approved")
+
+    def test_the_administrators_listing_is_in_the_public_feed_without_approval(self):
+        self.post_as(self.admin)
+        self.client.force_authenticate(None)
+
+        feed = self.client.get("/api/v1/listings/?official=true")
+
+        self.assertEqual(feed.status_code, status.HTTP_200_OK)
+        self.assertEqual([row["title"] for row in feed.json()["results"]], ["PE Uniform"])
+        self.assertTrue(feed.json()["results"][0]["is_official"])
+
+    def test_a_members_post_still_waits_for_approval(self):
+        response = self.post_as(self.member)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(response.json()["is_official"])
+        self.assertNotEqual(response.json()["moderation_status"], "approved")
+
+    def test_publishing_by_staff_is_written_to_the_audit_log(self):
+        response = self.post_as(self.admin)
+
+        self.assertTrue(
+            AuditLog.objects.filter(action="publish official listing").exists()
+        )
+        self.assertEqual(response.json()["slug"], "pe-uniform")
+
+    def test_editing_an_official_listing_leaves_it_published(self):
+        self.post_as(self.staff)
+        listing = Listing.objects.get(title="PE Uniform")
+
+        self.client.force_authenticate(self.staff)
+        response = self.client.patch(
+            f"/api/v1/listings/{listing.slug}/",
+            {"description": "Official PE uniform, size medium, updated wording."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        listing.refresh_from_db()
+        self.assertEqual(listing.moderation_status, Listing.ModerationStatus.APPROVED)
+        self.assertTrue(listing.is_official)
+
+
+class InvalidTokenMessageTests(APITestCase):
+    """A token the server no longer knows reads as an ended session, not a bug."""
+
+    def test_a_deleted_token_says_to_sign_in_again(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Token not-a-real-token")
+
+        response = self.client.post("/api/v1/listings/", {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.json()["code"], "token_invalid")
+        self.assertIn("sign-in is no longer valid", response.json()["detail"])
+        self.assertNotEqual(response.json()["detail"], "Invalid token.")
+
+
 class CategoryApiTests(APITestCase):
     def test_public_category_list_hides_inactive_categories(self):
         Category.objects.create(name="Snacks")
