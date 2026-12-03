@@ -1032,15 +1032,36 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               return match?.apiListingId ? { ...line, apiListingId: match.apiListingId } : line
             })
             const linesChanged = lines.some((line, i) => line !== (order.lines || [])[i])
+            // The seller's handover photo lives on the server, so the buyer's
+            // local snapshot has to follow it too. Without this the order moved
+            // to For pickup/Completed but the proof card stayed empty until the
+            // buyer opened the app on another device.
+            const proofChanged =
+              order.proofPhoto !== mapped.proofPhoto ||
+              order.proofBy !== mapped.proofBy ||
+              order.proofAt !== mapped.proofAt
             if (
               order.status === status &&
               order.tab === tab &&
               order.stage === stage &&
-              !linesChanged
+              !linesChanged &&
+              !proofChanged
             )
               return order
             changed = true
-            return { ...order, status, tab, stage, lines }
+            return {
+              ...order,
+              status,
+              tab,
+              stage,
+              lines,
+              proofPhoto: mapped.proofPhoto,
+              proofBy: mapped.proofBy,
+              proofAt: mapped.proofAt,
+              proofRole: mapped.proofRole,
+              buyerContact: mapped.buyerContact,
+              sellerContact: mapped.sellerContact,
+            }
           })
           // Orders the server knows about but this browser never created (a
           // request sent from another device, or one that predates the local
