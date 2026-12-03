@@ -223,8 +223,6 @@ export function CartPage() {
     setCartMsg,
     cartAgree,
     setCartAgree,
-    cartPayment,
-    setCartPayment,
     cartErr,
     setCartErr,
     byId,
@@ -1176,7 +1174,7 @@ export function CartPage() {
             <div className="note">
               <Icon name="info" />
               <span>
-                Bring exact cash or agree on e-wallet in person after inspecting the item.
+                Bring exact cash and settle at the meet-up, after inspecting the item.
               </span>
             </div>
             {selectedCount === 0 ? (
@@ -1216,29 +1214,24 @@ export function CartPage() {
                 </div>
                 <div className="field summary-field">
                   <label className="summary-label">How will you pay?</label>
-                  <div className="summary-payment-group" role="radiogroup" aria-label="Payment method">
-                    {(
-                      [
-                        ['cash', 'Cash at the campus meet-up'],
-                        ['p2p', 'Transfer to the seller (GCash / Maya / bank)'],
-                      ] as const
-                    ).map(([value, label]) => (
-                      <label key={value} className="summary-payment-option">
-                        <input
-                          type="radio"
-                          name="cpay"
-                          className="summary-payment-input"
-                          value={value}
-                          checked={cartPayment === value}
-                          onChange={() => setCartPayment(value)}
-                        />
-                        <span>{label}</span>
-                      </label>
-                    ))}
+                  {/* Platform policy: cash only, agreed in person. No selector,
+                      because there is nothing to choose. */}
+                  <div className="summary-payment-group" aria-label="Payment method">
+                    <label className="summary-payment-option is-locked">
+                      <input
+                        type="radio"
+                        name="cpay"
+                        className="summary-payment-input"
+                        value="cash"
+                        checked
+                        readOnly
+                      />
+                      <span>Cash at the campus meet-up (only option)</span>
+                    </label>
                   </div>
                   <p className="summary-payment-note tiny muted">
-                    RTU Tindahan records this choice and nothing else. It never handles your money:
-                    cash changes hands at the meet-up, or you transfer to each other directly.
+                    Pay in cash when you meet on campus, after inspecting the item. RTU Tindahan
+                    never handles your money and does not accept online transfers.
                   </p>
                 </div>
                 <label className="summary-agree-label">
@@ -1463,7 +1456,7 @@ export function CartPage() {
                     <div className="note">
                       <Icon name="info" />
                       <span>
-                        Bring exact cash or agree on e-wallet in person after inspecting the item.
+                        Bring exact cash and settle at the meet-up, after inspecting the item.
                       </span>
                     </div>
                     {selectedCount === 0 ? (

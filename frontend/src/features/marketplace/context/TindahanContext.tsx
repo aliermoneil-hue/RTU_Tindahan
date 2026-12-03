@@ -1595,11 +1595,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
   // Cart UI state
   const [cartStep, setCartStep] = useState<1 | 2 | 3>(1)
-  // OT-06: cash at the meet-up, or a transfer between the two students. The
-  // platform records the choice and never touches the money.
+  // Platform policy: cash at the meet-up, nothing else. The state stays so the
+  // stored payload keeps a `cash` method; there is no other value to choose.
   const [cartPayment, setCartPayment] = useState<'cash' | 'p2p'>('cash')
   const [cartMsg, setCartMsg] = useState(
-    'Hi! I will be at the pickup spot a few minutes early. Please confirm your preferred payment method after accepting.',
+    'Hi! I will be at the pickup spot a few minutes early. I will pay in cash when we meet.',
   )
   const [cartAgree, setCartAgree] = useState(false)
   const [cartErr, setCartErr] = useState('')
@@ -3187,7 +3187,9 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             meetupPlace: items[0].c.place || items[0].p.when,
             meetupTime: items[0].c.time || '',
             note: (cartMsg || '').trim(),
-            paymentMethod: cartPayment,
+            // Cash only, on the platform's terms: the buyer never picks a
+            // method, so the payload always says cash.
+            paymentMethod: 'cash',
           })
           bySeller[owner] = order.reference
 

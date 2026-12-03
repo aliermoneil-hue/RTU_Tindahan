@@ -1211,6 +1211,14 @@
   line-height: 1.35;
 }
 
+/* The single, policy-fixed option: shown checked, not offered as a choice. */
+.summary-payment-option.is-locked {
+  cursor: default;
+}
+.summary-payment-option.is-locked .summary-payment-input {
+  pointer-events: none;
+}
+
 /* Radio inputs */
 .summary-payment-input {
   width: 16px;

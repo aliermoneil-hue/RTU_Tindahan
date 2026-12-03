@@ -146,12 +146,18 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
         target.status_note = note
         target.status_changed_at = timezone.now()
         target.status_changed_by = request.user
+        # A suspension applied from a message report also flips is_active, and
+        # DRF refuses an inactive account at the door ("User inactive or
+        # deleted"). Restoring must undo that, or the member is welcomed back
+        # and still cannot sign in.
+        target.is_active = new_status == User.Status.ACTIVE
         target.save(
             update_fields=[
                 "status",
                 "status_note",
                 "status_changed_at",
                 "status_changed_by",
+                "is_active",
             ]
         )
 

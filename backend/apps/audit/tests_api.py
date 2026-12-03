@@ -112,6 +112,20 @@ class AdminUsersApiTests(APITestCase):
         self.target.refresh_from_db()
         self.assertEqual(self.target.status, User.Status.ACTIVE)
 
+    def test_restoring_a_user_suspended_from_a_message_report_lets_them_back_in(self):
+        # A conversation-report suspension flips is_active as well as status;
+        # the restore path has to undo both or the account cannot authenticate.
+        self.target.status = User.Status.SUSPENDED
+        self.target.is_active = False
+        self.target.save(update_fields=["status", "is_active"])
+
+        response = self.set_status(self.target, "active")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.status, User.Status.ACTIVE)
+        self.assertTrue(self.target.is_active)
+
     def test_suspending_ends_the_session_hides_listings_and_audits(self):
         old_token = self.target_token.key
         response = self.set_status(

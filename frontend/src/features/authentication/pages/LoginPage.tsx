@@ -288,7 +288,7 @@ export function LoginPage() {
                 <Icon name="pin" size="sm" /> Campus meetups only
               </span>
               <span className="row" style={{ gap: 6 }}>
-                <Icon name="bag" size="sm" /> Cash or e-wallet
+                <Icon name="bag" size="sm" /> Cash on meetup
               </span>
             </div>
           </div>
