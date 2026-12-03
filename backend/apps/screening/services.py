@@ -346,10 +346,19 @@ def needs_a_human(result) -> bool:
 
     A rejection is in this set on purpose. The AI is never the final authority,
     so its strongest negative answer still waits for a moderator to confirm it.
+
+    The floor is different for conversation: a forum post or comment is short
+    small talk, and a clean read that is merely unsure between "ordinary" and
+    "vague" is not a reason to hold it. Its lower bar is in settings.
     """
-    if result.verdict == ScreeningResult.Verdict.CLEAN:
-        return result.confidence is not None and result.confidence < confidence_floor()
-    return True
+    if result.verdict != ScreeningResult.Verdict.CLEAN:
+        return True
+    if result.confidence is None:
+        return False
+    floor = confidence_floor()
+    if result.post_id or result.comment_id:
+        floor = float(getattr(settings, "SCREENING_POST_CONFIDENCE_FLOOR", 0.55))
+    return result.confidence < floor
 
 
 def run_screening(listing) -> ScreeningResult:

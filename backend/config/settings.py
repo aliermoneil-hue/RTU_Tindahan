@@ -429,11 +429,27 @@ SCREENING_ML_ARTIFACT = Path(
 # P(non_compliant) at or above this is a rejection (held for a moderator).
 SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.65"))
 # Below it, this much P(non_compliant) is still enough to hold the item.
-SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.10"))
+# 0.10 was a tenth of a three-class model's mass — noise — and benign content
+# scored 0.24-0.27 was being queued. 0.15 is the bar the retrained model's
+# out-of-fold probabilities support: it cuts benign holds from 78 to 56 on the
+# 465-row set while still approving only 1 prohibited row by mistake.
+SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.15"))
 # A borderline answer holds the item at this confidence.
 SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.40"))
+# Posts and comments are chat, not offers. `borderline` ("vague listing") must
+# not hold "hello po", so a forum item is held on prohibited evidence only,
+# and above listing noise. Scam patterns still reach the rule floor.
+SCREENING_ML_POST_REVIEW_NC_AT = float(
+    os.getenv("SCREENING_ML_POST_REVIEW_NC_AT", "0.35")
+)
+# AI-12's floor. A listing is commerce and keeps the stricter 0.70; a post or
+# comment may publish on a clean read from 0.55, because a short greeting
+# gives any three-class model less to be sure about.
+SCREENING_POST_CONFIDENCE_FLOOR = float(
+    os.getenv("SCREENING_POST_CONFIDENCE_FLOOR", "0.55")
+)
 # Photo text gets its own review bar, measured rather than borrowed. Words read
-# off a receipt are fragmentary, so the listing-text bar (0.15) put clean menus
+# off a receipt are fragmentary, so the listing-text bar (0.20) put clean menus
 # in the queue: on a 20-sample pass, clean photo text reached P(nc) 0.296 while
 # every prohibited screenshot that the term list did not already catch scored
 # 0.805 or higher. 0.45 sits between them with margin on both sides; a scam

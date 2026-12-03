@@ -402,6 +402,60 @@ class LocalModelProviderTests(TestCase):
 
         self.assertEqual(verdict.verdict, "rejected", verdict.raw)
 
+    def test_campus_greetings_are_not_held_as_posts(self):
+        # Everyday Taglish small talk used to reach the queue: the model had
+        # never read a greeting, so it answered "uncertain" and the floor held
+        # the post. These are the phrases the campus actually types.
+        provider = LocalModelProvider()
+        for text in (
+            "hello po",
+            "Kamusta po kayo",
+            "Hi everyone",
+            "Magandang umaga po sa lahat",
+            "Salamat po",
+            "Tanong lang po",
+            "san po makikita",
+        ):
+            with self.subTest(text=text):
+                verdict = provider.screen(
+                    TextSubject(title="", description=text, kind="post")
+                )
+                self.assertEqual(verdict.verdict, "clean", (text, verdict.raw))
+
+    def test_vagueness_holds_a_listing_but_not_a_post(self):
+        # "Try lang" hides no price because there is nothing for sale; the same
+        # words on a listing are the vague-listing signal the queue reviews.
+        provider = LocalModelProvider()
+        post = provider.screen(TextSubject(title="", description="Try lang HAHAHA", kind="post"))
+        listing = provider.screen(
+            TextSubject(title="", description="Try lang HAHAHA", kind="listing")
+        )
+
+        self.assertEqual(post.verdict, "clean", post.raw)
+        self.assertEqual(listing.verdict, "flagged", listing.raw)
+
+    def test_a_prohibited_item_named_in_a_post_is_still_held(self):
+        # Posts skip the listing-only signals (price, links, pay-first), but a
+        # banned item named outright is not a judgement call.
+        verdict = LocalModelProvider().screen(
+            TextSubject(title="", description="Selling vape pods, mint flavor", kind="post")
+        )
+
+        self.assertEqual(verdict.verdict, "rejected", verdict.raw)
+
+    def test_a_clean_post_publishes_below_the_listing_confidence_floor(self):
+        from apps.screening.models import ScreeningResult
+        from apps.screening.services import needs_a_human
+
+        verdict = ScreeningResult(verdict="clean", confidence=0.6)
+        self.assertTrue(needs_a_human(verdict))  # a listing waits
+
+        verdict.post_id = 12
+        self.assertFalse(needs_a_human(verdict))  # a post does not
+
+        verdict.comment_id = 8
+        self.assertFalse(needs_a_human(verdict))
+
     def test_a_pay_first_screenshot_is_held_by_the_rule_floor(self):
         provider = LocalModelProvider()
         verdict = provider.screen(

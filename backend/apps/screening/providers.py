@@ -483,6 +483,7 @@ class LocalModelProvider:
         review_nc_at=None,
         review_bl_at=None,
         photo_review_at=None,
+        post_review_at=None,
         rules_floor=None,
     ):
         self.path = Path(artifact or getattr(settings, "SCREENING_ML_ARTIFACT", ""))
@@ -491,6 +492,12 @@ class LocalModelProvider:
         self.review_bl_at = _setting(review_bl_at, "SCREENING_ML_REVIEW_BL_AT", 0.50)
         self.photo_review_at = _setting(
             photo_review_at, "SCREENING_ML_PHOTO_REVIEW_NC_AT", 0.45
+        )
+        # A post or a comment is chat, not an offer: the `borderline` class means
+        # "vague listing — no price, PM lang", which reads on "hello po" too. A
+        # post is held on prohibited evidence only, at a bar above listing noise.
+        self.post_review_at = _setting(
+            post_review_at, "SCREENING_ML_POST_REVIEW_NC_AT", 0.35
         )
         self.rules_floor = (
             bool(getattr(settings, "SCREENING_ML_RULES_FLOOR", True))
@@ -542,6 +549,18 @@ class LocalModelProvider:
             if p_non_compliant >= self.reject_at:
                 verdict = "rejected"
             elif p_non_compliant >= self.photo_review_at:
+                verdict = "flagged"
+            else:
+                verdict = "clean"
+        elif subject.kind in {"post", "comment"}:
+            # Forum words are conversation. "PM lang" is a listing that hides
+            # its price; "hello po" is a member saying hello, and the same
+            # `borderline` answer must not hold it. A prohibited reading still
+            # holds, at a bar above listing noise, and the rule floor still
+            # catches a banned item named outright.
+            if p_non_compliant >= self.reject_at:
+                verdict = "rejected"
+            elif p_non_compliant >= self.post_review_at:
                 verdict = "flagged"
             else:
                 verdict = "clean"
