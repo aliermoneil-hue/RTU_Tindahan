@@ -4653,12 +4653,22 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     const formattedWin = winText(sMin, eMin)
     const svc = draft.type === 'service'
     const validImages = draft.images.filter((id) => imgSrc(id)).slice(0, IMG_RULES.listing)
-    // Sizes and their stock, in the shape the API stores.
+    // Sizes and their stock, in the shape the API stores. The first attribute
+    // is not necessarily the one the seller filled in — a draft starts with
+    // Color / Size / Style rows, and typing into "Size" must not be dropped.
+    const usedAttrs = draft.vAttrs
+      .map((a) => ({ name: String(a.name || '').trim(), opts: a.opts }))
+      .filter((a) => a.name && a.opts.length > 0)
+    const variantName = (row: { opts: Record<string, string> }) =>
+      usedAttrs
+        .map((a) => String(row.opts[a.name] ?? '').trim())
+        .filter(Boolean)
+        .join(' / ')
     const variationRows: { name: string; stock: number; price: number | null }[] =
       !svc && draft.vOn
         ? draft.vRows
             .map((row) => ({
-              name: (row.opts[draft.vAttrs[0]?.name] ?? '').trim(),
+              name: variantName(row),
               stock: Math.max(0, Math.floor(Number(row.qty) || 0)),
               price:
                 String(row.price).trim() !== '' && Number(row.price) > 0
@@ -4666,6 +4676,9 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
                   : null,
             }))
             .filter((v) => v.name !== '')
+            .filter(
+              (v, i, all) => all.findIndex((x) => x.name === v.name) === i,
+            )
         : []
 
     // An existing API listing belongs to Django as well: a local-only edit
