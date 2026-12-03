@@ -284,7 +284,33 @@ export function subOf(p?: PrototypeProduct | null): string {
 }
 
 export const hasVars = (p?: PrototypeProduct | null): boolean =>
-  !!(p && p.vars && Array.isArray(p.vars.rows) && p.vars.rows.length > 0)
+  !!(
+    p &&
+    p.vars &&
+    Array.isArray(p.vars.attrs) &&
+    p.vars.attrs.some(
+      (attr) =>
+        typeof attr?.name === 'string' &&
+        attr.name.trim() !== '' &&
+        Array.isArray(attr.opts) &&
+        attr.opts.length > 0,
+    ) &&
+    Array.isArray(p.vars.rows) &&
+    p.vars.rows.length > 0
+  )
+
+export function clearVariationDraft(draft: ListingDraft): ListingDraft {
+  return {
+    ...draft,
+    vOn: false,
+    vAttrs: [
+      { name: 'Color', opts: [] },
+      { name: 'Size', opts: [] },
+      { name: 'Style', opts: [] },
+    ],
+    vRows: [],
+  }
+}
 
 export function varLabel(p: PrototypeProduct, row?: { opts: Record<string, string> } | null): string {
   if (!row) return ''

@@ -13,6 +13,7 @@ import {
   SVC_TYPES,
   SVC_UNITS,
   VAR_LIMITS,
+  clearVariationDraft,
   cleanDays,
   timeError,
   toMin,
@@ -779,8 +780,9 @@ export function CreateListingPage() {
                       onChange={(e) => {
                         const checked = e.target.checked
                         setDraft((prev) => {
-                          const next = { ...prev, vOn: checked }
-                          if (checked) next.vRows = vSyncRows(next)
+                          if (!checked) return clearVariationDraft(prev)
+                          const next = { ...prev, vOn: true }
+                          next.vRows = vSyncRows(next)
                           return next
                         })
                         setDraftErrs((prev) => ({ ...prev, vars: '', qty: '' }))

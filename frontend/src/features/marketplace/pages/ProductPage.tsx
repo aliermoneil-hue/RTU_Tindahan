@@ -231,7 +231,9 @@ export function ProductPage() {
   const isOwnListing = Boolean(p.owner && currentAccount && p.owner === currentAccount.email)
 
   const [place, win] = (p.when || '').split(',').map((s: string) => s.trim())
-  const hasVariations = Boolean(p.vars)
+  // A stale `{ vars: ... }` object from an old draft is not a variation
+  // configuration. Only populated, structurally valid options require a choice.
+  const hasVariations = hasVars(p)
 
   const unitPr =
     chosenVar && chosenVar.price != null ? chosenVar.price : p.price

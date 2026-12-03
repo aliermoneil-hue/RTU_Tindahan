@@ -164,6 +164,7 @@ import {
   TX_FLOW,
   TX_NOTE,
   blankDraft,
+  clearVariationDraft,
   cleanDays,
   findVar,
   hash,
@@ -1787,13 +1788,14 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     if (acct?.draft) {
       try {
         const parsed = JSON.parse(acct.draft) as Partial<ListingDraft>
-        setDraft({
+        const loaded = {
           ...blankDraft(),
           ...parsed,
           days: cleanDays(parsed.days),
           images: Array.isArray(parsed.images) ? parsed.images : [],
           editLid: null,
-        })
+        }
+        setDraft(loaded.vOn ? loaded : clearVariationDraft(loaded))
       } catch {
         setDraft(blankDraft(isStaffUser, acct?.windows))
       }
@@ -4438,7 +4440,8 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       toast('Changes are saved when you press Save changes on the last step.')
       return
     }
-    const serialized = JSON.stringify({ ...draft, editLid: null })
+    const savedDraft = draft.vOn ? draft : clearVariationDraft(draft)
+    const serialized = JSON.stringify({ ...savedDraft, editLid: null })
     setDb((prev) => ({
       ...prev,
       accounts: prev.accounts.map((a) =>
