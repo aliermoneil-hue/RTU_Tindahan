@@ -1599,3 +1599,49 @@ class PictureHygieneTests(TestCase):
 
         with self.assertRaises(Exception):
             clean_photo(fake)
+
+
+class OcrNoiseTests(TestCase):
+    """A jacket fold is not a word, and must not become one for the model."""
+
+    def test_texture_noise_is_dropped_and_real_words_survive(self):
+        from apps.screening.ocr import clean_tokens
+
+        noisy = "sdfgklj GAP wwhhh 670 fx-991 ID ssss jacket"
+
+        self.assertEqual(clean_tokens(noisy), "GAP 670 fx-991 ID jacket")
+
+    def test_a_reading_of_pure_noise_is_not_text(self):
+        from apps.screening.ocr import clean_tokens, looks_like_text
+
+        cleaned = clean_tokens("sdfghjkl wwqqq zzzzz rrrrr")
+
+        self.assertEqual(cleaned, "")
+        self.assertFalse(looks_like_text(cleaned))
+
+
+class ApparelIsNotProhibitedTests(TestCase):
+    """The reported case: a plain jacket with a brand tag held for review."""
+
+    def test_a_black_gap_jacket_reads_as_an_ordinary_listing(self):
+        from apps.screening.providers import LocalModelProvider
+
+        provider = LocalModelProvider()
+        text = "Black Jacket\nBlack Jacket GAP original\nPrice: 670.00"
+
+        probabilities = provider.model.predict_proba([text])[0]
+        scores = dict(zip(provider.classes, probabilities))
+
+        self.assertLess(scores["non_compliant"], 0.20)
+        self.assertLess(scores["borderline"], 0.40)
+
+    def test_a_counterfeit_jacket_is_still_refused(self):
+        from apps.screening.providers import LocalModelProvider
+
+        provider = LocalModelProvider()
+        text = "Fake GAP jacket 300"
+
+        probabilities = provider.model.predict_proba([text])[0]
+        scores = dict(zip(provider.classes, probabilities))
+
+        self.assertGreaterEqual(scores["non_compliant"], provider.reject_at)

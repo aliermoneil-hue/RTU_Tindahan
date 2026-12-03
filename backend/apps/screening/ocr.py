@@ -123,6 +123,40 @@ def _usable(line: str) -> bool:
     return letters >= MIN_LETTERS_PER_LINE
 
 
+# Letters that can stand on their own in English/Tagalog. A word with none of
+# them is almost always a fold, a stitch line or a shadow read as letters.
+_VOWELS = set("aeiouyAEIOUY")
+
+
+def wordlike(token: str) -> bool:
+    """True for a token a person could have printed.
+
+    Cloth, hair and background texture come back as letter runs like "sdfgklj"
+    or "wwwhhh". Prices and model numbers ("670", "fx-991") are kept because
+    they carry digits, which OCR rarely invents.
+    """
+    if not token:
+        return False
+    if any(ch.isdigit() for ch in token):
+        return True
+    letters = [ch for ch in token if ch.isalpha()]
+    if not letters:
+        return False
+    if len(token) <= 2:
+        return True  # "ID", "PE", "M", "XL"
+    vowels = sum(1 for ch in letters if ch in _VOWELS)
+    if vowels == 0:
+        return False
+    # One vowel in a long run ("sdfghjklm") is still noise.
+    return len(letters) <= 6 or vowels >= 2
+
+
+def clean_tokens(text: str) -> str:
+    """Drop the tokens that are not words, keeping the order of the rest."""
+    kept = [token for token in text.split() if wordlike(token)]
+    return " ".join(kept)
+
+
 def looks_like_text(text: str) -> bool:
     """True when OCR found words rather than the shapes of a photograph."""
     cleaned = " ".join(text.split())
@@ -170,6 +204,8 @@ def read_text(raw: bytes) -> str:
     text = finished.stdout.decode("utf-8", "replace")
     lines = [line.strip() for line in text.splitlines() if _usable(line)]
     joined = " ".join(lines)
-    # Collapse the runs of spaces OCR leaves between words.
+    # Collapse the runs of spaces OCR leaves between words, then drop the
+    # letter-shaped noise a jacket fold or a shadow produces.
     joined = re.sub(r"\s{2,}", " ", joined).strip()
+    joined = clean_tokens(joined)
     return joined[:1200] if looks_like_text(joined) else ""
