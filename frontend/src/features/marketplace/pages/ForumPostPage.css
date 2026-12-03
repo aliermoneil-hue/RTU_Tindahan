@@ -20,7 +20,9 @@
 .fimgs.n1.full .fimg img {
   width: auto;
   max-width: 100%;
-  margin: 0;
+  /* Centre the picture in its media frame. The frame is a flex row, but the
+     side margins keep it centred even if that rule is ever lost. */
+  margin-inline: auto;
 }
 .cthread {
   margin-top: 8px;

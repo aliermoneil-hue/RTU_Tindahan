@@ -8,6 +8,12 @@ import { useTindahan } from '../context/TindahanContext'
 import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
 import type { ForumComment, ForumPost } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
+// The post card is the same card the feed renders: .fpost-top, .fpost-foot,
+// .fact-*, .freact-* and the .fimgs/.fimg media frame all live in the feed's
+// stylesheet. Pages load on demand, so opening /#/post directly (a reload of a
+// shared link) used to arrive without that stylesheet and the card fell back to
+// the legacy prototype rules: full-width, stacked actions, image flush left.
+import './ForumPage.css'
 import './ForumPostPage.css'
 
 function postTitle(f: ForumPost): string {
