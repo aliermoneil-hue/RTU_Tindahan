@@ -22,3 +22,111 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   EVIDENCE: the photos a report or a screening hold is about
+   ========================================================================== */
+
+.frthumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.frthumb {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  cursor: zoom-in;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.frthumb:hover,
+.frthumb:focus-visible {
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.frthumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.frviewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: rgba(12, 14, 18, 0.82);
+}
+
+.frviewer img {
+  max-width: min(92vw, 1100px);
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.frviewer-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.frviewer-close:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.frviewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 56px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.frviewer-nav:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.frviewer-nav.prev { left: 16px; }
+.frviewer-nav.next { right: 16px; }
+
+.frviewer-count {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 999px;
+  padding: 3px 10px;
+}

@@ -376,6 +376,8 @@ export interface ForumReport {
     title: string
     text: string
     imgs: number
+    /** Photos on the reported post or listing, for the moderator's eye. */
+    images?: string[]
   }
   ts: string
   /** RM-02: the three the SRS names; the outcome lives in `resolution`. */

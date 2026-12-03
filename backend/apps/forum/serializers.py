@@ -507,6 +507,9 @@ class ForumReportSerializer(serializers.ModelSerializer):
     reported_user = serializers.SerializerMethodField()
     review = serializers.SerializerMethodField()
     target_name = serializers.SerializerMethodField()
+    # A report is a decision about a picture as often as about words: the
+    # moderator should see the evidence on the card, not have to open it.
+    snapshot_images = serializers.SerializerMethodField()
     # RM-06: staff open a member's history from the row, so the row needs the
     # address of the member it is about. It is the reported member's, never the
     # reporter's, and it is withheld from everyone who is not staff (RM-07).
@@ -530,6 +533,7 @@ class ForumReportSerializer(serializers.ModelSerializer):
             "details",
             "snapshot_title",
             "snapshot_text",
+            "snapshot_images",
             "status",
             # RM-02/RM-04: how a resolved report ended, so "Resolved" can say
             # whether anything was done without a fourth status.
@@ -546,6 +550,25 @@ class ForumReportSerializer(serializers.ModelSerializer):
 
     def get_reporter_name(self, obj):
         return short_name(obj.reporter)
+
+    def get_snapshot_images(self, obj):
+        """The pictures the report is about, or nothing when there are none.
+
+        A reported post keeps its photos on the post; a reported listing keeps
+        them on the listing. Both go through the same signing rules as the
+        public payload, so a held post's pictures stay reachable to staff.
+        """
+        request = self.context.get("request")
+        if obj.type == ForumReport.Type.POST and obj.post_id:
+            return image_urls(obj.post.images, request, obj.post)
+        if obj.type == ForumReport.Type.LISTING and obj.listing_id:
+            from apps.catalog.serializers import ListingPhotoSerializer
+
+            photos = ListingPhotoSerializer(
+                obj.listing.photos.all(), many=True, context=self.context
+            ).data
+            return [photo["url"] for photo in photos]
+        return []
 
     def get_order(self, obj):
         return obj.order.reference if obj.order_id else None

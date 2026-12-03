@@ -94,6 +94,8 @@ export interface ApiForumReport {
   details: string
   snapshot_title: string
   snapshot_text: string
+  /** Photos on the reported post or listing, signed when it is not public. */
+  snapshot_images?: string[]
   /** RM-02: three statuses; the outcome rides in `resolution`. */
   status: 'received' | 'under_review' | 'resolved'
   resolution?: '' | 'actioned' | 'dismissed'
@@ -362,7 +364,8 @@ export function forumReportFromApi(row: ApiForumReport, viewerEmail: string): Fo
     snap: {
       title: row.snapshot_title,
       text: row.snapshot_text,
-      imgs: 0,
+      imgs: (row.snapshot_images || []).length,
+      images: row.snapshot_images || [],
     },
     ts: row.created_at,
     status: row.status,

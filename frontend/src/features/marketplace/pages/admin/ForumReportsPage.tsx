@@ -14,6 +14,38 @@ const FR_TABS: ['received' | 'under_review' | 'resolved' | 'all', string][] = [
   ['all', 'All'],
 ]
 
+/**
+ * The pictures a report or a hold is about, on the card itself.
+ *
+ * A moderator deciding "prohibited item or not?" from a sentence of OCR
+ * reason text is guessing; the photo is the evidence. Each thumbnail opens
+ * the full picture in place, so nothing has to be opened in another tab.
+ */
+function EvidenceThumbs({
+  images,
+  onOpen,
+}: {
+  images: string[]
+  onOpen: (images: string[], index: number) => void
+}) {
+  if (!images.length) return null
+  return (
+    <div className="frthumbs" aria-label={`${images.length} attached photo${images.length === 1 ? '' : 's'}`}>
+      {images.map((src, i) => (
+        <button
+          key={`${src}-${i}`}
+          type="button"
+          className="frthumb"
+          onClick={() => onOpen(images, i)}
+          aria-label={`Photo ${i + 1} of ${images.length}`}
+        >
+          <img src={src} alt="" loading="lazy" decoding="async" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function postTitle(f: ForumPost): string {
   const t = String(f.title || '').trim()
   if (t) return t
@@ -116,6 +148,23 @@ export function ForumReportsPage() {
 
   const [frTab, setFrTab] = useState<'received' | 'under_review' | 'resolved' | 'all'>('received')
   const [historyFor, setHistoryFor] = useState<string | null>(null)
+  const [viewer, setViewer] = useState<{ images: string[]; index: number } | null>(null)
+
+  // Escape closes the photo, as it does everywhere else in the app.
+  useEffect(() => {
+    if (!viewer) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setViewer(null)
+      if (e.key === 'ArrowRight') {
+        setViewer((v) => (v ? { ...v, index: Math.min(v.index + 1, v.images.length - 1) } : v))
+      }
+      if (e.key === 'ArrowLeft') {
+        setViewer((v) => (v ? { ...v, index: Math.max(v.index - 1, 0) } : v))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [viewer])
 
   if (!isStaffUser) {
     return (
@@ -205,6 +254,7 @@ export function ForumReportsPage() {
                   {f.screening.reasons.join(' ')}
                 </p>
               ) : null}
+              <EvidenceThumbs images={f.imgs || []} onOpen={(imgs, i) => setViewer({ images: imgs, index: i })} />
             </div>
           ))}
         </section>
@@ -341,11 +391,16 @@ export function ForumReportsPage() {
                 >
                   {String(text || '').slice(0, 400) || <i>No text</i>}
                 </div>
-                {r.snap.imgs > 0 && (
+                {r.snap.images?.length ? (
+                  <EvidenceThumbs
+                    images={r.snap.images}
+                    onOpen={(imgs, i) => setViewer({ images: imgs, index: i })}
+                  />
+                ) : r.snap.imgs > 0 ? (
                   <div className="tiny muted">
                     {r.snap.imgs} photo{r.snap.imgs === 1 ? '' : 's'} attached
                   </div>
-                )}
+                ) : null}
               </div>
 
               <div className="frmeta">
@@ -533,6 +588,56 @@ export function ForumReportsPage() {
           <p className="small muted">No moderation actions yet.</p>
         )}
       </section>
+
+      {viewer ? (
+        <div
+          className="frviewer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Attached photo"
+          onClick={() => setViewer(null)}
+        >
+          <button type="button" className="frviewer-close" aria-label="Close photo" onClick={() => setViewer(null)}>
+            ×
+          </button>
+          {viewer.images.length > 1 ? (
+            <>
+              <button
+                type="button"
+                className="frviewer-nav prev"
+                aria-label="Previous photo"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setViewer((v) => (v ? { ...v, index: (v.index - 1 + v.images.length) % v.images.length } : v))
+                }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="frviewer-nav next"
+                aria-label="Next photo"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setViewer((v) => (v ? { ...v, index: (v.index + 1) % v.images.length } : v))
+                }}
+              >
+                ›
+              </button>
+            </>
+          ) : null}
+          <img
+            src={viewer.images[viewer.index]}
+            alt=""
+            onClick={(e) => e.stopPropagation()}
+          />
+          {viewer.images.length > 1 ? (
+            <span className="frviewer-count">
+              {viewer.index + 1} / {viewer.images.length}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

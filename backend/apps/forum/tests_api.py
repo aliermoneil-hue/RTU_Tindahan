@@ -2,6 +2,7 @@
 
 import base64
 import shutil
+from django.core.files.uploadedfile import SimpleUploadedFile
 import tempfile
 from decimal import Decimal
 
@@ -13,7 +14,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
-from apps.catalog.models import Category, Listing
+from apps.catalog.models import Category, Listing, ListingPhoto
 from apps.orders.models import Order
 
 from .models import ForumComment, ForumPost, ForumReaction, ForumReport
@@ -403,6 +404,26 @@ class ForumApiTests(APITestCase):
 
         self.client.force_authenticate(self.moderator)
         self.assertEqual(len(rows(self.client.get("/api/v1/forum/reports/"))), 1)
+
+    def test_a_report_carries_the_photos_of_the_post_it_is_about(self):
+        # A moderator judging "prohibited item or not?" needs to see the photo,
+        # not just the reporter's sentence about it.
+        post_id = self.post(images=[pixel_data_url()]).json()["id"]
+
+        self.client.force_authenticate(self.other)
+        report = self.client.post(
+            "/api/v1/forum/reports/",
+            {"type": "post", "post": post_id, "reason": "Illegal or prohibited item"},
+            format="json",
+        )
+        self.assertEqual(report.status_code, status.HTTP_201_CREATED, report.json())
+
+        self.client.force_authenticate(self.moderator)
+        row = rows(self.client.get("/api/v1/forum/reports/"))[0]
+        self.assertEqual(len(row["snapshot_images"]), 1)
+        self.assertIn("/media/", row["snapshot_images"][0])
+        # A plain text report keeps an empty list rather than inventing one.
+        self.assertEqual(row["snapshot_images"], report.json()["snapshot_images"])
 
     def test_you_cannot_report_your_own_content(self):
         post_id = self.post().json()["id"]
@@ -1228,6 +1249,25 @@ class ListingAndUserReportTests(APITestCase):
         self.assertEqual(body["listing"], self.listing.slug)
         self.assertEqual(body["snapshot_title"], "Thesis editing service")
         self.assertIn("rewrite your thesis", body["snapshot_text"])
+
+    def test_a_reported_listing_shows_its_photos_to_the_moderator(self):
+        ListingPhoto.objects.create(
+            listing=self.listing,
+            image=SimpleUploadedFile("thesis.png", b"\x89PNG\r\n\x1a\n", content_type="image/png"),
+            sort_order=0,
+        )
+
+        response = self.report(
+            type="listing",
+            listing=self.listing.slug,
+            reason="Academic cheating",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+        self.client.force_authenticate(self.moderator)
+        row = rows(self.client.get("/api/v1/forum/reports/"))[0]
+        self.assertEqual(len(row["snapshot_images"]), 1)
+        self.assertIn("/media/", row["snapshot_images"][0])
 
     def test_a_seller_cannot_report_their_own_listing(self):
         self.client.force_authenticate(self.seller)
