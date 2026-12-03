@@ -478,7 +478,11 @@ useEffect(() => {
     return resolved
   })()
 
-  const totalListingsCount = resolvedStudentListings.length
+  // The staff tab lists Official Store products only, so its badge counts
+  // those; a student's tab counts their own listings.
+  const totalListingsCount = isStaffUser
+    ? db.official.length
+    : resolvedStudentListings.length
   const views = resolvedStudentListings.reduce((a, l) => a + l.views, 0)
   const reqs = resolvedStudentListings.reduce((a, l) => a + l.req, 0)
   const rate = views ? Math.round((reqs / views) * 100) + '%' : '0%'
@@ -2125,13 +2129,14 @@ useEffect(() => {
             </>
           )}
 
-          {/* Standard Listings table (for students, or any additional services posted by staff) */}
-          {(!isStaffUser ||
-            sellerList.some((l) => !db.official.some((o) => o.id === l.lid))) && (
+          {/* Students manage their own listings here. Staff do not: this tab
+              is the Official Store catalogue, and mounting the seller table
+              under it duplicated rows (and made the badge disagree with it). */}
+          {!isStaffUser && (
             <div className="card stack shop-prod-card">
               <div className="shop-prod-bar">
                 <div className="shop-prod-title">
-                  <b>{isStaffUser ? 'Your services & other listings' : 'Your listings'}</b>
+                  <b>Your listings</b>
                   <p className="small muted">
                     Products and services you have posted. Edit details, pause or remove an item at
                     any time.
