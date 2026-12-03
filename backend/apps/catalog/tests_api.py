@@ -483,6 +483,7 @@ class StaffListingPublicationTests(APITestCase):
         self.category = Category.objects.create(name="Uniforms")
         self.admin = make_user("admin@rtu.edu.ph", role=User.Role.ADMINISTRATOR)
         self.staff = make_user("staff@rtu.edu.ph", role=User.Role.OFFICE_STAFF)
+        self.moderator = make_user("moderator@rtu.edu.ph", role=User.Role.MODERATOR)
         self.member = make_user("2024-111111@rtu.edu.ph")
 
     def payload(self, **overrides):
@@ -519,6 +520,13 @@ class StaffListingPublicationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertTrue(response.json()["is_official"])
         self.assertEqual(response.json()["moderation_status"], "approved")
+
+    def test_a_moderators_own_post_is_live_but_not_official(self):
+        response = self.post_as(self.moderator)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.json()["moderation_status"], "approved")
+        self.assertFalse(response.json()["is_official"])
 
     def test_the_administrators_listing_is_in_the_public_feed_without_approval(self):
         self.post_as(self.admin)

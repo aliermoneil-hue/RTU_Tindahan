@@ -404,23 +404,24 @@ class ListingViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         listing = serializer.save()
-        if request.user.is_office_staff:
-            # BR-04 with the store's own workflow: what Office Staff (and an
-            # administrator) posts IS official store stock. It is published
-            # immediately — a staff member does not queue behind their own
-            # moderation queue — and it is stamped `is_official` so the
-            # marketplace shows it as the Official RTU Store rather than
-            # guessing from the seller's role on the client.
-            listing.is_official = True
-            listing.save(update_fields=["is_official", "updated_at"])
+        if request.user.is_moderator or request.user.is_office_staff:
+            # The staff sell screen says "what you post goes live right away",
+            # and that is true for every staff role. Officialness is narrower:
+            # only Office Staff (and an administrator) publish Official Store
+            # stock, so a moderator's own item is a live campus-seller listing.
+            if request.user.is_office_staff:
+                listing.is_official = True
+                listing.save(update_fields=["is_official", "updated_at"])
             listing.approve()
             record(
                 request.user,
-                "publish official listing",
+                "publish official listing"
+                if listing.is_official
+                else "publish staff listing",
                 target_type="listing",
                 target_id=listing.slug,
                 target_name=listing.title,
-                note="Posted by office staff; published without approval.",
+                note="Posted by staff; published without approval.",
             )
         else:
             # AI-01: every new listing is screened before anyone can see it. A
@@ -448,10 +449,9 @@ class ListingViewSet(viewsets.ModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        if listing.is_official and request.user.is_office_staff:
-            # An official listing a staff member edits stays published: the
-            # moderation queue is for members' submissions, not for the office's
-            # own stock.
+        if request.user.is_moderator or request.user.is_office_staff:
+            # A staff member's own listing stays live after an edit, whether it
+            # is official store stock or their own campus-seller item.
             listing.approve()
         else:
             # An edit changes the words a moderator would have judged, so the
