@@ -29,6 +29,8 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
+from .normalize import normalize_text
+
 # The "Cannot sell" list from RTU_Tindahan_Posting_and_Selling_Guideline.pdf
 # (Section 1), as words a listing might actually contain. Deliberately short
 # and specific: a long list of vague words produces false flags, and a
@@ -529,7 +531,10 @@ class LocalModelProvider:
 
     def screen(self, item) -> Verdict:
         subject = as_subject(item)
-        text = subject_text(subject)
+        # Normalise before vectorising: the model learned on de-stretched text
+        # (see `ml/train_v2.py`), so "WASSSSAPPPP" is the greeting it knows
+        # rather than an out-of-vocabulary string that reads as uncertainty.
+        text = normalize_text(subject_text(subject))
         probabilities = self.model.predict_proba([text])[0]
         scores = {
             label: float(score) for label, score in zip(self.classes, probabilities)

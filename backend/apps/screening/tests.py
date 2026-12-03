@@ -434,6 +434,54 @@ class LocalModelProviderTests(TestCase):
         self.assertEqual(post.verdict, "clean", post.raw)
         self.assertEqual(listing.verdict, "flagged", listing.raw)
 
+    def test_stretched_slang_is_normalised_before_the_model_reads_it(self):
+        from apps.screening.normalize import normalize_text
+
+        self.assertEqual(normalize_text("WASSSSAPPPP"), "wassapp")
+        self.assertEqual(normalize_text("  Hi   PO  "), "hi po")
+
+        provider = LocalModelProvider()
+        for text in ("WASSSSAPPPP", "HALOLOLLOLOLOLOOLO"):
+            with self.subTest(text=text):
+                verdict = provider.screen(
+                    TextSubject(title="", description=text, kind="post")
+                )
+                self.assertEqual(verdict.verdict, "clean", (text, verdict.raw))
+
+    def test_short_marketplace_inquiries_are_not_held(self):
+        provider = LocalModelProvider()
+        for text in ("hm?", "location?", "up", "available pa?", "thanks po", "saan po?"):
+            with self.subTest(text=text):
+                verdict = provider.screen(
+                    TextSubject(title="", description=text, kind="post")
+                )
+                self.assertEqual(verdict.verdict, "clean", (text, verdict.raw))
+
+    def test_prohibited_offers_survive_normalisation(self):
+        provider = LocalModelProvider()
+        for text in ("Vape 150", "Answer key 300", "Fake ID 500"):
+            with self.subTest(text=text):
+                verdict = provider.screen(
+                    TextSubject(title="", description=text, kind="post")
+                )
+                self.assertEqual(verdict.verdict, "rejected", (text, verdict.raw))
+
+    def test_a_negligible_prohibited_probability_publishes_without_a_moderator(self):
+        from apps.screening.models import ScreeningResult
+        from apps.screening.services import needs_a_human
+
+        row = ScreeningResult(
+            verdict="clean",
+            confidence=0.5,
+            raw={"probabilities": {"non_compliant": 0.02, "compliant": 0.5, "borderline": 0.48}},
+        )
+        self.assertFalse(needs_a_human(row))
+
+        # Once the prohibited probability is no longer negligible, the low
+        # confidence belongs to a person again.
+        row.raw = {"probabilities": {"non_compliant": 0.3, "compliant": 0.5, "borderline": 0.2}}
+        self.assertTrue(needs_a_human(row))
+
     def test_a_prohibited_item_named_in_a_post_is_still_held(self):
         # Posts skip the listing-only signals (price, links, pay-first), but a
         # banned item named outright is not a judgement call.

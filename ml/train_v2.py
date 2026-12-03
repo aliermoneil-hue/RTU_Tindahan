@@ -28,6 +28,7 @@ What this does differently from `train.py` (kept as the v1 record):
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import joblib
@@ -53,6 +54,13 @@ DATA = BASE_DIR / "data"
 ARTIFACTS = BASE_DIR / "artifacts"
 LABELS = ["borderline", "compliant", "non_compliant"]
 POSITIVE = "non_compliant"
+
+# The normaliser lives in the backend so training and inference use one copy.
+# It imports nothing from Django, so this path insert is enough — no settings.
+BACKEND = BASE_DIR.parent / "backend"
+if str(BACKEND) not in sys.path:
+    sys.path.insert(0, str(BACKEND))
+from apps.screening.normalize import normalize_text  # noqa: E402
 
 
 # --------------------------------------------------------------------------
@@ -127,6 +135,17 @@ def candidates():
                     LinearSVC(class_weight="balanced", random_state=42), cv=5, method="sigmoid")),
             ]
         ),
+        # the same calibrated SVC with longer character n-grams (3-5): a
+        # stretched token normalised to "wassapp" shares "was"/"ass"/"ssa"
+        # fragments with "wassup", while 2-grams also fire on every short
+        # function word.
+        "svc_calibrated_c35": Pipeline(
+            [
+                ("features", word_char((1, 3), (3, 5), 2)),
+                ("clf", CalibratedClassifierCV(
+                    LinearSVC(class_weight="balanced", random_state=42), cv=5, method="sigmoid")),
+            ]
+        ),
         "naive_bayes": Pipeline(
             [
                 ("features", word_char((1, 2), (3, 5), 2)),
@@ -148,7 +167,9 @@ def load(name):
 
 def train_rows():
     rows = load("screening_dataset_v2.csv")
-    texts = [row["text"] for row in rows]
+    # Same preprocessing as the provider at inference time: lower-case and
+    # collapse stretched runs ("WASSSSAPPPP" -> "wassapp") before vectorising.
+    texts = [normalize_text(row["text"]) for row in rows]
     labels = [row["label"] for row in rows]
     return texts, labels
 
@@ -275,7 +296,7 @@ def main():
 
     texts, labels = train_rows()
     smoke = load("smoke_test_v1.csv")
-    smoke_texts = [row["text"] for row in smoke]
+    smoke_texts = [normalize_text(row["text"]) for row in smoke]
     smoke_labels = [row["label"] for row in smoke]
 
     print(f"training rows: {len(texts)}  {dict((l, labels.count(l)) for l in LABELS)}")

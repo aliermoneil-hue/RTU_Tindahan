@@ -355,6 +355,15 @@ def needs_a_human(result) -> bool:
         return True
     if result.confidence is None:
         return False
+    # A clean verdict already means the term list did not fire. If the model's
+    # prohibited probability is negligible, the low top-class confidence is
+    # uncertainty between "ordinary" and "vague", not a reason to queue it.
+    probabilities = (result.raw or {}).get("probabilities") or {}
+    p_non_compliant = probabilities.get("non_compliant")
+    if isinstance(p_non_compliant, (int, float)) and p_non_compliant <= float(
+        getattr(settings, "SCREENING_LOW_RISK_NC", 0.05)
+    ):
+        return False
     floor = confidence_floor()
     if result.post_id or result.comment_id:
         floor = float(getattr(settings, "SCREENING_POST_CONFIDENCE_FLOOR", 0.55))

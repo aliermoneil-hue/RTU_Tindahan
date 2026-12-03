@@ -430,10 +430,10 @@ SCREENING_ML_ARTIFACT = Path(
 SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.65"))
 # Below it, this much P(non_compliant) is still enough to hold the item.
 # 0.10 was a tenth of a three-class model's mass — noise — and benign content
-# scored 0.24-0.27 was being queued. 0.15 is the bar the retrained model's
-# out-of-fold probabilities support: it cuts benign holds from 78 to 56 on the
-# 465-row set while still approving only 1 prohibited row by mistake.
-SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.15"))
+# scored 0.24-0.27 was being queued. 0.20 on the normalised 501-row set holds
+# 40 benign rows instead of 52 at 0.15, and approves the same single prohibited
+# row by mistake (out-of-fold check).
+SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.20"))
 # A borderline answer holds the item at this confidence.
 SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.40"))
 # Posts and comments are chat, not offers. `borderline` ("vague listing") must
@@ -448,6 +448,12 @@ SCREENING_ML_POST_REVIEW_NC_AT = float(
 SCREENING_POST_CONFIDENCE_FLOOR = float(
     os.getenv("SCREENING_POST_CONFIDENCE_FLOOR", "0.55")
 )
+# Auto-approve instead of holding: when the prohibited probability is this low
+# and the term list did not fire (a `clean` verdict already means that), a low
+# top-class confidence is the model being unsure between "ordinary" and "vague",
+# not evidence of a problem. Without this, "hm?" or "up" sat in the queue only
+# because no class reached 0.70.
+SCREENING_LOW_RISK_NC = float(os.getenv("SCREENING_LOW_RISK_NC", "0.05"))
 # Photo text gets its own review bar, measured rather than borrowed. Words read
 # off a receipt are fragmentary, so the listing-text bar (0.20) put clean menus
 # in the queue: on a 20-sample pass, clean photo text reached P(nc) 0.296 while
