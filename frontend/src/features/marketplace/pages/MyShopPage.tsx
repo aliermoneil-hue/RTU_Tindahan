@@ -603,8 +603,9 @@ useEffect(() => {
               {r.fulfillment === 'delivery' ? 'Delivery proof' : 'Pickup proof'}
             </b>
             <p className="tiny muted">
-              Add one photo of the handover to mark this order as{' '}
-              {r.fulfillment === 'delivery' ? 'delivered' : 'picked up'}.
+              Optional — a photo of the handover documents the meetup, but you can
+              mark this order as{' '}
+              {r.fulfillment === 'delivery' ? 'delivered' : 'picked up'} without one.
             </p>
           </div>
           <div className="shop-proof-bar">
@@ -678,10 +679,7 @@ useEffect(() => {
             )}
             <button
               type="button"
-              className={`shop-proof-submit ${
-                !proofPhotos[r.id]?.length ? 'disabled' : ''
-              }`.trim()}
-              disabled={!proofPhotos[r.id]?.length}
+              className="shop-proof-submit"
               onClick={() => {
                 setOpenMenuId(null)
                 respondSellerRequest(r.id, 'done', proofPhotos[r.id]?.[0] || null)
