@@ -181,3 +181,35 @@ approve → revert to pending → anonymous    404
 Twelve tests cover it (`apps/catalog/tests_media_access.py`), including that a
 signature for one photo does not open another, that path traversal is a 404, and
 that a listing file with no database row is never published.
+
+## Follow-up: the other two kinds of photo (2026-12-03)
+
+The gate above covered listing photos only; every other file under `media/` fell
+through its final "anything else is public" branch. Two of those did not deserve
+to be public, and one of them was actively wrong:
+
+| file | rule now | cache |
+| --- | --- | --- |
+| `order-proofs/…` (handover photo) | buyer, seller, moderator, administrator, or a signed link | `private, no-store` |
+| `forum/…` on a `visible`, unhidden post | anyone | `public, max-age=604800` |
+| `forum/…` on a held or hidden post | author, moderator, administrator, or a signed link | `private, no-store` |
+| `forum/…` with no post | nobody | — |
+
+Both were broken in the same way an `<img src>` always breaks against a token
+gate: the order screen asked for the proof URL with no header, so the gate
+answered 404 and the meetup photo was stored but never displayed. Both now use
+the signed handle the listing photos already used (`?sig=…`, one hour, bound to
+that exact path), minted by the serializer only for a viewer the API has already
+decided may see the record.
+
+Forum photos were also serialized with `build_absolute_uri`, which pinned the
+backend host — the tailnet address — into the payload. Anyone on the public site
+got a broken image for a photo that was perfectly readable. All three kinds of
+photo are now relative paths, resolved by the browser against the origin that
+served the page.
+
+Proven on the running service: an existing visible forum photo answers 200,
+an orphan forum path answers 404, a buyer's proof URL answers 200 to both
+parties and 404 to a stranger, and `scripts/security_probe.py` still passes
+21/21. Seven new tests cover the order proof (`apps/orders/tests_handover_proof.py`)
+and the forum post (`apps/forum/tests_media_access.py`).
