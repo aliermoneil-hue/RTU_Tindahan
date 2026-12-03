@@ -545,6 +545,48 @@ class ListingViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(listing).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsModerator])
+    def availability(self, request, slug=None):
+        """Put a listing on or off the shelf.
+
+        The storefront (and every buyer-facing query) shows only available
+        rows, while staff still see the whole catalogue — so this is what
+        "Hide" in the Official store products screen changes. Idempotent: the
+        same call twice leaves the same state and sends no extra notice.
+        """
+        listing = self.get_object()
+        # A body that is a JSON string (double-encoded by a client) is not a
+        # 500: it simply carries no `available` flag.
+        payload = request.data if isinstance(request.data, dict) else {}
+        wanted = payload.get("available")
+        if not isinstance(wanted, bool):
+            return Response(
+                {"available": "Send true to publish, false to hide."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        new_status = (
+            Listing.AvailabilityStatus.AVAILABLE
+            if wanted
+            else Listing.AvailabilityStatus.UNAVAILABLE
+        )
+        if listing.availability_status != new_status:
+            listing.availability_status = new_status
+            listing.save(update_fields=["availability_status", "updated_at"])
+            # The forum card follows the shelf: a hidden item must not be
+            # advertised, and publishing it again brings the card back.
+            if wanted:
+                announce_listing(listing)
+            else:
+                retract_listing(listing, by=request.user)
+            record(
+                request.user,
+                "publish listing" if wanted else "hide listing",
+                target_type="listing",
+                target_id=listing.slug,
+                target_name=listing.title,
+            )
+        return Response(self.get_serializer(listing).data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsModerator])
     def remove(self, request, slug=None):
         """Take a reported listing off the shelf and tell the seller why.
 

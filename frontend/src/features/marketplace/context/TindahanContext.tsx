@@ -53,6 +53,7 @@ import {
   fetchListings,
   fetchMyListings,
   mergeApiCatalogue,
+  setListingAvailability,
   toPrototypeProduct,
   type ApiListing,
   type ApiPage,
@@ -8024,6 +8025,18 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             ? 'Hidden. It no longer shows in the store or the counts.'
             : 'Published. It now shows in the store and the counts.',
         )
+        // Persist it. The catalogue sync re-reads the server every few
+        // seconds, so a change kept only in the snapshot flipped back to
+        // "On sale" before the toast had even faded.
+        if (p.id.startsWith(API_ID_PREFIX)) {
+          const slug = p.id.slice(API_ID_PREFIX.length)
+          void setListingAvailability(slug, !nextHidden)
+            .then(() => refreshListings())
+            .catch(() => {
+              toast('Could not save that change. Check your connection and try again.')
+              void refreshListings()
+            })
+        }
       }
 
       if (!p.hidden) {
@@ -8038,7 +8051,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         runToggle()
       }
     },
-    [currentAccount, isStaffUser, db.official, confirmDlg, toast],
+    [currentAccount, isStaffUser, db.official, confirmDlg, toast, refreshListings],
   )
 
   const deleteOfficialProduct = useCallback(

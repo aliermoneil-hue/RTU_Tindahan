@@ -227,7 +227,9 @@ export function toPrototypeProduct(dto: ApiListing): PrototypeProduct {
     soldCount: dto.sold_count,
     sellerListingCount: dto.seller_active_listings,
     smallSeller: dto.is_small_seller,
-    hidden: false,
+    // The admin "Hidden" tab is the server's availability flag: an unavailable
+    // listing leaves the storefront and the counts until it is published again.
+    hidden: dto.availability_status === 'unavailable',
     fulfillment: dto.fulfillment ?? 'pickup',
     moderation: dto.moderation_status,
   }
@@ -455,8 +457,22 @@ export async function updateListing(
 ): Promise<ApiListing> {
   return apiFetch<ApiListing>(`/listings/${encodeURIComponent(slug)}/`, {
     method: 'PATCH',
-    body: JSON.stringify(patch),
+    body: patch,
   })
+}
+
+/**
+ * Put a listing on or off the shelf (the admin "Hide" / "Publish" toggle).
+ * Only available rows appear in the storefront; staff still see the rest.
+ */
+export async function setListingAvailability(
+  slug: string,
+  available: boolean,
+): Promise<ApiListing> {
+  return apiFetch<ApiListing>(
+    `/listings/${encodeURIComponent(slug)}/availability/`,
+    { method: 'POST', body: { available } },
+  )
 }
 
 /**

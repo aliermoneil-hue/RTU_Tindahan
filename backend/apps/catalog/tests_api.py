@@ -595,6 +595,157 @@ class CategoryApiTests(APITestCase):
         self.assertEqual([row["name"] for row in response.json()], ["Snacks"])
 
 
+@override_settings(SCREENING_PROVIDER="stub")
+class ListingAvailabilityTests(APITestCase):
+    """Hide / publish from the Official store products screen.
+
+    The flag is the server's availability_status: the storefront shows only
+    available rows, staff see the whole catalogue, and the forum card follows
+    the shelf.
+    """
+
+    def setUp(self):
+        self.category = Category.objects.create(name="Uniforms")
+        self.seller = make_user("2024-555001@rtu.edu.ph")
+        self.moderator = make_user("2024-555002@rtu.edu.ph", role=User.Role.MODERATOR)
+
+    def make_official(self, title="RTU Lanyard"):
+        return Listing.objects.create(
+            seller=self.seller,
+            category=self.category,
+            title=title,
+            description="Official RTU lanyard, navy.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.NEW,
+            price="120.00",
+            quantity=5,
+            meetup_place="OSA office",
+            is_official=True,
+            moderation_status=Listing.ModerationStatus.APPROVED,
+            availability_status=Listing.AvailabilityStatus.AVAILABLE,
+        )
+
+    def test_hiding_keeps_the_item_out_of_the_store_across_reloads(self):
+        listing = self.make_official()
+        self.client.force_authenticate(self.moderator)
+
+        hidden = self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            {"available": False},
+            format="json",
+        )
+        self.assertEqual(hidden.status_code, status.HTTP_200_OK, hidden.json())
+        self.assertEqual(hidden.json()["availability_status"], "unavailable")
+
+        # A reload is a fresh read: the row must still be hidden.
+        listing.refresh_from_db()
+        self.assertEqual(
+            listing.availability_status, Listing.AvailabilityStatus.UNAVAILABLE
+        )
+
+        # The public storefront no longer carries it, and a buyer gets 404.
+        self.client.force_authenticate(None)
+        page = self.client.get("/api/v1/listings/").json()
+        self.assertNotIn(listing.slug, [row["slug"] for row in page["results"]])
+        self.assertEqual(
+            self.client.get(f"/api/v1/listings/{listing.slug}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        # Staff still see it, marked unavailable, for the Hidden tab.
+        self.client.force_authenticate(self.moderator)
+        staff_row = self.client.get(f"/api/v1/listings/{listing.slug}/").json()
+        self.assertEqual(staff_row["availability_status"], "unavailable")
+
+    def test_publishing_again_restores_the_storefront_row(self):
+        listing = self.make_official()
+        self.client.force_authenticate(self.moderator)
+        self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            {"available": False},
+            format="json",
+        )
+        shown = self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            {"available": True},
+            format="json",
+        )
+        self.assertEqual(shown.status_code, status.HTTP_200_OK)
+        self.assertEqual(shown.json()["availability_status"], "available")
+
+        self.client.force_authenticate(None)
+        page = self.client.get("/api/v1/listings/").json()
+        self.assertIn(listing.slug, [row["slug"] for row in page["results"]])
+
+    def test_the_call_is_idempotent(self):
+        listing = self.make_official()
+        self.client.force_authenticate(self.moderator)
+        for _ in range(2):
+            response = self.client.post(
+                f"/api/v1/listings/{listing.slug}/availability/",
+                {"available": False},
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        listing.refresh_from_db()
+        self.assertEqual(
+            listing.availability_status, Listing.AvailabilityStatus.UNAVAILABLE
+        )
+
+    def test_the_forum_card_follows_the_shelf(self):
+        from apps.catalog.announcements import announce_listing
+        from apps.forum.models import ForumPost
+
+        listing = self.make_official()
+        card = announce_listing(listing)
+
+        self.client.force_authenticate(self.moderator)
+        self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            {"available": False},
+            format="json",
+        )
+        card.refresh_from_db()
+        self.assertIsNotNone(card.hidden_at)
+
+        self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            {"available": True},
+            format="json",
+        )
+        card.refresh_from_db()
+        self.assertIsNone(card.hidden_at)
+        self.assertEqual(card.moderation_status, ForumPost.ModerationStatus.VISIBLE)
+
+    def test_a_member_cannot_change_availability(self):
+        listing = self.make_official()
+        self.client.force_authenticate(self.seller)
+        response = self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            {"available": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_a_missing_flag_is_a_400(self):
+        listing = self.make_official()
+        self.client.force_authenticate(self.moderator)
+        response = self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_a_double_encoded_body_is_a_400_not_a_500(self):
+        listing = self.make_official()
+        self.client.force_authenticate(self.moderator)
+        response = self.client.post(
+            f"/api/v1/listings/{listing.slug}/availability/",
+            data='"{\\"available\\": false}"',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
 class ListingPhotoModelTests(APITestCase):
     def test_photo_belongs_to_the_listing_that_uploaded_it(self):
         category = Category.objects.create(name="Snacks")
