@@ -397,6 +397,11 @@ export interface NewListingInput {
   photos: string[]
   /** What the seller offers: campus pickup, delivery, or either. */
   fulfillment?: 'pickup' | 'delivery' | 'both'
+  /**
+   * Sizes or types with their own stock. Sent even when empty so that clearing
+   * the variations on an edit actually clears them on the server.
+   */
+  variations?: { name: string; stock: number; price?: number | null }[]
 }
 
 /**
@@ -423,6 +428,19 @@ export async function createListing(input: NewListingInput): Promise<ApiListing>
   form.set('quantity', String(Math.max(1, Math.floor(input.quantity))))
   form.set('meetup_place', input.meetupPlace.trim())
   form.set('fulfillment', input.fulfillment ?? 'pickup')
+  if (input.variations) {
+    // Multipart cannot nest objects: the API reads this as a JSON array.
+    form.set(
+      'variants',
+      JSON.stringify(
+        input.variations.map((v) => ({
+          name: v.name,
+          stock: v.stock,
+          price: v.price ?? null,
+        })),
+      ),
+    )
+  }
 
   input.photos.forEach((src, index) => {
     const file = dataUrlToFile(src, index)
@@ -453,7 +471,7 @@ export async function updateListing(
       | 'fulfillment'
       | 'availability_status'
     >
-  >,
+  > & { variants?: { name: string; stock: number; price?: number | null }[] },
 ): Promise<ApiListing> {
   return apiFetch<ApiListing>(`/listings/${encodeURIComponent(slug)}/`, {
     method: 'PATCH',

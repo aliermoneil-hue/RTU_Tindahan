@@ -1,6 +1,7 @@
 """API tests for the catalogue: visibility, ownership, and moderation."""
 
 import io
+import json
 from decimal import Decimal
 from unittest import mock
 
@@ -13,7 +14,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
-from apps.catalog.models import Category, Listing, ListingPhoto
+from apps.catalog.models import Category, Listing, ListingPhoto, ListingVariant
 from apps.favorites.models import Favorite
 from apps.notifications.models import Notification
 from apps.screening.providers import Verdict
@@ -78,6 +79,76 @@ class ListingApiTests(APITestCase):
         }
         data.update(overrides)
         return data
+
+    # -- variations --------------------------------------------------------
+
+    def test_variations_are_saved_with_their_own_stock(self):
+        self.client.force_authenticate(self.seller)
+        response = self.client.post(
+            "/api/v1/listings/",
+            {
+                **self.payload(quantity=1),
+                "variants": json.dumps(
+                    [
+                        {"name": "Small", "stock": 12, "price": "500.00"},
+                        {"name": "Medium", "stock": 32},
+                        {"name": "Large", "stock": 45},
+                    ]
+                ),
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        listing = Listing.objects.get(pk=response.json()["id"])
+        self.assertEqual(
+            [(v.name, v.available) for v in listing.variants.all()],
+            [("Small", 12), ("Medium", 32), ("Large", 45)],
+        )
+        # The total keeps every non-variant surface honest.
+        self.assertEqual(listing.quantity, 89)
+        self.assertEqual(
+            [(v["name"], v["available"]) for v in response.json()["variants"]],
+            [("Small", 12), ("Medium", 32), ("Large", 45)],
+        )
+
+    def test_editing_the_sizes_updates_stock_and_retires_the_removed_one(self):
+        listing = self.make_listing(quantity=89)
+        ListingVariant.objects.create(
+            listing=listing, name="Small", on_hand=12, available=12
+        )
+        ListingVariant.objects.create(
+            listing=listing, name="Medium", on_hand=32, available=32
+        )
+        self.client.force_authenticate(self.seller)
+
+        response = self.client.patch(
+            f"/api/v1/listings/{listing.slug}/",
+            {"variants": [{"name": "Small", "stock": 20}, {"name": "Large", "stock": 5}]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        listing.refresh_from_db()
+        self.assertEqual(
+            [(v.name, v.available) for v in listing.variants.all()],
+            [("Small", 20), ("Large", 5)],
+        )
+        self.assertEqual(listing.quantity, 25)
+
+    def test_a_variation_needs_a_name_and_a_sane_stock(self):
+        self.client.force_authenticate(self.seller)
+
+        blank = self.client.post(
+            "/api/v1/listings/", {**self.payload(), "variants": json.dumps([{"name": "", "stock": 1}])}
+        )
+        negative = self.client.post(
+            "/api/v1/listings/",
+            {**self.payload(), "variants": json.dumps([{"name": "Small", "stock": -3}])},
+            format="json",
+        )
+
+        self.assertEqual(blank.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(negative.status_code, status.HTTP_400_BAD_REQUEST)
 
     # -- reading -----------------------------------------------------------
 

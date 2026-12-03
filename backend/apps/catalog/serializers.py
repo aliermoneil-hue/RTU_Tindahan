@@ -9,6 +9,8 @@ Two rules hold everywhere in this file:
 """
 
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
+import json
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -18,6 +20,126 @@ from .models import Category, Listing, ListingPhoto, ListingVariant, validate_im
 from .photos import clean_photo
 
 PHOTO_TYPES = {"jpg", "jpeg", "png", "webp"}
+
+
+class VariantListField(serializers.Field):
+    """The listing's sizes/types, sent as a JSON array.
+
+    Multipart form posts cannot nest objects, so the client sends
+    `variants=[{"name": "Small", "stock": 12}, ...]` as a string. Parsing and
+    checking live here so `create()` and `update()` only see clean rows.
+    """
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            text = data.strip()
+            if not text:
+                return []
+            try:
+                data = json.loads(text)
+            except ValueError:
+                raise serializers.ValidationError(
+                    "Send the variations as a JSON array."
+                )
+        if not isinstance(data, list):
+            raise serializers.ValidationError(
+                "Send the variations as a JSON array."
+            )
+
+        cleaned: list[dict] = []
+        seen: set[str] = set()
+        for row in data:
+            if not isinstance(row, dict):
+                raise serializers.ValidationError(
+                    "Each variation needs a name and a stock count."
+                )
+            name = str(row.get("name") or "").strip()[:80]
+            if not name:
+                raise serializers.ValidationError("Each variation needs a name.")
+            if name.lower() in seen:
+                raise serializers.ValidationError(f"“{name}” appears twice.")
+            seen.add(name.lower())
+
+            raw_stock = row.get("stock", row.get("on_hand", 0))
+            try:
+                stock = int(raw_stock if raw_stock not in (None, "") else 0)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError(
+                    f"Check the stock number for “{name}”."
+                )
+            if stock < 0:
+                raise serializers.ValidationError(
+                    f"Stock cannot be negative for “{name}”."
+                )
+
+            raw_price = row.get("price")
+            price = None
+            if raw_price not in (None, ""):
+                try:
+                    price = Decimal(str(raw_price))
+                except (InvalidOperation, TypeError, ValueError):
+                    raise serializers.ValidationError(
+                        f"Check the price for “{name}”."
+                    )
+                if price < 0:
+                    raise serializers.ValidationError(
+                        f"Price cannot be negative for “{name}”."
+                    )
+            cleaned.append({"name": name, "stock": stock, "price": price})
+        return cleaned
+
+    def to_representation(self, value):
+        return [
+            {"name": v.name, "stock": v.available, "price": v.price}
+            for v in value
+        ]
+
+
+def sync_variants(listing: Listing, rows: list[dict]) -> None:
+    """Make the listing's variant rows match `rows`.
+
+    Stock is set on the variant, which is where the storefront reads it, and
+    the listing's own quantity becomes the sum so every non-variant surface
+    (cards, search, the old storefront count) still adds up. Removed variants
+    that a ticket already points at are retired instead of deleted, because
+    TicketItem protects them.
+    """
+    if rows is None:
+        return
+    existing = {v.name.lower(): v for v in listing.variants.all()}
+    kept: set[int] = set()
+
+    for index, row in enumerate(rows):
+        variant = existing.get(row["name"].lower())
+        if variant is None:
+            variant = ListingVariant(listing=listing, name=row["name"])
+        variant.name = row["name"]
+        variant.price = row["price"]
+        variant.on_hand = row["stock"]
+        variant.available = row["stock"]
+        variant.is_active = True
+        variant.sort_order = index
+        variant.save()
+        kept.add(variant.pk)
+
+    for variant in listing.variants.all():
+        if variant.pk in kept:
+            continue
+        if variant.ticket_items.exists() or variant.daily_counts.exists():
+            if variant.is_active:
+                variant.is_active = False
+                variant.save(update_fields=["is_active", "updated_at"])
+        else:
+            variant.delete()
+
+    if rows:
+        listing.quantity = sum(row["stock"] for row in rows) or 0
+        listing.save(update_fields=["quantity"])
+
+    # The view fetched the listing with `variants` prefetched; DRF would then
+    # serialize the rows as they were before this call.
+    if hasattr(listing, "_prefetched_objects_cache"):
+        listing._prefetched_objects_cache = {}
 
 
 class PhotoListField(serializers.ListField):
@@ -264,6 +386,7 @@ class ListingWriteSerializer(serializers.ModelSerializer):
     upload_photos = PhotoListField(
         write_only=True, required=False, max_length=10, default=list
     )
+    variants = VariantListField(required=False)
 
     class Meta:
         model = Listing
@@ -278,6 +401,7 @@ class ListingWriteSerializer(serializers.ModelSerializer):
             "meetup_place",
             "fulfillment",
             "upload_photos",
+            "variants",
         )
 
     def validate(self, attrs):
@@ -304,6 +428,7 @@ class ListingWriteSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         photos = validated_data.pop("upload_photos", [])
+        variants = validated_data.pop("variants", None)
         listing = Listing.objects.create(
             seller=self.context["request"].user,
             moderation_status=Listing.ModerationStatus.PENDING_SCREENING,  # LS-05 / AI-02
@@ -314,10 +439,12 @@ class ListingWriteSerializer(serializers.ModelSerializer):
             ListingPhoto.objects.create(
                 listing=listing, image=clean_photo(image), sort_order=index
             )
+        sync_variants(listing, variants)
         return listing
 
     def update(self, instance, validated_data):
         photos = validated_data.pop("upload_photos", None)
+        variants = validated_data.pop("variants", None)
         for field, value in validated_data.items():
             setattr(instance, field, value)
         instance.save()
@@ -328,4 +455,5 @@ class ListingWriteSerializer(serializers.ModelSerializer):
                 ListingPhoto.objects.create(
                     listing=instance, image=clean_photo(image), sort_order=offset + index
                 )
+        sync_variants(instance, variants)
         return instance

@@ -55,6 +55,7 @@ import {
   mergeApiCatalogue,
   setListingAvailability,
   toPrototypeProduct,
+  updateListing,
   type ApiListing,
   type ApiPage,
 } from '../api/listings'
@@ -4405,7 +4406,15 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       const ul = db.userListings.find(
         (x) => x.lid === lid && (x.ownerEmail === currentAccount.email || isStaffUser),
       )
-      if (!ul && !officialProd) {
+      // Listings that live on the server have no row in the local snapshot, so
+      // "Edit" on your own API listing used to answer "You can only edit your
+      // own listings." Read it from the catalogue instead.
+      const apiProduct = lid.startsWith(API_ID_PREFIX) ? byId(lid) : undefined
+      if (apiProduct && !isStaffUser && apiProduct.owner !== currentAccount.email) {
+        toast('You can only edit your own listings.')
+        return
+      }
+      if (!ul && !officialProd && !apiProduct) {
         toast('You can only edit your own listings.')
         return
       }
@@ -4415,7 +4424,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         )
         return
       }
-      const p = officialProd || ul!.product
+      const p = officialProd || ul?.product || apiProduct!
       const svc = isSvc(p)
       const commaIdx = (p.when || '').indexOf(',')
       const place = commaIdx > -1 ? p.when.slice(0, commaIdx) : p.when
@@ -4424,7 +4433,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       const nextDraft: ListingDraft = {
         ...blankDraft(),
         type: svc ? 'service' : 'product',
-        editLid: officialProd ? officialProd.id : ul!.lid,
+        editLid: officialProd ? officialProd.id : lid,
         title: p.name,
         desc: p.desc || '',
         price: String(p.price),
@@ -4468,7 +4477,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       setDraftErrs({})
       navigate('create')
     },
-    [currentAccount, isStaffUser, db.official, db.userListings, toast],
+    [currentAccount, isStaffUser, db.official, db.userListings, byId, toast],
   )
 
   const cancelEditListing = useCallback(() => {
@@ -4642,6 +4651,64 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     const formattedWin = winText(sMin, eMin)
     const svc = draft.type === 'service'
     const validImages = draft.images.filter((id) => imgSrc(id)).slice(0, IMG_RULES.listing)
+    // Sizes and their stock, in the shape the API stores.
+    const variationRows: { name: string; stock: number; price: number | null }[] =
+      !svc && draft.vOn
+        ? draft.vRows
+            .map((row) => ({
+              name: (row.opts[draft.vAttrs[0]?.name] ?? '').trim(),
+              stock: Math.max(0, Math.floor(Number(row.qty) || 0)),
+              price:
+                String(row.price).trim() !== '' && Number(row.price) > 0
+                  ? Number(row.price)
+                  : null,
+            }))
+            .filter((v) => v.name !== '')
+        : []
+
+    // An existing API listing belongs to Django as well: a local-only edit
+    // would vanish on the next refresh, and its sizes would never update.
+    const editingApiSlug =
+      draft.editLid && draft.editLid.startsWith(API_ID_PREFIX)
+        ? draft.editLid.slice(API_ID_PREFIX.length)
+        : null
+    if (editingApiSlug && getToken() && !publishingRef.current) {
+      publishingRef.current = true
+      const save = async () => {
+        try {
+          await updateListing(editingApiSlug, {
+            title: draft.title.trim(),
+            description: draft.desc.trim(),
+            price: (Number(draft.price) || 0).toFixed(2),
+            quantity: svc ? 1 : Math.floor(Number(draft.qty) || 1),
+            meetup_place: draft.place,
+            fulfillment:
+              draft.fulfillment === 'pickup' ||
+              draft.fulfillment === 'delivery' ||
+              draft.fulfillment === 'both'
+                ? draft.fulfillment
+                : 'pickup',
+            variants: variationRows,
+          })
+          await Promise.all([refreshListings(), refreshMyListings(), refreshPendingListings()])
+          setDraft(blankDraft(isStaffUser))
+          setDraftErrs({})
+          setListStep(1)
+          toast('Listing updated.')
+          navigate('shop')
+        } catch (err) {
+          toast(
+            err instanceof ApiRequestError
+              ? err.message
+              : 'The changes could not be saved. Please try again.',
+          )
+        } finally {
+          publishingRef.current = false
+        }
+      }
+      void save()
+      return
+    }
 
     // A new listing belongs to Django, not to this browser's snapshot: POST it,
     // re-read the catalogue, and open the listing that was actually saved.
@@ -4670,6 +4737,9 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
                 ? draft.fulfillment
                 : 'pickup',
             photos: validImages.map((id) => imgSrc(id)).filter(Boolean),
+            // Variation stock is real stock: send it or the storefront falls
+            // back to the base quantity and shows "1 available".
+            variations: variationRows,
           })
           await Promise.all([refreshListings(), refreshMyListings(), refreshPendingListings()])
           setDraft(blankDraft(isStaffUser))
