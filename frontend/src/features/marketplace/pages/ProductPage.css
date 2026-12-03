@@ -520,6 +520,11 @@
 .lightbox-thumbs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  /* Rows are as tall as a thumbnail and pack at the top. Without this the
+     grid's default `stretch` spread the spare height across the rows, so
+     eight photos sat in three rows pulled far apart down the sidebar. */
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 8px;
   margin-top: 6px;
 }
