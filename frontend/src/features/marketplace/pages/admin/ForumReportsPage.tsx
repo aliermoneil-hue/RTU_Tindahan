@@ -549,7 +549,7 @@ export function ForumReportsPage() {
             </article>
           )
         })
-      ) : (
+      ) : frTab === 'under_review' && heldCount > 0 ? null : (
         <div
           className="card stack"
           style={{ alignItems: 'center', textAlign: 'center', padding: 36 }}
