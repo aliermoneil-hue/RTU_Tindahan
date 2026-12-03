@@ -226,21 +226,56 @@ def place_official_order(
 
             if not listing.is_official:
                 raise ValidationError("Only official items can be ordered here.")
-            if variant is None:
+
+            # A listing without active variants is a single-SKU item. Older
+            # listings may still have inactive rows left behind after a seller
+            # disables variations; those rows must not turn an ordinary item
+            # into a variation picker at checkout.
+            active_variants = list(
+                listing.variants.filter(is_active=True).order_by("sort_order", "id")[:2]
+            )
+            if not active_variants:
+                variant = None
+            elif variant is None:
                 # A product with one size has nothing to choose, so the line may
                 # omit it and the only variant is used. A product with several
                 # must say which: silently taking the first one would hand a
                 # student a Small when they ordered a Large.
-                choices = list(
-                    listing.variants.filter(is_active=True).order_by("sort_order", "id")[:2]
-                )
-                if len(choices) != 1:
+                if len(active_variants) != 1:
                     raise ValidationError(
                         f"Choose a size or type for {listing.title}."
                     )
-                variant = choices[0]
+                variant = active_variants[0]
+
             if quantity < 1:
                 raise ValidationError("Quantity must be at least 1.")
+
+            if variant is None:
+                # Listing.quantity is the on-hand total for items without
+                # variations. Open tickets reserve part of that total without
+                # changing the listing row; cancellation therefore releases it
+                # naturally when the ticket leaves OPEN_STATUSES.
+                locked_listing = Listing.objects.select_for_update().get(pk=listing.pk)
+                already_reserved = (
+                    TicketItem.objects.filter(
+                        listing=locked_listing,
+                        ticket__status__in=OPEN_STATUSES,
+                    ).aggregate(total=Sum("quantity"))["total"]
+                    or 0
+                )
+                available = locked_listing.quantity - already_reserved
+                if quantity > available:
+                    raise ValidationError(
+                        f"Only {max(available, 0)} of {listing.title} left."
+                    )
+                TicketItem.objects.create(
+                    ticket=ticket,
+                    listing=locked_listing,
+                    variant=None,
+                    quantity=quantity,
+                    unit_price=locked_listing.price,
+                )
+                continue
 
             locked = (
                 ListingVariant.objects.select_for_update()
@@ -343,6 +378,20 @@ def change_ticket_status(ticket, new_status, *, by=None, note=""):
                         by=by,
                         reason=reason,
                     )
+                elif new_status == OfficialTicket.Status.CLAIMED:
+                    # Unvaried official listings keep stock on Listing.quantity.
+                    # Their open tickets reserve that quantity logically, so the
+                    # physical stock is decremented only when the ticket is
+                    # actually claimed.
+                    listing = Listing.objects.select_for_update().get(pk=item.listing_id)
+                    if listing.quantity < item.quantity:
+                        raise ValidationError(
+                            f"Only {listing.quantity} of {listing.title} left."
+                        )
+                    listing.quantity -= item.quantity
+                    if listing.quantity == 0:
+                        listing.availability_status = Listing.AvailabilityStatus.SOLD
+                    listing.save(update_fields=["quantity", "availability_status"])
 
             if new_status == OfficialTicket.Status.CLAIMED:
                 # A claimed ticket is a completed sale, so the catalogue's

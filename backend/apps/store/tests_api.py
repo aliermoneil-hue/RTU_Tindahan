@@ -113,6 +113,95 @@ class TicketApiTests(StoreApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("Choose a size or type", str(response.json()))
 
+    def test_a_listing_without_variations_can_be_ordered_without_a_variant(self):
+        listing = Listing.objects.create(
+            seller=self.staff,
+            category=self.listing.category,
+            title="Book",
+            description="A book with no selectable options.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price=Decimal("120.00"),
+            quantity=3,
+            meetup_place="OSA Office",
+            is_official=True,
+        )
+        self.client.force_authenticate(self.student)
+
+        response = self.client.post(
+            "/api/v1/store/tickets/",
+            {"items": [{"listing": listing.pk, "quantity": 1}]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        ticket = OfficialTicket.objects.get(reference=response.json()["reference"])
+        item = ticket.items.get()
+        self.assertIsNone(item.variant)
+        self.assertEqual(item.unit_price, Decimal("120.00"))
+
+    def test_empty_or_inactive_variations_do_not_require_a_selection(self):
+        listing = Listing.objects.create(
+            seller=self.staff,
+            category=self.listing.category,
+            title="Book with stale options",
+            description="An old listing whose options were disabled.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price=Decimal("120.00"),
+            quantity=3,
+            meetup_place="OSA Office",
+            is_official=True,
+        )
+        ListingVariant.objects.create(
+            listing=listing, name="Old option", on_hand=0, available=0, is_active=False
+        )
+        self.client.force_authenticate(self.student)
+
+        response = self.client.post(
+            "/api/v1/store/tickets/",
+            {"items": [{"listing": listing.pk, "quantity": 1}]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        ticket = OfficialTicket.objects.get(reference=response.json()["reference"])
+        self.assertIsNone(ticket.items.get().variant)
+
+    def test_a_non_variant_listing_is_decremented_when_the_ticket_is_claimed(self):
+        listing = Listing.objects.create(
+            seller=self.staff,
+            category=self.listing.category,
+            title="Unvaried notebook",
+            description="A notebook with no selectable options.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.NEW,
+            price=Decimal("80.00"),
+            quantity=2,
+            meetup_place="OSA Office",
+            is_official=True,
+        )
+        self.client.force_authenticate(self.student)
+        created = self.client.post(
+            "/api/v1/store/tickets/",
+            {"items": [{"listing": listing.pk, "quantity": 1}]},
+            format="json",
+        )
+        reference = created.json()["reference"]
+
+        self.client.force_authenticate(self.staff)
+        for target in ("confirmed", "ready_for_pickup", "claimed"):
+            response = self.client.post(
+                f"/api/v1/store/tickets/{reference}/transition/",
+                {"status": target},
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.quantity, 1)
+        self.assertEqual(listing.sold_count, 1)
+
     # -- face to face: office staff recording a walk-in request ------------
 
     def staff_order_for(self, email, quantity=1):
