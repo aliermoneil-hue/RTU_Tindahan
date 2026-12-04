@@ -165,6 +165,10 @@ def place_order(
     """lines = [{"listing": <Listing>, "quantity": int}], all from one seller."""
     if not getattr(buyer, "is_verified", False):
         raise ValidationError("Verify your RTU email before sending a request.")
+    # The System Administrator operates the platform (and the Official RTU
+    # Store): administrator accounts never place orders of any kind.
+    if getattr(buyer, "is_administrator", False):
+        raise ValidationError("Administrator accounts cannot place orders.")
     if not lines:
         raise ValidationError("Add at least one item.")
 

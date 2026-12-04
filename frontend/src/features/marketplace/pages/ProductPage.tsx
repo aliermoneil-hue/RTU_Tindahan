@@ -42,6 +42,7 @@ export function ProductPage() {
     toggleSellerFav,
     addToCart,
     isStoreManager,
+    isAdminUser,
     canTrade,
     officialPickupWindow,
     reserveNow,
@@ -247,10 +248,15 @@ export function ProductPage() {
   // or Office Staff): its listings are their own products, so the request
   // actions are replaced by a badge, same as a campus seller's own listing.
   const managesStore = isOfficialStore && isStoreManager
-  const blocksPurchase = isOwnListing || managesStore
-  const ownItemNote = isOwnListing
-    ? 'Your listing — you cannot order your own item.'
-    : 'You manage this store item.'
+  // Administrator accounts never place orders, campus or official: browsing
+  // stays open, the request actions are replaced by a notice.
+  const adminCannotOrder = Boolean(isAdminUser)
+  const blocksPurchase = adminCannotOrder || isOwnListing || managesStore
+  const ownItemNote = adminCannotOrder
+    ? 'Administrator accounts cannot place orders.'
+    : isOwnListing
+      ? 'Your listing — you cannot order your own item.'
+      : 'You manage this store item.'
   const isOutOfStock = availStock < 1
   const inCartLine = currentAccount?.cart.find(
     (c) => c.id === p.id && (c.vid || '') === (chosenVar ? chosenVar.id : ''),
@@ -297,6 +303,10 @@ export function ProductPage() {
         : chosenFulfillment
 
   const handleReserveAction = (asReservation: boolean) => {
+    if (adminCannotOrder) {
+      toast('Administrator accounts cannot place orders.')
+      return
+    }
     if (isOwnListing) {
       toast("Your listing — you cannot order your own item.")
       return

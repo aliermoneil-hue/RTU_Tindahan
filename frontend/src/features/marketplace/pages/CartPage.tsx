@@ -237,6 +237,7 @@ function EditMeetupForm({
 export function CartPage() {
   const {
     currentAccount,
+    isAdminUser,
     cartStep,
     setCartStep,
     cartMsg,
@@ -341,6 +342,34 @@ export function CartPage() {
   const presetPlaces = PLACES.filter((pl) => pl !== 'Others')
 
   if (!currentAccount) return null
+
+  // The System Administrator operates the platform and never places orders:
+  // browsing stays open, the request cart and checkout do not exist for them.
+  if (isAdminUser) {
+    return (
+      <div
+        className="card stack"
+        style={{ alignItems: 'center', textAlign: 'center', padding: 40 }}
+      >
+        <span style={{ color: 'var(--blue)' }}>
+          <Icon name="shield" />
+        </span>
+        <b>Administrator accounts cannot place orders</b>
+        <p className="small muted" style={{ maxWidth: '52ch' }}>
+          You are signed in as the System Administrator. You can browse every
+          listing, but the request cart and checkout are not available to
+          administrator accounts.
+        </p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => navigate('marketplace')}
+        >
+          Back to marketplace
+        </button>
+      </div>
+    )
+  }
 
   const orderIdSet = new Set<string>(lastOrderIds)
   if (lastOrderId) orderIdSet.add(lastOrderId)

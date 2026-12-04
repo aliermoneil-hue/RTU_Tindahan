@@ -2414,6 +2414,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       }
       const p = byId(id)
       if (!p) return false
+      // Administrator accounts never place orders, campus or official.
+      if (isAdminUser) {
+        toast('Administrator accounts cannot place orders.')
+        return false
+      }
       if (p.owner && p.owner === currentAccount.email) {
         toast('That is your own listing.')
         return false
@@ -2548,7 +2553,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       playSuccess()
       return true
     },
-    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, isStoreManager, toast],
+    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, isAdminUser, isStoreManager, toast],
   )
 
   const reserveNow = useCallback(
@@ -2710,6 +2715,13 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const sendMeetupRequest = useCallback(() => {
     if (submittingRef.current) return
     if (!currentAccount) return
+    // Administrator accounts never place orders, even with a stale cart line.
+    if (isAdminUser) {
+      const msg = 'Administrator accounts cannot place orders.'
+      setCartErr(msg)
+      toast(msg)
+      return
+    }
     if (!cartAgree) {
       setCartErr('Please confirm that you understand how payment works.')
       return
@@ -3372,6 +3384,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     byId,
     allOnSale,
     baoOrderProblem,
+    isAdminUser,
     toast,
     refreshStore,
     refreshOrders,

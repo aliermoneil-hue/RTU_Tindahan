@@ -33,6 +33,7 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
   const {
     currentAccount,
     isStaffUser,
+    isAdminUser,
     canModerate,
     canTrade,
     cartCount,
@@ -263,8 +264,9 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
             )}
           </div>
 
-          {/* Cart is a buy/sell feature: hidden for Moderator accounts. */}
-          {canTrade && (
+          {/* Cart is a buy/sell feature: hidden for Moderator accounts and
+              for the System Administrator, who never places orders. */}
+          {canTrade && !isAdminUser && (
           <Link
             to="cart"
             className="iconbtn"

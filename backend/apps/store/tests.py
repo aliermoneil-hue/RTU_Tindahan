@@ -136,6 +136,20 @@ class OfficialStoreTestCase(TestCase):
                 ],
             )
 
+    def test_administrator_cannot_order_anything_from_the_store(self):
+        # The System Administrator operates the platform: administrator
+        # accounts never place orders, campus or official.
+        admin = make_user("admin-store@rtu.edu.ph", role=User.Role.ADMINISTRATOR)
+        with self.assertRaises(ValidationError) as ctx:
+            place_official_order(
+                buyer=admin,
+                items=[{"listing": self.listing, "variant": self.variant, "quantity": 1}],
+            )
+        self.assertIn(
+            "Administrator accounts cannot place orders.", str(ctx.exception)
+        )
+        self.assertEqual(OfficialTicket.objects.count(), 0)
+
     def test_staff_cannot_order_the_store_items_they_manage(self):
         # The office staff (and the administrator) run the Official RTU
         # Store: ordering its listings back is ordering their own items.

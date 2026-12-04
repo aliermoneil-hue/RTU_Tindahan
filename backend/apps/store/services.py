@@ -176,10 +176,13 @@ def place_official_order(
     """Create a ticket and reserve stock. items = [{listing, variant, quantity}]."""
     if not buyer.is_verified:
         raise ValidationError("Verify your RTU email before ordering.")
-    # The Official RTU Store is managed by the System Administrator and the
-    # office staff; they are the seller side of every official listing and
-    # cannot order it for themselves. Walk-in requests stay working because
-    # their effective buyer is the student named in buyer_email.
+    # The System Administrator operates the platform: administrator accounts
+    # never place orders, campus or official. Office Staff run the Official
+    # RTU Store and are the seller side of every official listing, so they
+    # cannot order it for themselves either; walk-in requests stay working
+    # because their effective buyer is the student named in buyer_email.
+    if buyer.is_administrator:
+        raise ValidationError("Administrator accounts cannot place orders.")
     if buyer.is_office_staff:
         raise ValidationError("You cannot place an order for your own listing.")
     if not items:

@@ -268,6 +268,29 @@ class OrderApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(Order.objects.count(), 0)
 
+    def test_an_administrator_cannot_place_any_order(self):
+        admin = make_user("admin@rtu.edu.ph")
+        admin.role = User.Role.ADMINISTRATOR
+        admin.save()
+
+        self.client.force_authenticate(admin)
+        response = self.client.post(
+            "/api/v1/orders/",
+            {
+                "lines": [{"listing": self.listing.pk, "quantity": 1}],
+                "fulfillment": "pickup",
+                "meetup_place": "Main lobby",
+                "meetup_time": "12:00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn(
+            "Administrator accounts cannot place orders.", str(response.json())
+        )
+        self.assertEqual(Order.objects.count(), 0)
+
     def test_a_staff_member_can_place_an_order(self):
         staff = make_user("2024-999002@rtu.edu.ph")
         staff.role = User.Role.OFFICE_STAFF
