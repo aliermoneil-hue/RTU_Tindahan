@@ -301,8 +301,9 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   const otpEmail = otp?.to ?? step1.email
 
   // Staff/faculty mode: "Staff" chosen, or a complete non-numerical
-  // @rtu.edu.ph address typed. When active, hide Program and Year level
-  // completely; backend receives RTU Staff / Faculty and null (Not Applicable).
+  // @rtu.edu.ph address typed. The Program dropdown ALWAYS stays visible so
+  // the user sees "Staff" selected and can switch back to a degree program
+  // anytime; only the Year-level field hides (submitted as Not Applicable).
   const draftEmail = step1.email.trim().toLowerCase()
   const isStaffMode =
     step1.prog === 'Staff' || (RTU_EMAIL.test(draftEmail) && !STUDENT_EMAIL.test(draftEmail))
@@ -372,27 +373,40 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
               </div>
             </div>
 
-            {/* Nothing is displayed for Program and Year level when signing up
-                with a non-numerical RTU staff/faculty email or Staff option. */}
-            {!isStaffMode && (
-              <div className="grid2 prog-row">
-                <div className="field">
-                  <label htmlFor="v-prog">Program</label>
-                  <SelectDropdown
-                    id="v-prog"
-                    value={step1.prog}
-                    options={PROGRAM_OPTIONS}
-                    onChange={(value) => {
-                      setStep1((prev) => ({
-                        ...prev,
-                        prog: value,
-                        year: value === 'Staff' ? null : (prev.year ?? 1),
-                      }))
-                      setEmailErr(null)
-                    }}
-                    aria-label="Program"
-                  />
-                </div>
+            {/* Program is ALWAYS visible: students pick a degree program,
+                staff/faculty see "Staff" selected and can switch back anytime.
+                Only the Year-level field hides while "Staff" is selected (or a
+                non-numerical RTU staff/faculty email is entered); it comes back
+                defaulted to 1st year when a college program is chosen. */}
+            <div className="grid2 prog-row">
+              <div
+                className="field"
+                style={isStaffMode ? { gridColumn: '1 / -1' } : undefined}
+              >
+                <label htmlFor="v-prog">Program</label>
+                <SelectDropdown
+                  id="v-prog"
+                  value={step1.prog}
+                  options={PROGRAM_OPTIONS}
+                  onChange={(value) => {
+                    setStep1((prev) => ({
+                      ...prev,
+                      prog: value,
+                      // Leaving "Staff" for a degree program: Year level returns
+                      // right next to Program, defaulted to 1st year.
+                      year:
+                        value === 'Staff'
+                          ? null
+                          : prev.prog === 'Staff' || prev.year == null
+                            ? 1
+                            : prev.year,
+                    }))
+                    setEmailErr(null)
+                  }}
+                  aria-label="Program"
+                />
+              </div>
+              {!isStaffMode && (
                 <div className="field">
                   <label htmlFor="v-year">Year level</label>
                   <SelectDropdown
@@ -405,8 +419,8 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                     aria-label="Year level"
                   />
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           <div className="card stack" style={{ gap: 12 }}>
             <b>Sign-in details</b>
