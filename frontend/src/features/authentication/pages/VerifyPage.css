@@ -376,14 +376,6 @@
     height: 42px;
   }
 
-  /* .grid2 qualifier outranks the top-level 40px trigger rule below (equal
-     count of classes otherwise, and this media block sits earlier in the
-     file, so the later 40px rule would win). */
-  .verify-page .verify-card-shell .grid2 .select-dropdown-trigger {
-    height: 42px;
-    min-height: 42px;
-  }
-
   .verify-page .verify-card-shell .field label {
     font-size: 12px;
     font-weight: 600;
@@ -442,26 +434,35 @@
    <960px, but the Program picker must behave on the desktop split too.
    ========================================================================== */
 
-/* The shared trigger is inline-flex sized to its label (min 175px): the long
-   degree-program names overflowed the Year-level column and the short
-   "Staff" value under-filled the field. Fill the grid column instead, pin
-   ONE fixed height (40px = the form's .input height on desktop) and clip
-   overflow so a long label can never stretch the box taller than the
-   Year-level box. */
+/* Program and Year level triggers share ONE identical box: full column
+   width, fixed h-11 (44px) height, equal horizontal padding (px-3.5), flex
+   row with the chevron pushed right, and LEFT-aligned text (a global button
+   rule otherwise centers it; both triggers must match and read left). */
 .verify-page .verify-card-shell .select-dropdown-trigger {
-  width: 100%;
-  height: 40px;
-  min-height: 40px;
+  width: 100%;          /* w-full */
+  min-width: 0;         /* the shared 175px min-width made the Year-level
+                           trigger overflow its narrow 1fr grid column */
+  height: 44px;         /* h-11 */
+  min-height: 44px;
+  padding: 0 14px;      /* px-3.5 */
+  display: flex;        /* flex */
+  align-items: center;  /* items-center */
+  justify-content: space-between; /* justify-between */
+  text-align: left;     /* text-left */
   overflow: hidden;
 }
 
-/* Truncate the selected text: the shared .select-dropdown-value already has
-   overflow hidden + ellipsis + nowrap, but as a flex item it cannot shrink
-   without min-width: 0 — without it "Bachelor of Science in Information
-   Technology" overflows the fixed-height trigger instead of eliding. */
+/* Truncate the selected label so "Bachelor of Science in Information
+   Technology" elides instead of changing the box height or spilling out of
+   the trigger: min-width: 0 + flex let the span shrink inside the flex row
+   so the shared ellipsis/nowrap actually engage. */
 .verify-page .verify-card-shell .select-dropdown-trigger .select-dropdown-value {
   min-width: 0;
   flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
 }
 
 /* Give the program name the wider column so the longest label
