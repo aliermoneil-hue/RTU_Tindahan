@@ -187,12 +187,45 @@ def place_order(
         if listing.listing_type == Listing.Type.PRODUCT and quantity > listing.quantity:
             raise ValidationError(f"Only {listing.quantity} of {listing.title} left.")
 
+    # Duplicate guard: a buyer double-clicking "Send order request" can fire the
+    # same creation twice within a few seconds. Reject if an identical request
+    # (same buyer, seller, meetup details, still REQUESTED) was already placed
+    # recently — the first one stands, the second is a no-op that returns it.
+    duplicate = (
+        Order.objects.filter(
+            buyer=buyer,
+            seller_id=seller_id,
+            status=Order.Status.REQUESTED,
+            fulfillment=fulfillment,
+            meetup_place=meetup_place[:200],
+            meetup_date=meetup_date,
+            meetup_time=meetup_time[:40],
+            created_at__gte=timezone.now() - timedelta(seconds=10),
+        )
+        .select_related("buyer", "seller")
+        .first()
+    )
+    if duplicate:
+        return duplicate
+
     # Two buyers can compute the same next number in the same instant. The loser
     # of that race gets a fresh number rather than a database error.
     order = None
     for attempt in range(5):
         try:
             with transaction.atomic():
+                # Lock each listing row so concurrent requests for the last
+                # unit can't both pass the stock check and oversell inventory.
+                locked_listings = []
+                for row in lines:
+                    listing = Listing.objects.select_for_update().get(pk=row["listing"].pk)
+                    quantity = int(row["quantity"])
+                    if listing.listing_type == Listing.Type.PRODUCT and quantity > listing.quantity:
+                        raise ValidationError(
+                            f"This item is no longer available in the requested quantity."
+                        )
+                    locked_listings.append((listing, quantity))
+
                 order = Order.objects.create(
                     reference=_next_reference(timezone.localdate()),
                     buyer=buyer,
@@ -205,16 +238,24 @@ def place_order(
                     payment_method=payment_method or Order.Payment.DIRECT,
                     payment_set_by=buyer,
                     expires_at=_expiry_for(timezone.now()),
+                    stock_held_at=timezone.now(),
                 )
-                for row in lines:
-                    listing = row["listing"]
+                for listing, quantity in locked_listings:
                     OrderLine.objects.create(
                         order=order,
                         listing=listing,
                         title=listing.title,
-                        quantity=int(row["quantity"]),
+                        quantity=quantity,
                         unit_price=listing.price,
                     )
+                    # Decrement available stock for the reserved units.
+                    if listing.listing_type == Listing.Type.PRODUCT:
+                        listing.quantity = listing.quantity - quantity
+                        if listing.quantity == 0:
+                            listing.availability_status = Listing.AvailabilityStatus.SOLD
+                        listing.save(
+                            update_fields=["quantity", "availability_status", "updated_at"]
+                        )
             break
         except IntegrityError as exc:
             if "reference" not in str(exc).lower() or attempt == 4:

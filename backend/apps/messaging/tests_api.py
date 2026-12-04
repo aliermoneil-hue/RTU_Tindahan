@@ -5,6 +5,8 @@ from decimal import Decimal
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from unittest.mock import patch
+
 from apps.accounts.models import User
 from apps.catalog.models import Category, Listing
 from apps.audit.models import AuditLog
@@ -468,3 +470,54 @@ class ConversationReportTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertTrue(response.json()["is_thread_report"])
         self.assertEqual(response.json()["reported_messages"], [])
+
+
+class PrivateMessageScreeningTests(APITestCase):
+    """MS-03: private direct messages bypass CML and OCR entirely.
+
+    Nothing in the message path calls the screening providers; content is
+    exposed to moderators only through an explicit Report.
+    """
+
+    def setUp(self):
+        self.seller = make_user("2024-111112@rtu.edu.ph")
+        self.buyer = make_user("2024-222223@rtu.edu.ph")
+        category = Category.objects.create(name="Gadgets")
+        self.listing = Listing.objects.create(
+            seller=self.seller,
+            category=category,
+            title="Secondhand Calculator",
+            description="All keys working.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price=Decimal("350.00"),
+            quantity=1,
+            meetup_place="Main lobby",
+            moderation_status=Listing.ModerationStatus.APPROVED,
+            availability_status=Listing.AvailabilityStatus.AVAILABLE,
+        )
+        self.client.force_authenticate(self.buyer)
+        opened = self.client.post(
+            "/api/v1/conversations/",
+            {"seller_email": self.seller.email, "listing": self.listing.slug},
+            format="json",
+        )
+        self.assertEqual(opened.status_code, status.HTTP_201_CREATED, opened.json())
+        self.conversation_id = opened.json()["id"]
+
+    def test_sending_a_private_message_runs_no_screening(self):
+        from apps.screening.models import ScreeningResult
+
+        # Prohibited-ish text inside a private message: it must not be
+        # screened by CML or OCR at all.
+        with patch("apps.screening.services.run_screening") as screened:
+            response = self.client.post(
+                f"/api/v1/conversations/{self.conversation_id}/messages/",
+                {"body": "Private: my number is 0917, buy this vape, pay first."},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        screened.assert_not_called()
+        # Messages are not a screening target: no audit row exists.
+        self.assertEqual(ScreeningResult.objects.count(), 0)

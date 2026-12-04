@@ -8,6 +8,7 @@ private exchange cannot be read to find something else to act on.
 
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from rest_framework.authtoken.models import Token
 
 from apps.accounts.models import User
 from apps.audit.services import record
@@ -133,7 +134,23 @@ def resolve_report(*, report, by, action, note=""):
         user = report.reported_user
         user.status = user.Status.SUSPENDED
         user.is_active = False
-        user.save(update_fields=["status", "is_active"])
+        user.status_note = note
+        user.status_changed_at = timezone.now()
+        user.status_changed_by = by
+        user.suspended_until = timezone.now() + timezone.timedelta(days=7)
+        user.save(
+            update_fields=[
+                "status",
+                "is_active",
+                "status_note",
+                "status_changed_at",
+                "status_changed_by",
+                "suspended_until",
+            ]
+        )
+        # End the session now, not at the next request — same as the admin
+        # status endpoint, so the login gate immediately rejects this account.
+        Token.objects.filter(user=user).delete()
         notify(
             report.reported_user,
             (
@@ -144,6 +161,14 @@ def resolve_report(*, report, by, action, note=""):
             link_kind="",
             link_id="",
             actor=by,
+        )
+        record(
+            by,
+            "suspend user",
+            target_type="user",
+            target_id=user.pk,
+            target_name=user.display_name,
+            note=note,
         )
 
     notify(

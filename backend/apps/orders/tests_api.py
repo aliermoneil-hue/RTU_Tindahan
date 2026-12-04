@@ -101,7 +101,7 @@ class OrderApiTests(APITestCase):
         notice = Notification.objects.filter(
             user=self.seller, link_id=reference
         ).latest("id")
-        self.assertIn("proposed a new meetup", notice.text)
+        self.assertIn("rescheduled the pickup", notice.text)
         self.assertIn("Canteen", notice.text)
         self.assertIn("12:00 to 1:00 PM", notice.text)
 
@@ -146,6 +146,49 @@ class OrderApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("status", response.json())
 
+    def test_reschedule_accepts_patch_and_stores_note(self):
+        reference = self.request_order().json()["reference"]
+        self.client.force_authenticate(self.buyer)
+        response = self.client.patch(
+            f"/api/v1/orders/{reference}/reschedule/",
+            {
+                "pickup_date": "2099-01-10",
+                "pickup_time": "2:00 to 3:00 PM",
+                "pickup_place": "Canteen",
+                "reason": "Item restocking, moved pickup to Jan 10",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertEqual(body["meetup_place"], "Canteen")
+        self.assertEqual(body["meetup_date"], "2099-01-10")
+        self.assertEqual(body["meetup_time"], "2:00 to 3:00 PM")
+        order = Order.objects.get(reference=reference)
+        self.assertEqual(order.note, "Item restocking, moved pickup to Jan 10")
+
+        notice = Notification.objects.filter(
+            user=self.seller, link_id=reference
+        ).latest("id")
+        self.assertIn("rescheduled the pickup", notice.text)
+        self.assertIn("Item restocking", notice.text)
+
+    def test_reschedule_without_note_keeps_order_intact(self):
+        reference = self.request_order().json()["reference"]
+        self.client.force_authenticate(self.buyer)
+        response = self.client.patch(
+            f"/api/v1/orders/{reference}/reschedule/",
+            {
+                "place": "Canteen",
+                "date": "2099-01-10",
+                "time_window": "2:00 to 3:00 PM",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # The reference (ticket number) is untouched by a reschedule.
+        self.assertEqual(Order.objects.get(reference=reference).reference, reference)
+
     def test_a_stranger_sees_no_orders(self):
         self.request_order()
 
@@ -173,6 +216,60 @@ class OrderApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Order.objects.count(), 0)
+
+    def test_a_moderator_cannot_place_an_order(self):
+        moderator = make_user("2024-999001@rtu.edu.ph")
+        moderator.role = User.Role.MODERATOR
+        moderator.save()
+
+        self.client.force_authenticate(moderator)
+        response = self.client.post(
+            "/api/v1/orders/",
+            {
+                "lines": [{"listing": self.listing.pk, "quantity": 1}],
+                "fulfillment": "pickup",
+                "meetup_place": "Main lobby",
+                "meetup_time": "12:00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_a_staff_member_can_place_an_order(self):
+        staff = make_user("2024-999002@rtu.edu.ph")
+        staff.role = User.Role.OFFICE_STAFF
+        staff.save()
+
+        self.client.force_authenticate(staff)
+        response = self.client.post(
+            "/api/v1/orders/",
+            {
+                "lines": [{"listing": self.listing.pk, "quantity": 1}],
+                "fulfillment": "pickup",
+                "meetup_place": "Main lobby",
+                "meetup_time": "12:00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_a_student_can_place_an_order(self):
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/orders/",
+            {
+                "lines": [{"listing": self.listing.pk, "quantity": 1}],
+                "fulfillment": "pickup",
+                "meetup_place": "Main lobby",
+                "meetup_time": "12:00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
 
     def test_more_than_the_stock_is_refused(self):
         response = self.request_order(4)

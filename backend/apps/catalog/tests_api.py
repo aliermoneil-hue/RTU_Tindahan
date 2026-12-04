@@ -620,12 +620,11 @@ class StaffListingPublicationTests(APITestCase):
         self.assertTrue(response.json()["is_official"])
         self.assertEqual(response.json()["moderation_status"], "approved")
 
-    def test_a_moderators_own_post_is_live_but_not_official(self):
+    def test_a_moderator_cannot_create_a_listing(self):
         response = self.post_as(self.moderator)
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.json()["moderation_status"], "approved")
-        self.assertFalse(response.json()["is_official"])
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Listing.objects.count(), 0)
 
     def test_the_administrators_listing_is_in_the_public_feed_without_approval(self):
         self.post_as(self.admin)

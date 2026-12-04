@@ -11,7 +11,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.permissions import IsVerifiedUser
+from apps.accounts.permissions import CanTrade
 from apps.audit.services import record
 from apps.notifications.services import notify
 
@@ -91,7 +91,9 @@ class OrderViewSet(
 
     def get_permissions(self):
         if self.action == "create":
-            return [IsVerifiedUser()]
+            # BR-01: verified members may place orders, but a Moderator may not
+            # buy (moderation is their lane, not the marketplace).
+            return [CanTrade()]
         return [IsAuthenticated()]
 
     @action(detail=False, methods=["get"], url_path="export")
@@ -193,22 +195,43 @@ class OrderViewSet(
             raise serializers.ValidationError(details(exc))
         return Response(OrderSerializer(order, context=self.get_serializer_context()).data)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["post", "patch"])
     def reschedule(self, request, reference=None):
         """Either party proposes a new meetup place, day and window.
 
         A reschedule is a proposal, not a state change: the order keeps its
-        status and the other side is notified with the new details. Only an
-        order that is still waiting (requested or accepted) can move.
+        status and its reference (ORD-... / TXN-...), and the other side is
+        notified with the new pickup details. Only an order that is still
+        waiting (requested or accepted) can move. An optional note/reason is
+        stored on the order and, when a chat thread exists between the two
+        parties, posted as a system message so both sides see the updated
+        pickup date in the thread.
         """
         order = self.get_object()
         if order.status not in (Order.Status.REQUESTED, Order.Status.ACCEPTED):
             raise serializers.ValidationError(
                 {"status": "This order is closed and cannot be rescheduled."}
             )
-        place = (request.data.get("place") or "").strip()
-        window = (request.data.get("time_window") or "").strip()
-        raw_date = request.data.get("date") or ""
+        place = (
+            request.data.get("place")
+            or request.data.get("pickup_place")
+            or request.data.get("meetup_place")
+            or ""
+        ).strip()
+        window = (
+            request.data.get("time_window")
+            or request.data.get("pickup_time")
+            or request.data.get("time")
+            or request.data.get("meetup_time")
+            or ""
+        ).strip()
+        raw_date = (
+            request.data.get("date")
+            or request.data.get("pickup_date")
+            or request.data.get("meetup_date")
+            or ""
+        )
+        note = (request.data.get("note") or request.data.get("reason") or "").strip()
         if not place:
             raise serializers.ValidationError({"place": "Choose a meetup place."})
         if not window:
@@ -231,21 +254,45 @@ class OrderViewSet(
         order.meetup_place = place[:200]
         order.meetup_time = window[:40]
         order.meetup_date = meetup_date
-        order.save(update_fields=["meetup_place", "meetup_time", "meetup_date"])
+        fields = ["meetup_place", "meetup_time", "meetup_date"]
+        if note:
+            order.note = note[:1000]
+            fields.append("note")
+        order.save(update_fields=fields + ["updated_at"])
 
         other = order.seller if request.user.id == order.buyer_id else order.buyer
         when = f"{place}, {window}"
         if meetup_date:
             when = f"{place}, {meetup_date.strftime('%b %-d')} {window}"
+        actor_name = request.user.display_name or request.user.email
         notify(
             other,
-            f"{request.user.display_name or request.user.email} proposed a new "
-            f"meetup for {order.reference}: {when}.",
+            f"{actor_name} rescheduled the pickup for {order.reference}: {when}."
+            + (f" Reason: {note}" if note else ""),
             kind="order",
             link_kind="order",
             link_id=order.reference,
             actor=request.user,
         )
+        # Optional system message in the order's chat thread, when one exists.
+        try:
+            first_listing_id = order.lines.values_list("listing_id", flat=True).first()
+            if first_listing_id:
+                from apps.messaging.models import Conversation, Message
+
+                conv = Conversation.objects.filter(
+                    buyer=order.buyer, seller=order.seller, listing_id=first_listing_id
+                ).first()
+                if conv:
+                    body = (
+                        f"{actor_name} rescheduled the pickup for {order.reference} "
+                        f"to {when}." + (f" Reason: {note}" if note else "")
+                    )
+                    Message.objects.create(conversation=conv, sender=None, body=body)
+                    conv.save(update_fields=["updated_at"])
+        except Exception:
+            # A chat thread may not exist yet; the in-app notification still goes out.
+            pass
         record(
             request.user,
             "reschedule order meetup",

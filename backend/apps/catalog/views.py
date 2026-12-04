@@ -34,7 +34,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 
 from apps.accounts.models import User
-from apps.accounts.permissions import IsAdministrator, IsModerator, IsVerifiedUser
+from apps.accounts.permissions import CanTrade, IsAdministrator, IsModerator
 from apps.audit.services import record
 from apps.notifications.services import notify
 from apps.screening.services import record_moderator_decision, run_screening
@@ -244,6 +244,7 @@ class ListingViewSet(viewsets.ModelViewSet):
         visible = Q(
             moderation_status=Listing.ModerationStatus.APPROVED,
             availability_status=Listing.AvailabilityStatus.AVAILABLE,
+            quantity__gt=0,
             # AD-01: a suspended or banned seller's listings leave the
             # marketplace without anyone having to delete them by hand.
             seller__status="active",
@@ -393,8 +394,9 @@ class ListingViewSet(viewsets.ModelViewSet):
         if self.action in {"list", "retrieve"}:
             return [AllowAny()]
         if self.action in {"create", "update", "partial_update", "destroy"}:
-            # BR-01: only verified RTU members may sell.
-            return [IsVerifiedUser()]
+            # BR-01: only verified RTU members may sell, and a Moderator may
+            # not list at all (moderation is their lane, not the marketplace).
+            return [CanTrade()]
         return [IsModerator()]
 
     def _check_owner(self, listing):
@@ -405,23 +407,20 @@ class ListingViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         listing = serializer.save()
-        if request.user.is_moderator or request.user.is_office_staff:
-            # The staff sell screen says "what you post goes live right away",
-            # and that is true for every staff role. Officialness is narrower:
-            # only Office Staff (and an administrator) publish Official Store
-            # stock, so a moderator's own item is a live campus-seller listing.
-            if request.user.is_office_staff:
-                listing.is_official = True
-                listing.save(update_fields=["is_official", "updated_at"])
+        if request.user.is_office_staff:
+            # The staff sell screen says "what you post goes live right away".
+            # Officialness is narrower: only Office Staff (and an
+            # administrator) publish Official Store stock, so a staff member's
+            # own item is a live campus-seller listing with is_official set.
+            listing.is_official = True
+            listing.save(update_fields=["is_official", "updated_at"])
             listing.approve()
-            # The forum's "New listings"/"Notices" tabs are fed here: staff
-            # stock goes up as a notice, a staff member's own item as a listing.
+            # The forum's "New listings"/"Notices" tabs are fed here: staff stock
+            # goes up as a notice, a staff member's own item as a listing.
             announce_listing(listing)
             record(
                 request.user,
-                "publish official listing"
-                if listing.is_official
-                else "publish staff listing",
+                "publish official listing",
                 target_type="listing",
                 target_id=listing.slug,
                 target_name=listing.title,
@@ -453,7 +452,7 @@ class ListingViewSet(viewsets.ModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        if request.user.is_moderator or request.user.is_office_staff:
+        if request.user.is_office_staff:
             # A staff member's own listing stays live after an edit, whether it
             # is official store stock or their own campus-seller item.
             listing.approve()
@@ -651,6 +650,7 @@ def top_selling(request):
         .filter(
             moderation_status=Listing.ModerationStatus.APPROVED,
             availability_status=Listing.AvailabilityStatus.AVAILABLE,
+            quantity__gt=0,
             seller__status="active",
         )
         .order_by("-sold_count", "-view_count", "-created_at")[:5]

@@ -51,6 +51,25 @@ class IsModerator(IsVerifiedUser):
         return super().has_permission(request, view) and request.user.is_moderator
 
 
+class CanTrade(IsVerifiedUser):
+    """BR-01 refined: a verified member may buy and sell, except a Moderator.
+
+    Moderators review flagged content, reports, and appeals, but they may not
+    create a listing or place an order. Office Staff and verified students
+    share the same buy/sell rights, and an administrator keeps full access.
+    """
+
+    message = "A moderator may not buy or sell on the marketplace."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not super().has_permission(request, view):
+            return False
+        # Exact role match: an administrator (role = administrator) is not a
+        # moderator, so it keeps full access here.
+        return user.role != User.Role.MODERATOR
+
+
 class IsAdministrator(IsActiveAccount):
     """AD-01 to AD-05: account, role, category, and audit management."""
 
