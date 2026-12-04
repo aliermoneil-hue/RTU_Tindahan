@@ -17,7 +17,7 @@ import {
   baoStatusOf,
   baoUnit,
 } from '../../baoHelpers'
-import { hasVars, peso, stamp, stockOf, unitPrice, vLineName, varLabel } from '../../constants'
+import { findVar, hasVars, normCat, peso, stamp, stockOf, unitPrice, vLineName, varLabel } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
 import type { BaoStatus, TransactionRecord } from '../../types'
 import './StoreOrdersPage.css'
@@ -62,6 +62,17 @@ export function StoreOrdersPage() {
   const [toFilter, setToFilter] = useState('')
   const [pickFilter, setPickFilter] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  // Description toggle state per line item (key = `${pid}-${vid}`); empty =
+  // description shown in full by default. Long descriptions offer "Show less" /
+  // "Show description" while defaulting to the full text.
+  const [collapsedDesc, setCollapsedDesc] = useState<Set<string>>(new Set())
+  const toggleDesc = (key: string) =>
+    setCollapsedDesc((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   const filtersAnchorRef = useRef<HTMLDivElement>(null)
 
   // Admin Store orders row actions overflow menu (one row open at a time)
@@ -812,7 +823,48 @@ export function StoreOrdersPage() {
                             {t.buyerName}
                             <div className="tiny muted">{t.buyerSid || ''}</div>
                           </td>
-                          <td>{t.summary}</td>
+                          <td className="bao-items">
+                            {t.lines.map((l, i) => {
+                              const p = byId(l.pid)
+                              const title = p ? p.name : String(l.name).replace(/ \(.*\)$/, '')
+                              const variation = p && l.vid ? varLabel(p, findVar(p, l.vid)) : ''
+                              const category = p ? normCat(p) : ''
+                              const desc = p ? p.desc : ''
+                              const itemKey = `${l.pid}-${l.vid ?? ''}`
+                              const isCollapsed = collapsedDesc.has(itemKey)
+                              const showFull = desc.length <= 140 || !isCollapsed
+                              const visibleDesc = showFull ? desc : `${desc.slice(0, 120)}…`
+                              return (
+                                <div key={`${itemKey}-${i}`} className="bao-item-line">
+                                  <span className="bao-item-qty">{l.qty} &times;</span>
+                                  <div className="bao-item-body">
+                                    <span className="bao-item-title">{title}</span>
+                                    {variation && <span className="bao-item-var">{variation}</span>}
+                                    {category && <span className="bao-item-cat">{category}</span>}
+                                    {desc && (
+                                      <>
+                                        <span
+                                          className={`bao-item-desc ${isCollapsed ? 'bao-item-desc--collapsed' : ''}`}
+                                          title={desc}
+                                        >
+                                          {visibleDesc}
+                                        </span>
+                                        {desc.length > 140 && (
+                                          <button
+                                            type="button"
+                                            className="bao-item-desc-toggle"
+                                            onClick={() => toggleDesc(itemKey)}
+                                          >
+                                            {isCollapsed ? 'Show description' : 'Show less'}
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </td>
                           <td className="tnum">{t.qty}</td>
                           <td>{t.src || 'Online'}</td>
                           <td className="tnum" style={{ whiteSpace: 'nowrap' }}>

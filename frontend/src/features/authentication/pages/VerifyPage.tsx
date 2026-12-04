@@ -64,14 +64,14 @@ export function VerifyPage() {
         <button className="logo" type="button" onClick={goBack} style={{ position: 'relative', zIndex: 2 }}>
           <img className="logo-img" src={logoImg} alt="RTU Tindahan Campus Marketplace" />
         </button>
-        <h1 className="verify-hero-mobile">Create your student account.</h1>
+        <h1 className="verify-hero-mobile">Create your RTU account.</h1>
         <span className="eyebrow" style={{ position: 'relative', zIndex: 2 }}>JOIN YOUR CAMPUS</span>
         <h1 className="verify-hero-desktop" style={{ position: 'relative', zIndex: 2 }}>Sign up with a code sent to your RTU email.</h1>
         <div className="stack" style={{ gap: 8, position: 'relative', zIndex: 2 }}>{side}</div>
         <div className="note blue" style={{ position: 'relative', zIndex: 2 }}>
           <Icon name="lock" />
           <span>
-            Only RTU students and personnel with an @rtu.edu.ph email can join. The code is sent to your RTU
+            Only RTU students, faculty, and personnel with an @rtu.edu.ph email can join. The code is sent to your RTU
             email only.
           </span>
         </div>

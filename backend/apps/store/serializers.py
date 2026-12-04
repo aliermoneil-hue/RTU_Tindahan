@@ -99,6 +99,7 @@ class OfficialTicketSerializer(serializers.ModelSerializer):
             "status",
             "status_display",
             "pickup_date",
+            "time_window",
             # OS-12: assigned when the office confirms.
             "queue_number",
             "claim_notes",
@@ -204,6 +205,10 @@ class DailyCountSerializer(serializers.ModelSerializer):
 
 
 class StoreSettingSerializer(serializers.ModelSerializer):
+    # OS-13: the BAU Office pickup window, exposed as 'HH:MM' times plus a
+    # ready-made '8:00 AM to 5:00 PM' label for checkout surfaces.
+    pickup_window = serializers.CharField(read_only=True)
+
     class Meta:
         model = StoreSetting
         fields = (
@@ -213,6 +218,9 @@ class StoreSettingSerializer(serializers.ModelSerializer):
             "ordering_window_enabled",
             "ordering_window_start",
             "ordering_window_end",
+            "open_time",
+            "close_time",
+            "pickup_window",
             "allow_cancel_from",
             # EM-04: where a low stock message goes.
             "low_stock_emails",

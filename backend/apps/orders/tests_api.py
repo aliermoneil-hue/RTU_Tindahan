@@ -82,6 +82,35 @@ class OrderApiTests(APITestCase):
         bought = self.client.get("/api/v1/orders/?role=buyer")
         self.assertEqual(bought.json()["count"], 1)
 
+    def test_a_buyer_cannot_order_her_own_listing(self):
+        own_listing = Listing.objects.create(
+            seller=self.buyer,
+            category=self.category,
+            title="Buyer's own calculator",
+            description="Should not be orderable.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price=Decimal("350.00"),
+            quantity=3,
+            meetup_place="Main lobby",
+            moderation_status=Listing.ModerationStatus.APPROVED,
+            availability_status=Listing.AvailabilityStatus.AVAILABLE,
+        )
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/orders/",
+            {
+                "lines": [{"listing": own_listing.pk, "quantity": 1}],
+                "fulfillment": "pickup",
+                "meetup_place": "Main lobby",
+                "meetup_time": "12:00",
+                "note": "Should be refused.",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("own", str(response.json()).lower())
+
     def test_either_party_can_propose_a_new_meetup(self):
         created = self.request_order().json()
         reference = created["reference"]

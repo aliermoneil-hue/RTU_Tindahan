@@ -379,6 +379,15 @@ export function CartPage() {
       toast('Please select a valid fulfillment method enabled by the seller before proceeding.')
       return
     }
+    const selfOwnedSelected = cart.some((c, i) => {
+      if (!selectedCartItems.has(i)) return false
+      const p = byId(c.id)
+      return Boolean(p && currentAccount && p.owner === currentAccount.email)
+    })
+    if (selfOwnedSelected) {
+      toast("You can't order your own listing. Remove it from your request cart first.")
+      return
+    }
     playSuccess()
     sendMeetupRequest()
     setSummaryOpen(true)

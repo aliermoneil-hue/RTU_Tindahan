@@ -33,6 +33,7 @@ export interface RegisterInput {
   pass: string
   prog: string
   year: number | null
+  member_type: string
   consent: boolean
 }
 
@@ -165,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         display_name: displayName,
         password: input.pass,
         password_confirm: input.pass,
-        member_type: 'student',
+        member_type: input.member_type,
         college: input.prog,
         ...(input.year ? { year_level: input.year } : {}),
         privacy_consent: input.consent,

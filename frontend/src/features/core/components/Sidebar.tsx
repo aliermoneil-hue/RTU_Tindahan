@@ -130,7 +130,10 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
     // Intentionally empty: the toggle button is click-only, never hover-open.
   }
 
-  const activeOrders = (currentAccount?.orders || []).filter((o) => o.tab === 'Active').length
+  const buyerEmail = currentAccount?.email
+  const activeOrders = (currentAccount?.orders || []).filter(
+    (o) => o.tab === 'Active' && o.buyerEmail === buyerEmail
+  ).length
   const newSellerReqs = (currentAccount?.sellerReq || []).filter((r) => r.state === 'new' || r.state === 'accepted').length
   const openFlags = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
   const openForumReports = db.freports.filter((r) => r.status === FR_STATUS.pending).length

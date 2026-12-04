@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { DatePicker } from '@/common/components/DatePicker'
@@ -25,6 +25,7 @@ export function TransactionsPage() {
   const [kind, setKind] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const tableRef = useRef<HTMLDivElement>(null)
 
   if (!isStaffUser) {
     return (
@@ -149,13 +150,6 @@ export function TransactionsPage() {
     })
     .sort((a, b) => String(b.created).localeCompare(String(a.created)))
 
-  const waiting = db.txn.filter(
-    (t) =>
-      t.type === 'official' &&
-      !t.sellerEmail &&
-      (t.status === 'Pending' || t.status === 'Confirmed'),
-  ).length
-
   const tabs: ['all' | 'student' | 'official', string, number][] = [
     ['all', 'All transactions', mergedTxn.length],
     ['student', 'Campus sellers', mergedTxn.filter((t) => t.type === 'student').length],
@@ -184,35 +178,6 @@ export function TransactionsPage() {
         </div>
       </div>
 
-      {waiting > 0 && (
-        <div className="note" role="status">
-          <Icon name="clock" />
-          <span>
-            <b>
-              {waiting} Official RTU Store request{waiting === 1 ? '' : 's'} need
-              {waiting === 1 ? 's' : ''} staff action.
-            </b>{' '}
-            Open one to manage its ticket status, or open Store orders.
-          </span>
-          <span className="row" style={{ gap: 8 }}>
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => setTab('official')}
-            >
-              Show here
-            </button>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => navigate('baoorders')}
-            >
-              Open Store orders
-            </button>
-          </span>
-        </div>
-      )}
-
       <div className="tabs" role="tablist" aria-label="Source">
         {tabs.map((t) => (
           <button
@@ -237,14 +202,53 @@ export function TransactionsPage() {
             ['Cancelled', String(cnt('Cancelled'))],
             ['Completed value', peso(doneVal)],
           ] as const
-        ).map((x) => (
-          <div key={x[0]} className="card flat stack" style={{ gap: 2 }}>
-            <span className="small muted">{x[0]}</span>
-            <b className="tnum" style={{ fontSize: 22 }}>
-              {x[1]}
-            </b>
-          </div>
-        ))}
+        ).map((x) => {
+          const isActive = status === x[0]
+          const isValueCard = x[0] === 'Completed value'
+          const handleCardClick = () => {
+            if (isValueCard) {
+              setStatus('Completed')
+              tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              return
+            }
+            setStatus((prev) => (prev === x[0] ? '' : x[0]))
+          }
+          return (
+            <div
+              key={x[0]}
+              className={`card flat stack txstat-card${isActive ? ' txstat-card--active' : ''}`.trim()}
+              style={{ gap: 2, cursor: 'pointer' }}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isActive}
+              aria-label={
+                x[0] === 'Completed value'
+                  ? `Filter to Completed transactions (${x[1]})`
+                  : `${x[0]}: ${x[1]}`
+              }
+              onClick={handleCardClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  handleCardClick()
+                }
+              }}
+            >
+              <span className={`small muted${isActive ? ' txstat-card--label-active' : ''}`}>
+                {x[0]}
+              </span>
+              <b
+                className={`tnum${isActive ? ' txstat-card--value-active' : ''}`}
+                style={{ fontSize: 22 }}
+              >
+                {x[1]}
+              </b>
+              {isActive && (
+                <span className="txstat-card--active-indicator" aria-hidden="true" />
+              )}
+            </div>
+          )
+        })}
       </div>
 
       <div className="card tx-filters">
@@ -331,7 +335,7 @@ export function TransactionsPage() {
       </div>
 
       {rows.length ? (
-        <div className="card tx-table-card" style={{ padding: 0 }}>
+        <div className="card tx-table-card" ref={tableRef} style={{ padding: 0 }}>
           <div className="scroll-x">
             <table className="tbl tx-tbl">
               <thead>

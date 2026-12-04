@@ -353,6 +353,7 @@
   /* ITEMS column: never split words mid-word across narrow lines */
   .tbl td:nth-child(4),
   .tbl th:nth-child(4) {
+    min-width: 220px !important;
     overflow-wrap: break-word !important;
     word-break: normal !important;
     white-space: normal !important;
@@ -1518,4 +1519,74 @@
     min-height: 40px;
     font-size: 13px;
   }
+}
+
+/* ── Admin | RTU Shop > Incoming orders: ITEMS column (full details, no truncation) ── */
+.bao-items {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.4;
+}
+.bao-item-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  overflow-wrap: break-word;
+}
+.bao-item-qty {
+  color: var(--muted);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bao-item-title {
+  overflow-wrap: break-word;
+}
+.bao-item-var {
+  font-size: 0.82em;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+.bao-item-cat {
+  font-size: 0.78em;
+  color: var(--ink);
+  opacity: 0.8;
+  overflow-wrap: break-word;
+}
+.bao-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-wrap: break-word;
+}
+.bao-item-title {
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.bao-item-desc {
+  font-size: 0.85em;
+  color: var(--muted);
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+.bao-item-desc--collapsed {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bao-item-desc-toggle {
+  font-size: 0.82em;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  margin-top: 2px;
+  align-self: flex-start;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+.bao-item-desc-toggle:hover {
+  text-decoration: underline;
 }

@@ -6,15 +6,22 @@ import { Icon } from '@/common/components/Icon'
 import { ScreeningNotice } from '@/common/components/ScreeningNotice'
 
 import { Button } from '@/common/components/Button'
+import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { useAuth } from '../AuthContext'
 
 const RTU_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
+const STUDENT_EMAIL = /^\d{4}-\d{6}@rtu\.edu\.ph$/i
 
-const PROGRAMS = [
-  'BS Information Technology',
-  'BS Computer Engineering',
-  'BS Electronics Engineering',
-  'BS Business Administration',
+const PROGRAM_OPTIONS: { label: string; value: string }[] = [
+  { label: 'Staff', value: 'Staff' },
+  { label: 'Bachelor of Science in Information Technology', value: 'BS Information Technology' },
+  { label: 'BSBA in Financial Management', value: 'BSBA in Financial Management' },
+  { label: 'BSBA in Human Resource Management', value: 'BSBA in Human Resource Management' },
+  { label: 'BSBA in Marketing Management', value: 'BSBA in Marketing Management' },
+  { label: 'BSBA in Operations Management', value: 'BSBA in Operations Management' },
+  { label: 'BSE in English', value: 'BSE in English' },
+  { label: 'BSE in Mathematics', value: 'BSE in Mathematics' },
+  { label: 'BSE in Social Studies', value: 'BSE in Social Studies' },
 ]
 
 const YEARS = ['1st', '2nd', '3rd', '4th', '5th', '6th']
@@ -23,12 +30,13 @@ interface Step1Data {
   first: string
   last: string
   prog: string
-  year: number
+  year: number | null
   email: string
   pass: string
   pass2: string
   code: string
   agree: boolean
+  member_type: string
 }
 
 interface VerifyFormProps {
@@ -43,13 +51,14 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   const defaultStep1: Step1Data = {
     first: '',
     last: '',
-    prog: PROGRAMS[0],
-    year: 1,
+    prog: PROGRAM_OPTIONS[0].value,
+    year: null,
     email: '',
     pass: '',
     pass2: '',
     code: '',
     agree: false,
+    member_type: 'student',
   }
 
   const loadDraft = (): Step1Data => {
@@ -62,9 +71,10 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
         first: String(parsed.first ?? ''),
         last: String(parsed.last ?? ''),
         prog: String(parsed.prog ?? defaultStep1.prog),
-        year: Number(parsed.year) || defaultStep1.year,
+        year: parsed.year == null ? null : Number(parsed.year) || defaultStep1.year,
         email: String(parsed.email ?? ''),
         agree: Boolean(parsed.agree),
+        member_type: String(parsed.member_type ?? defaultStep1.member_type),
       }
     } catch {
       return defaultStep1
@@ -78,8 +88,8 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   // passwords or the code.
   useEffect(() => {
     try {
-      const { first, last, prog, year, email, agree } = step1
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ first, last, prog, year, email, agree }))
+      const { first, last, prog, year, email, agree, member_type } = step1
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ first, last, prog, year, email, agree, member_type }))
     } catch {
       /* sessionStorage unavailable or quota-exceeded; ignore */
     }
@@ -130,7 +140,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   }
 
   // -----------------------------------------------------------------------
-  // STEP 1: student account - name, program, RTU email, password
+  // STEP 1: account sign up - name, program, RTU email, password
   // -----------------------------------------------------------------------
   const handleStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -144,7 +154,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
     }
     const em = email.trim().toLowerCase()
     if (!RTU_EMAIL.test(em)) {
-      setEmailErr('Use your student number email, like 2024-123456@rtu.edu.ph.')
+      setEmailErr('Enter your RTU email ending in @rtu.edu.ph.')
       return
     }
     if (!pass) {
@@ -168,6 +178,12 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
       return
     }
 
+    // Staff/faculty mode: non-numerical @rtu.edu.ph email or "Staff" chosen.
+    const isStaff = prog === 'Staff' || !STUDENT_EMAIL.test(em)
+    const memberType = isStaff ? 'personnel' : 'student'
+    const staffProg = isStaff ? 'RTU Staff / Faculty' : prog
+    const staffYear = isStaff ? null : year
+
     setIsLoading(true)
     try {
       // Creates the visitor account and emails the 6-digit code.
@@ -176,11 +192,12 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
         last: last.trim(),
         email: em,
         pass,
-        prog,
-        year,
+        prog: staffProg,
+        year: staffYear,
+        member_type: memberType,
         consent: agree,
       })
-      setStep1((prev) => ({ ...prev, email: em }))
+      setStep1((prev) => ({ ...prev, email: em, member_type: memberType, prog: staffProg, year: staffYear }))
       setStep(2)
       window.scrollTo(0, 0)
     } catch (err) {
@@ -260,6 +277,9 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
   // page reload and the code screen can still resume.
   const otpEmail = otp?.to ?? step1.email
 
+  // Staff/faculty mode: non-numerical @rtu.edu.ph email or "Staff" chosen.
+  const isStaffMode = step1.prog === 'Staff' || !STUDENT_EMAIL.test(step1.email)
+
   return (
     <form
       onSubmit={(e) => {
@@ -273,7 +293,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
         }
       }}
       className="stack verify-card-shell"
-      style={{ gap: 14, maxWidth: 560 }}
+      style={{ gap: 14, maxWidth: 560, minHeight: 'dvh', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
       noValidate
     >
       {/* Step header row inside the unified card (mobile) */}
@@ -287,10 +307,12 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
       {step === 1 ? (
         <>
           <h1 className="verify-hero-desktop" style={{ fontSize: 26, letterSpacing: '-0.02em', marginBottom: 4 }}>
-            Create your student account
+            {isStaffMode ? 'Create your RTU account' : 'Create your student account'}
           </h1>
           <p className="small muted" style={{ marginBottom: 16 }}>
-            Your official @rtu.edu.ph email. Next we will send a 6-digit code to that same RTU email.
+            {isStaffMode
+              ? 'Your official @rtu.edu.ph email. Next we will send a 6-digit code to that same RTU email.'
+              : 'Your official @rtu.edu.ph email. Next we will send a 6-digit code to that same RTU email.'}
           </p>
           <div className="card stack" style={{ gap: 12 }}>
             <b>About you</b>
@@ -324,43 +346,48 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                 {lastErr && <p className="err" role="alert">{lastErr}</p>}
               </div>
             </div>
-            <div className="grid2">
-              <div className="field">
-                <label htmlFor="v-prog">Program</label>
-                <select
-                  className="input"
-                  id="v-prog"
-                  value={step1.prog}
-                  onChange={(e) => {
-                    setStep1((prev) => ({ ...prev, prog: e.target.value }))
-                    setEmailErr(null)
-                  }}
-                >
-                  {PROGRAMS.map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </select>
+            {!isStaffMode && (
+              <div className="grid2">
+                <div className="field">
+                  <label htmlFor="v-prog">Program</label>
+                  <SelectDropdown
+                    id="v-prog"
+                    value={step1.prog}
+                    options={PROGRAM_OPTIONS}
+                    onChange={(value) => {
+                      setStep1((prev) => ({ ...prev, prog: value }))
+                      setEmailErr(null)
+                    }}
+                    aria-label="Program"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="v-year">Year level</label>
+                  <select
+                    className="input"
+                    id="v-year"
+                    value={step1.year ?? 1}
+                    onChange={(e) =>
+                      setStep1((prev) => ({ ...prev, year: Number(e.target.value) }))
+                    }
+                  >
+                    {YEARS.map((label, index) => (
+                      <option key={label} value={index + 1}>
+                        {label} year
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor="v-year">Year level</label>
-                <select
-                  className="input"
-                  id="v-year"
-                  value={step1.year}
-                  onChange={(e) =>
-                    setStep1((prev) => ({ ...prev, year: Number(e.target.value) }))
-                  }
-                >
-                  {YEARS.map((label, index) => (
-                    <option key={label} value={index + 1}>
-                      {label} year
-                    </option>
-                  ))}
-                </select>
+            )}
+            {isStaffMode && (
+              <div className="row wrap" style={{ gap: 10, alignItems: 'center', marginTop: 4 }}>
+                <Icon name="shield" size="sm" />
+                <span className="small muted">
+                  Role: RTU Staff / Faculty · Year level: Not Applicable
+                </span>
               </div>
-            </div>
+            )}
           </div>
           <div className="card stack" style={{ gap: 12 }}>
             <b>Sign-in details</b>
@@ -379,7 +406,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                   setEmailErr(null)
                 }}
               />
-              <span className="tiny muted">Must end with @rtu.edu.ph</span>
+              <span className="tiny muted">Must end with @rtu.edu.ph (student number or staff/faculty address)</span>
               {emailErr && <p className="err" role="alert">{emailErr}</p>}
             </div>
             <div className="grid2">
