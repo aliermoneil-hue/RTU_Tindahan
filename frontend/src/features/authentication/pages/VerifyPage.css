@@ -425,3 +425,29 @@
     color: #f4b63a;
   }
 }
+
+/* ==========================================================================
+   Program dropdown (SelectDropdown) on the sign-up form.
+   Top level (all widths) on purpose: the mobile block above only reaches
+   <960px, but the Program picker must behave on the desktop split too.
+   ========================================================================== */
+
+/* The shared trigger is inline-flex sized to its label (min 175px): the long
+   degree-program names overflowed the Year-level column and the short
+   "Staff" value under-filled the field. Fill the grid column instead. */
+.verify-page .verify-card-shell .select-dropdown-trigger {
+  width: 100%;
+}
+
+/* Give the program name the wider column so the longest label
+   ("Bachelor of Science in Information Technology") fits without
+   ellipsis next to the Year-level select. */
+.verify-page .verify-card-shell .grid2.prog-row {
+  grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr);
+}
+
+/* The shared menu caps at 240px, which clips two of the nine program
+   labels — let this form's menu grow to fit them. */
+.verify-page .verify-card-shell .select-dropdown-menu {
+  max-width: min(420px, 92vw);
+}
