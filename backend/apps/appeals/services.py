@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.audit.services import record
+from apps.accounts.emails import send_appeal_decision_email
 from apps.catalog.models import Listing
 from apps.forum.models import ForumComment, ForumPost
 from apps.notifications.services import notify
@@ -140,6 +141,13 @@ def decide_appeal(*, appeal, by, grant, note):
         link_id=appeal.pk,
         actor=by,
     )
+    if appeal.kind == Appeal.Kind.ACCOUNT:
+        send_appeal_decision_email(
+            appeal.appellant,
+            granted=grant,
+            note=note,
+            appeal_id=appeal.pk,
+        )
     return appeal
 
 

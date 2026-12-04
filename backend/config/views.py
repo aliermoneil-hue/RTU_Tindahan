@@ -82,6 +82,7 @@ def stats(request):
     listings_on_sale = Listing.objects.filter(
         moderation_status=Listing.ModerationStatus.APPROVED,
         availability_status=Listing.AvailabilityStatus.AVAILABLE,
+        quantity__gt=0,
         seller__status="active",
     ).count()
     completed_pickups = OfficialTicket.objects.filter(

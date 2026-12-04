@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import College, User
+from .models import College, CollegeAlias, User
 from .validators import normalize_email, validate_rtu_email
 
 
@@ -230,9 +230,36 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 class ProfileUpdateSerializer(serializers.ModelSerializer):
     """AV-07/AV-08: editable profile fields. Email and role are not editable."""
 
+    # `college` is a FK, but the Edit profile form only has the college/program
+    # display name (e.g. "BS Information Technology"). Accept either a numeric
+    # pk or a display label and resolve labels via College.name / CollegeAlias.
+    # A value that cannot be resolved is left untouched (never nulls out an
+    # existing college silently); an explicit null/blank unsets it.
+    college = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, write_only=True
+    )
+
+    _COLLEGE_NOT_SENT = object()
+
     class Meta:
         model = User
         fields = ("display_name", "college", "year_level", "contact_number", "profile_photo")
+
+    def validate_college(self, value):
+        if value in (None, ""):
+            return None
+        # A numeric pk is accepted directly.
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            pass
+        # Resolve a display label / alias to a college pk.
+        normalized = " ".join(str(value).split()).casefold()
+        college = (
+            College.objects.filter(name__iexact=value).first()
+            or CollegeAlias.objects.filter(text=normalized).first()
+        )
+        return college.id if college else self._COLLEGE_NOT_SENT
 
     def validate(self, attrs):
         year_level = attrs.get("year_level", self.instance.year_level)
@@ -250,6 +277,12 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         if value and value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError("The photo must be 5 MB or smaller.")
         return value
+
+    def update(self, instance, validated_data):
+        college_id = validated_data.pop("college", self._COLLEGE_NOT_SENT)
+        if college_id is not self._COLLEGE_NOT_SENT:
+            instance.college_id = college_id
+        return super().update(instance, validated_data)
 
 
 class ChangePasswordSerializer(serializers.Serializer):

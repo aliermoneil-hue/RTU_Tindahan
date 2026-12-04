@@ -100,13 +100,13 @@ def send_password_changed_email(user: User) -> None:
     subject = "Your RTU Tindahan password was changed"
     message = (
         f"Hello {user.display_name},\n\n"
-        f"The password for this RTU Tindahan account was changed on {changed_at}.\n\n"
+        f"The password for this RTU Tindahan account was changed on {changed_at}.\\n\\n"
         "Every device that was signed in has been signed out. Sign in again "
-        "with the new password.\n\n"
+        "with the new password.\\n\\n"
         "If you did not change it, someone else used your reset code. Ask for "
         "another reset code now, change the password again, and tell the site "
-        "administrator.\n\n"
-        "RTU Tindahan\n"
+        "administrator.\\n\\n"
+        "RTU Tindahan\\n"
         "Rizal Technological University, Pasig Campus"
     )
     send_mail(
@@ -116,3 +116,60 @@ def send_password_changed_email(user: User) -> None:
         recipient_list=[user.email],
         fail_silently=False,
     )
+
+
+def send_appeal_decision_email(
+    user: User, *, granted: bool, note: str, appeal_id: int
+) -> None:
+    """Email the appellant the outcome of an account appeal.
+
+    Creates an EmailOutbox record so the decision is logged in Admin · Email
+    outbox, then attempts delivery. A delivery failure is logged but never
+    blocks the appeal decision itself.
+    """
+    if granted:
+        subject = "Your RTU Tindahan Account Appeal Was Granted"
+        message = (
+            f"Hello {user.display_name},\n\n"
+            "Your account appeal has been granted. Your account access has been "
+            "restored and you can sign in again.\n\n"
+            f"Staff decision note: {note}\n\n"
+            "RTU Tindahan\n"
+            "Rizal Technological University, Pasig Campus"
+        )
+    else:
+        subject = "Update on Your RTU Tindahan Account Appeal"
+        message = (
+            f"Hello {user.display_name},\n\n"
+            "Your account appeal was denied.\n\n"
+            f"Staff decision note: {note}\n\n"
+            "RTU Tindahan\n"
+            "Rizal Technological University, Pasig Campus"
+        )
+
+    from apps.store.models import EmailOutbox
+
+    outbox = EmailOutbox.objects.create(
+        kind=EmailOutbox.Kind.STUDENT,
+        event=f"appeal.{'granted' if granted else 'denied'}",
+        recipients=[user.email],
+        subject=subject,
+        body=message,
+        state=EmailOutbox.State.PREPARED,
+        note=f"Appeal {appeal_id} decision email",
+    )
+
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except Exception as exc:  # noqa: BLE001 — never block an appeal decision on email
+        import logging
+
+        logging.getLogger(__name__).exception(
+            "Appeal decision email to %s failed: %s", user.email, exc
+        )

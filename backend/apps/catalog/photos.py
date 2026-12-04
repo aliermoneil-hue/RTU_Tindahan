@@ -19,15 +19,39 @@ import uuid
 from django.core.files.base import ContentFile
 
 
+def _has_alpha(probe) -> bool:
+    """Does this decoded image actually carry transparency?"""
+    if probe.mode in ("RGBA", "LA", "PA"):
+        return True
+    return probe.mode == "P" and "transparency" in probe.info
+
+
 def clean_photo(image) -> ContentFile:
-    """Re-encode an uploaded photo as a fresh JPEG with no metadata."""
+    """Re-encode an uploaded photo with no metadata.
+
+    Opaque photos stay JPEG. Sources that carry transparency — a cropped
+    export whose letterbox padding the client left transparent, or a PNG
+    with an alpha channel — are stored as WebP so the alpha survives:
+    ``convert("RGB")`` composites alpha onto BLACK, which is how adjusted
+    listing photos got their solid black side bars baked in. The frames
+    behind product photos are theme-aware (white in light mode, black in
+    dark), so transparent padding must reach the browser.
+    """
     from PIL import Image
 
     image.seek(0)
     with Image.open(image) as probe:
         probe.load()
-        frame = probe.convert("RGB")
+        if _has_alpha(probe):
+            frame = probe.convert("RGBA")
+        else:
+            frame = probe.convert("RGB")
     buffer = io.BytesIO()
-    frame.save(buffer, format="JPEG", quality=88, optimize=True)
+    if frame.mode == "RGBA":
+        frame.save(buffer, format="WEBP", quality=88, method=4)
+        name = f"{uuid.uuid4().hex}.webp"
+    else:
+        frame.save(buffer, format="JPEG", quality=88, optimize=True)
+        name = f"{uuid.uuid4().hex}.jpg"
     image.seek(0)
-    return ContentFile(buffer.getvalue(), name=f"{uuid.uuid4().hex}.jpg")
+    return ContentFile(buffer.getvalue(), name=name)

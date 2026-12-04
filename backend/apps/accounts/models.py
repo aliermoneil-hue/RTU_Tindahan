@@ -215,6 +215,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         related_name="status_changes_made",
         help_text="The administrator who last changed this account's status.",
     )
+    suspended_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When a temporary suspension expires; null means indefinite.",
+    )
 
     # AV-03: the account becomes verified only after the email link is used.
     verified_at = models.DateTimeField(null=True, blank=True)

@@ -83,7 +83,7 @@ class CollegeListView(APIView):
         places = College.objects.filter(is_active=True).order_by("sort_order", "name")
         return Response(
             [
-                {"code": place.code, "name": place.name, "kind": place.kind}
+                {"id": place.id, "code": place.code, "name": place.name, "kind": place.kind}
                 for place in places
             ]
         )

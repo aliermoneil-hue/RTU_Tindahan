@@ -1,3 +1,4 @@
+from datetime import time
 from decimal import Decimal
 
 from django.conf import settings
@@ -31,6 +32,9 @@ class OfficialTicket(models.Model):
         db_index=True,
     )
     pickup_date = models.DateField(null=True, blank=True)
+    # OS-13: the BAU Office pickup window in force when the request was placed,
+    # stamped from the store settings so the ticket carries its own window.
+    time_window = models.CharField(max_length=40, blank=True, default="")
     # OS-12: assigned when the office confirms, from the settings' prefix and
     # width; blank until then, which is what "the queue number if any" means.
     queue_number = models.CharField(max_length=16, blank=True)
@@ -118,6 +122,11 @@ class StoreSetting(models.Model):
         blank=True,
         help_text="Store-wide note shown with every ticket and in its message.",
     )
+    # OS-13: the BAU Office's fixed pickup window, e.g. 08:00 - 17:00.
+    # Empty means "use the code's default" (8:00 AM to 5:00 PM), so an
+    # untouched store keeps the same window it always had.
+    open_time = models.TimeField(default=time(8, 0), blank=True, null=True)
+    close_time = models.TimeField(default=time(17, 0), blank=True, null=True)
     low_stock_emails = models.JSONField(
         default=list,
         blank=True,
@@ -155,6 +164,17 @@ class StoreSetting(models.Model):
     @property
     def cancel_from(self):
         return self.allow_cancel_from or [OfficialTicket.Status.REQUEST_RECEIVED]
+
+    @property
+    def pickup_window(self):
+        """OS-13: the BAU Office pickup window as one label, e.g. '8:00 AM to 5:00 PM'.
+
+        Falls back to the code's default when the admin has not set both times.
+        """
+        fmt = lambda t: t and t.strftime('%-I:%M %p')  # noqa: E731
+        if self.open_time and self.close_time:
+            return f"{fmt(self.open_time)} to {fmt(self.close_time)}"
+        return '8:00 AM to 5:00 PM'
 
 
 class TicketItem(models.Model):

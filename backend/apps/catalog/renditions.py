@@ -112,9 +112,19 @@ def ensure_rendition(target: Path, width: int) -> Path | None:
             # dimensions is strictly smaller and never upscales.
             if image.width <= width:
                 width = image.width
-            if image.mode not in ("RGB", "L"):
-                # Photos are photographs; a flattened duplicate is smaller and
-                # avoids a palette/alpha WebP that some decoders handle badly.
+            if image.mode in ("RGBA", "LA") or (
+                image.mode == "P" and "transparency" in image.info
+            ):
+                # A source that carries transparency keeps it: the frame
+                # behind a product photo is theme-aware (white in light
+                # mode, black in dark), and WebP stores alpha natively, so
+                # flattening here would repaint the padding one fixed color.
+                if image.mode != "RGBA":
+                    image = image.convert("RGBA")
+            elif image.mode not in ("RGB", "L"):
+                # Palette/other modes without real alpha: a flattened
+                # duplicate is smaller and avoids a palette WebP that some
+                # decoders handle badly.
                 background = Image.new("RGB", image.size, (255, 255, 255))
                 converted = image.convert("RGBA")
                 background.paste(converted, mask=converted.split()[-1])

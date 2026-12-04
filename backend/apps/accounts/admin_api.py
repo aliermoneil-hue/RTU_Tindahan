@@ -60,6 +60,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "college_code",
             "year_level",
             "status",
+            "suspended_until",
             "status_note",
             "status_changed_at",
             "status_changed_by_name",
@@ -82,6 +83,19 @@ class AdminUserSerializer(serializers.ModelSerializer):
 class AdminStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=User.Status.choices)
     note = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    duration = serializers.ChoiceField(
+        choices=[
+            ("24h", "24 hours"),
+            ("3d", "3 days"),
+            ("7d", "7 days"),
+            ("14d", "14 days"),
+            ("30d", "30 days"),
+            ("indefinite", "Until manually lifted"),
+        ],
+        required=False,
+        allow_blank=True,
+        default="7d",
+    )
 
 
 class AdminRoleSerializer(serializers.Serializer):
@@ -124,6 +138,7 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
         payload.is_valid(raise_exception=True)
         new_status = payload.validated_data["status"]
         note = (payload.validated_data.get("note") or "").strip()
+        duration = payload.validated_data.get("duration") or "7d"
 
         if target.pk == request.user.pk:
             return Response(
@@ -146,14 +161,25 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
         target.status_note = note
         target.status_changed_at = timezone.now()
         target.status_changed_by = request.user
-        # A suspension applied from a message report also flips is_active, and
-        # DRF refuses an inactive account at the door ("User inactive or
-        # deleted"). Restoring must undo that, or the member is welcomed back
-        # and still cannot sign in.
+        # Compute the suspension expiry from the chosen duration.
+        if new_status == User.Status.SUSPENDED and duration != "indefinite":
+            delta_map = {
+                "24h": timezone.timedelta(hours=24),
+                "3d": timezone.timedelta(days=3),
+                "7d": timezone.timedelta(days=7),
+                "14d": timezone.timedelta(days=14),
+                "30d": timezone.timedelta(days=30),
+            }
+            target.suspended_until = timezone.now() + delta_map[duration]
+        elif new_status == User.Status.ACTIVE:
+            # Restoring access clears any expiry.
+            target.suspended_until = None
+        # A ban is always indefinite: no expiry.
         target.is_active = new_status == User.Status.ACTIVE
         target.save(
             update_fields=[
                 "status",
+                "suspended_until",
                 "status_note",
                 "status_changed_at",
                 "status_changed_by",

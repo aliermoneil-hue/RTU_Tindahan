@@ -20,6 +20,7 @@ from rest_framework.response import Response
 
 from apps.accounts.permissions import IsModerator, IsVerifiedUser
 from apps.notifications.services import notify
+from apps.orders.models import Order
 from apps.screening.services import run_review_screening
 
 from .models import Review
@@ -81,7 +82,14 @@ class ReviewViewSet(
         listing = payload.validated_data.get("listing")
 
         with transaction.atomic():
-            review = Review.objects.select_for_update().filter(order=order, listing=listing).first()
+            # Lock the order row so rating submissions for the same order are
+            # serialized. Without this, two simultaneous submissions can both
+            # pass the "does a review exist?" check — there is no row to lock
+            # when the review is absent — and then collide on the unique
+            # constraint (one per order per listing/seller), surfacing as a 500
+            # to the buyer instead of a clean update.
+            Order.objects.select_for_update().get(pk=order.pk)
+            review = Review.objects.filter(order=order, listing=listing).first()
             if review is None:
                 review = Review.objects.create(
                     order=order,

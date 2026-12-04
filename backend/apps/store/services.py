@@ -217,6 +217,7 @@ def place_official_order(
             buyer=buyer,
             pickup_date=pickup_date,
             claim_notes=claim_notes,
+            time_window=setting.pickup_window,
         )
 
         for row in items:

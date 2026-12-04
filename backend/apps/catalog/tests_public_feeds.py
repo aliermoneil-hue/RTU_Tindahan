@@ -100,6 +100,36 @@ class PublicFeedsTests(APITestCase):
             self.make_listing(title=f"Item {index}")
         self.assertEqual(len(self.client.get("/api/v1/top-selling/").json()), 5)
 
+    def test_sold_out_and_empty_stock_listings_stay_out_of_the_public_feed(self):
+        self.make_listing(title="Live ballpen")
+        self.make_listing(
+            title="Sold out", availability_status=Listing.AvailabilityStatus.SOLD
+        )
+        self.make_listing(
+            title="Empty shelf",
+            quantity=0,
+            availability_status=Listing.AvailabilityStatus.AVAILABLE,
+        )
+        response = self.client.get("/api/v1/listings/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        payload = response.json()
+        rows = payload.get("results", payload)
+        self.assertEqual([row["title"] for row in rows], ["Live ballpen"])
+
+    def test_the_seller_still_sees_her_own_sold_listings_in_my_shop(self):
+        self.make_listing(title="Live ballpen")
+        self.make_listing(
+            title="Sold out", availability_status=Listing.AvailabilityStatus.SOLD
+        )
+        self.client.force_authenticate(self.seller)
+        response = self.client.get("/api/v1/listings/?seller=me")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        payload = response.json()
+        rows = payload.get("results", payload)
+        self.assertEqual(
+            {row["title"] for row in rows}, {"Live ballpen", "Sold out"}
+        )
+
     # -- /stats/ ------------------------------------------------------------
 
     def test_the_landing_page_numbers_are_public_and_counted_the_same_way(self):

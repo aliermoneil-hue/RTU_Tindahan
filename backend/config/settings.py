@@ -436,6 +436,15 @@ SCREENING_ML_REJECT_AT = float(os.getenv("SCREENING_ML_REJECT_AT", "0.65"))
 SCREENING_ML_REVIEW_NC_AT = float(os.getenv("SCREENING_ML_REVIEW_NC_AT", "0.20"))
 # A borderline answer holds the item at this confidence.
 SCREENING_ML_REVIEW_BL_AT = float(os.getenv("SCREENING_ML_REVIEW_BL_AT", "0.40"))
+# A prohibited reading is an automatic rejection only when the model is
+# confident of it: at or above SCREENING_ML_REJECT_CONFIDENCE (0.85). In the
+# 0.50-0.84 band (SCREENING_ML_FLAG_CONFIDENCE) the item goes to Waiting for
+# approval instead of an immediate rejection — an unsure model is not
+# evidence, and a benign campus item is not a violation. (AI-12, AI-11)
+SCREENING_ML_REJECT_CONFIDENCE = float(
+    os.getenv("SCREENING_ML_REJECT_CONFIDENCE", "0.85")
+)
+SCREENING_ML_FLAG_CONFIDENCE = float(os.getenv("SCREENING_ML_FLAG_CONFIDENCE", "0.50"))
 # Posts and comments are chat, not offers. `borderline` ("vague listing") must
 # not hold "hello po", so a forum item is held on prohibited evidence only,
 # and above listing noise. Scam patterns still reach the rule floor.
