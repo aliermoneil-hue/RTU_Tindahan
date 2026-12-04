@@ -9,12 +9,17 @@
 }
 .tx-filters {
   display: grid;
-  grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(120px, 1fr));
-  gap: 10px;
+  /* Search | Status | Type | From | To — the Type column keeps a 210px floor so
+     "Products and services" shows in full on the trigger, not ellipsized. */
+  grid-template-columns: minmax(200px, 2fr) minmax(130px, 1fr) minmax(210px, 1.3fr) repeat(2, minmax(135px, 1fr));
+  gap: 12px 14px;
   align-items: end;
 }
 
-/* Stretch SelectDropdown triggers/menus inside .tx-filters to fill their column */
+/* Stretch SelectDropdown triggers/menus inside .tx-filters to fill their column.
+   min-width: 0 lets a trigger shrink to its grid column, so the shared 175px
+   floor can never push one control into its neighbour's border or past the
+   card's right edge; the value span already ellipsizes long labels. */
 .tx-filters .field {
   min-width: 0;
   width: 100%;
@@ -25,11 +30,22 @@
 }
 .tx-filters .select-dropdown-trigger {
   width: 100%;
+  min-width: 0;
   justify-content: space-between;
 }
+/* Long options ("Products and services") open at their natural width instead
+   of being clipped to the trigger column. */
 .tx-filters .select-dropdown-menu {
-  width: 100%;
+  width: max-content;
   min-width: 100%;
+}
+
+/* Middle widths (901–1200px): the five single-row minimums no longer fit beside
+   the sidebar, so wrap onto two rows — Search / Status / Type, then From / To. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .tx-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
@@ -152,8 +168,75 @@
 /* ===== Desktop: keep min-width on table so columns stay readable ===== */
 @media (min-width: 769px) {
   .tx-tbl {
-    min-width: 860px;
+    min-width: 900px;
   }
+  /* Nine columns of nowrap content cannot fit the ~900px card at 1280px
+     viewports; the scroll-x wrapper absorbs the remainder. Trim the cell gutters
+     to keep that remainder small. */
+  .tx-tbl th,
+  .tx-tbl td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  /* Numeric, status and action cells never wrap mid-word: QTY, TOTAL, prices
+     (₱250, ₱1,165) and Review always stay on one line; DATE and ID too. The
+     scroll-x wrapper absorbs the extra width instead of squeezing columns. */
+  .tx-tbl .col-id,
+  .tx-tbl .col-date,
+  .tx-tbl .col-qty,
+  .tx-tbl .col-total,
+  .tx-tbl .col-status,
+  .tx-tbl .col-actions {
+    white-space: nowrap;
+  }
+  /* ITEM flexes but keeps a readable floor without starving the right-hand
+     columns (their nowrap widths are reserved first by the table layout). */
+  .tx-tbl .col-item {
+    min-width: 220px;
+  }
+  /* Buyer/Seller need a floor too: .tbl td's overflow-wrap: anywhere drops
+     their min-content to a single character, so without a minimum the auto
+     table layout stacks names one letter per line once the nowrap columns
+     claim their widths. */
+  .tx-tbl .col-buyer,
+  .tx-tbl .col-seller {
+    min-width: 130px;
+  }
+}
+
+/* ===== ITEM column: stacked multi-line block, same formatting as the
+   "Incoming orders" rows on Admin | RTU Shop (qty × title, variation in
+   parentheses, category on its own muted line) ===== */
+.tx-itms {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tx-itm {
+  min-width: 0;
+}
+.tx-itm-main {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tx-itm-qty {
+  color: var(--muted);
+}
+.tx-itm-var {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.tx-itm-cat {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.tx-itm-fallback {
+  overflow-wrap: anywhere;
 }
 
 /* ===== Header wraps at 375px / 320px ===== */

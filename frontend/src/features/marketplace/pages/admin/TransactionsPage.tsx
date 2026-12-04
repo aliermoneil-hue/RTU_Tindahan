@@ -4,7 +4,7 @@ import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { DatePicker } from '@/common/components/DatePicker'
 import { navigate } from '@/common/router/router'
 import { BAO_PILL, baoIsOfficialTxn, baoStatusOf } from '../../baoHelpers'
-import { TX_PILL, peso, stamp } from '../../constants'
+import { TX_PILL, normCat, peso, stamp, varLabel, findVar } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
 import { imgSrc } from '../../imageStore'
 import { API_ID_PREFIX } from '../../api/listings'
@@ -16,7 +16,7 @@ const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
 const cleanId = (id: string) => String(id || '').replace(/^api:/, '')
 
 export function TransactionsPage() {
-  const { db, isStaffUser, apiOrders, exportTransactionsCsv, openModal } =
+  const { db, isStaffUser, apiOrders, exportTransactionsCsv, openModal, byId } =
     useTindahan()
 
   const [tab, setTab] = useState<'all' | 'student' | 'official'>('all')
@@ -352,15 +352,15 @@ export function TransactionsPage() {
             <table className="tbl tx-tbl">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Date</th>
-                  <th>Item</th>
-                  <th>Qty</th>
-                  <th>Buyer</th>
-                  <th>Seller</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th />
+                  <th className="col-id">ID</th>
+                  <th className="col-date">Date</th>
+                  <th className="col-item">Item</th>
+                  <th className="col-qty">Qty</th>
+                  <th className="col-buyer">Buyer</th>
+                  <th className="col-seller">Seller</th>
+                  <th className="col-total">Total</th>
+                  <th className="col-status">Status</th>
+                  <th className="col-actions" />
                 </tr>
               </thead>
               <tbody>
@@ -369,28 +369,57 @@ export function TransactionsPage() {
                   const bSt = isOff ? baoStatusOf(t) : null
                   return (
                     <tr key={t.id}>
-                      <td data-label="ID" className="tnum">
+                      <td data-label="ID" className="tnum col-id">
                         <b>{cleanId(t.id)}</b>
-                        <div className="tiny muted">{cleanId(t.orderId)}</div>
-                      </td>
-                      <td data-label="Date" className="tnum" style={{ whiteSpace: 'nowrap' }}>
-                        {stamp(t.created)}
-                      </td>
-                      <td data-label="Item">
-                        {t.summary}
-                        {t.kind !== 'product' && (
-                          <>
-                            {' '}
-                            <span className="srcpill svc">Service</span>
-                          </>
+                        {cleanId(t.orderId) !== cleanId(t.id) && (
+                          <div className="tiny muted">{cleanId(t.orderId)}</div>
                         )}
                       </td>
-                      <td data-label="Qty" className="tnum">{t.qty}</td>
-                      <td data-label="Buyer">
+                      <td data-label="Date" className="tnum col-date">
+                        {stamp(t.created)}
+                      </td>
+                      <td data-label="Item" className="col-item">
+                        <div className="tx-itms">
+                          {t.lines.length ? (
+                            t.lines.map((l, i) => {
+                              // ITEM column - stacked multi-line block, exactly the
+                              // "Incoming orders" format: qty × title (bold), the
+                              // variation in parentheses (muted, if present), and
+                              // the category (muted) on its own line.
+                              const p = l.pid ? byId(l.pid) : undefined
+                              const title = p
+                                ? p.name
+                                : String(l.name).replace(/^\d+\s*[×x]\s*/i, '').trim()
+                              const variation = p && l.vid ? varLabel(p, findVar(p, l.vid)) : ''
+                              const category = p ? normCat(p) : ''
+                              return (
+                                <div key={i} className="tx-itm">
+                                  <div className="tx-itm-main">
+                                    <span className="tx-itm-qty">{l.qty} ×</span>{' '}
+                                    <b className="tx-itm-title">{title}</b>
+                                    {variation && (
+                                      <span className="tx-itm-var"> ({variation})</span>
+                                    )}
+                                  </div>
+                                  {category ? (
+                                    <div className="tx-itm-cat">{category}</div>
+                                  ) : t.kind !== 'product' ? (
+                                    <span className="srcpill svc">Service</span>
+                                  ) : null}
+                                </div>
+                              )
+                            })
+                          ) : (
+                            <span className="tx-itm-fallback">{t.summary}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td data-label="Qty" className="tnum col-qty">{t.qty}</td>
+                      <td data-label="Buyer" className="col-buyer">
                         {t.buyerName}
                         <div className="tiny muted">{t.buyerSid || ''}</div>
                       </td>
-                      <td data-label="Seller">
+                      <td data-label="Seller" className="col-seller">
                         {t.sellerName}
                         <div>
                           <span
@@ -402,8 +431,8 @@ export function TransactionsPage() {
                           </span>
                         </div>
                       </td>
-                      <td data-label="Total" className="tnum">{peso(t.total)}</td>
-                      <td data-label="Status">
+                      <td data-label="Total" className="tnum col-total">{peso(t.total)}</td>
+                      <td data-label="Status" className="col-status">
                         <div className="row wrap" style={{ gap: 4, alignItems: 'center' }}>
                           {isOff && bSt ? (
                             <span className={`pill ${BAO_PILL[bSt] || ''}`.trim()}>
@@ -428,7 +457,7 @@ export function TransactionsPage() {
                           )}
                         </div>
                       </td>
-                      <td data-label="Actions" className="tx-td-actions">
+                      <td data-label="Actions" className="tx-td-actions col-actions">
                         <button
                           type="button"
                           className="rowbtn"
