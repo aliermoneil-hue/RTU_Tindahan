@@ -47,6 +47,8 @@ import authored_v2  # noqa: E402
 import authored_v2b  # noqa: E402
 import authored_v2c  # noqa: E402
 import authored_v2d  # noqa: E402
+import authored_v2e  # noqa: E402
+import authored_v2f  # noqa: E402
 
 LABELS = ("compliant", "borderline", "non_compliant")
 
@@ -148,7 +150,14 @@ def main():
         )
 
     authored = 0
-    for module in (authored_v2, authored_v2b, authored_v2c, authored_v2d):
+    for module in (
+        authored_v2,
+        authored_v2b,
+        authored_v2c,
+        authored_v2d,
+        authored_v2e,
+        authored_v2f,
+    ):
         for label, items in (
             ("compliant", getattr(module, "COMPLIANT", ())),
             ("borderline", getattr(module, "BORDERLINE", ())),
