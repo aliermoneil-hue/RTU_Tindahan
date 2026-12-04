@@ -95,6 +95,7 @@
 .m-row {
   display: flex;
   flex-direction: column;
+  gap: 4px;
   position: relative;
 }
 .m-row.me {
@@ -104,16 +105,41 @@
   align-items: flex-start;
 }
 
+/* Bubble line: the bubble with its action dock BESIDE it (right of incoming
+   bubbles, left of outgoing, vertically centred). The triggers occupy real
+   layout space, so no scroll boundary can cover them - even on the first
+   message under the conversation header. */
+.m-bub-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(78%, 540px);
+}
+.m-row.me .m-bub-line {
+  flex-direction: row-reverse;
+}
+.m-side-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
 .m-bub-wrap {
-  display: inline-block;
   position: relative;
   width: fit-content;
-  max-width: min(78%, 540px);
-  padding-bottom: 10px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.m-bub-line .m-bub-wrap {
+  align-self: center;
 }
 @media (max-width: 760px) {
-  .m-bub-wrap {
+  .m-bub-line {
     max-width: 90%;
+  }
+  .m-bub-wrap {
+    max-width: 100%;
   }
 }
 
@@ -166,17 +192,7 @@
   white-space: normal;
 }
 
-/* Reaction dock: inline beside the timestamp (no absolute positioning) */
-.m-react-dock {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  z-index: 4;
-  margin-left: 4px;
-}
-
-/* Reaction trigger button anchored at the bottom corner of the message bubble */
+/* Reaction trigger button, vertically centred beside the bubble */
 .m-react-trigger {
   opacity: 0;
   background: var(--card);
@@ -192,7 +208,7 @@
   box-shadow: 0 2px 6px rgba(10, 20, 38, 0.14);
   padding: 0;
 }
-.m-bub-wrap:hover .m-react-trigger,
+.m-bub-line:hover .m-react-trigger,
 .m-react-trigger:focus-visible,
 .m-react-trigger.is-open {
   opacity: 1;
@@ -204,8 +220,9 @@
   transform: scale(1.08);
 }
 
-/* Message actions: a subtle "..." under the bubble, opening a small menu.
-   The bubble itself holds only the message and its metadata. */
+/* Message actions: a subtle "..." beside the bubble, opening a small menu
+   anchored to the bubble. The bubble itself holds only the message and its
+   metadata. */
 .m-msg-menu-wrap {
   position: relative;
   display: inline-flex;
@@ -225,7 +242,7 @@
   box-shadow: 0 2px 6px rgba(10, 20, 38, 0.14);
   padding: 0;
 }
-.m-bub-wrap:hover .m-msg-more,
+.m-bub-line:hover .m-msg-more,
 .m-msg-more:focus-visible,
 .m-msg-more.is-open {
   opacity: 1;
@@ -237,6 +254,8 @@
   border-color: var(--line);
   transform: scale(1.08);
 }
+/* Anchored to the bubble's outer edge (left for incoming, right for outgoing),
+   so it always opens inward over the thread and cannot overflow sideways. */
 .m-msg-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -254,6 +273,17 @@
 .m-row.me .m-msg-menu {
   left: auto;
   right: 0;
+}
+/* Near the bottom of the chat it flips above the bubble; with no room on
+   either side it floats over the bubble instead of clipping. */
+.m-msg-menu.open-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.m-msg-menu.float {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
 }
 .m-msg-menu-item {
   display: flex;
@@ -284,10 +314,14 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-/* Emoji picker popup bar anchored above the bottom corner */
+/* Emoji picker popup bar: opens BELOW the bubble by default (its outer edge
+   keeps it inside the thread), flips above near the bottom of the chat and
+   floats over the bubble as a last resort - the scroll container never clips
+   it, not even on the first message of a thread. */
 .m-react-picker {
   position: absolute;
-  bottom: calc(100% + 6px);
+  top: calc(100% + 6px);
+  left: 0;
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
@@ -301,14 +335,18 @@
   animation: popIn 0.15s ease-out;
 }
 .m-row.me .m-react-picker {
-  right: 0;
   left: auto;
-  transform: none;
+  right: 0;
 }
-.m-row.them .m-react-picker {
-  left: 0;
-  right: auto;
-  transform: none;
+.m-react-picker.open-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.m-react-picker.float {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  animation: none;
 }
 .m-react-emoji-btn {
   background: none;
@@ -435,8 +473,11 @@
   .m-back {
     display: inline-flex;
   }
-  /* Make reaction button gently visible on touch screens */
+  /* Make the action buttons gently visible on touch screens */
   .m-react-trigger {
+    opacity: 0.85;
+  }
+  .m-msg-more {
     opacity: 0.85;
   }
 }

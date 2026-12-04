@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { playMessage, playPop } from '@/common/sounds'
-import { navigate } from '@/common/router/router'
+import { navigate, useRoute } from '@/common/router/router'
 import { ago, isSvc, refLabel, stamp } from '../constants'
 import { API_ID_PREFIX } from '../api/listings'
 import { useTindahan } from '../context/TindahanContext'
@@ -37,9 +37,15 @@ export function MessagesPage() {
     reactToChatMessage,
     markConvRead,
     openContextOrder,
+    openThreadWith,
   } = useTindahan()
 
   const [draftText, setDraftText] = useState('')
+  const composerRef = useRef<HTMLTextAreaElement | null>(null)
+  // The id of the conversation whose composer was last auto-focused, so we
+  // focus once per freshly opened thread instead of on every re-render.
+  const focusedConvRef = useRef<string | null>(null)
+  const route = useRoute()
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   // MS-04: reporting a message, or the whole thread, from inside the thread.
   const [reportFor, setReportFor] = useState<{ messageId?: string } | null>(null)
@@ -50,18 +56,33 @@ export function MessagesPage() {
   const [reportDone, setReportDone] = useState(false)
   // Which message's "..." menu is open. One at a time, like the picker.
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  // Where the open popover sits relative to its bubble: below by default,
+  // flipped above near the bottom of the scroll area, floated over the bubble
+  // when neither side has room (see measurePopoverPlace).
+  const [pickerPlace, setPickerPlace] = useState<'down' | 'up' | 'float'>('down')
+  const [menuPlace, setMenuPlace] = useState<'down' | 'up' | 'float'>('down')
   const bodyRef = useRef<HTMLDivElement | null>(null)
 
-  // A popover closes when the click lands anywhere else, or on Escape.
+  // A popover closes when the click lands anywhere else, or on Escape. The
+  // triggers and the open popover itself are exempt so the buttons can still
+  // toggle and the menu item receives the click.
   useEffect(() => {
-    if (!menuFor) return
+    if (!menuFor && pickerIndex === null) return
     const onDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null
-      if (target && target.closest('.m-msg-menu-wrap')) return
+      if (
+        target &&
+        target.closest('.m-msg-menu-wrap, .m-msg-menu, .m-react-trigger, .m-react-picker')
+      )
+        return
       setMenuFor(null)
+      setPickerIndex(null)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuFor(null)
+      if (e.key === 'Escape') {
+        setMenuFor(null)
+        setPickerIndex(null)
+      }
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -69,7 +90,24 @@ export function MessagesPage() {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [menuFor])
+  }, [menuFor, pickerIndex])
+
+  // Scrolling or resizing can carry an open popover under a boundary, so the
+  // popovers close instead of ever being seen clipped.
+  useEffect(() => {
+    if (!menuFor && pickerIndex === null) return
+    const close = () => {
+      setMenuFor(null)
+      setPickerIndex(null)
+    }
+    const body = bodyRef.current
+    body?.addEventListener('scroll', close, { passive: true })
+    window.addEventListener('resize', close)
+    return () => {
+      body?.removeEventListener('scroll', close)
+      window.removeEventListener('resize', close)
+    }
+  }, [menuFor, pickerIndex])
 
   async function sendReport() {
     if (!cur) return
@@ -130,6 +168,40 @@ export function MessagesPage() {
       bodyRef.current.scrollTop = bodyRef.current.scrollHeight
     }
   }, [cur?.id, cur?.msgs.length])
+
+  // A buyer lands on /#/messages?seller=...&order=...&listing=... after tapping
+  // "Message seller" on an order. If no thread exists with that recipient yet,
+  // open one and select it so the chat is never an empty screen.
+  useEffect(() => {
+    const seller = route.params.get('seller') || undefined
+    const listingSlug = route.params.get('listing') || null
+    const orderId = route.params.get('order') || undefined
+    if (!seller || !currentAccount) return
+
+    const match = myConversations.find((c) => {
+      if (c.seller !== seller) return false
+      if (listingSlug && c.ref.type === 'product')
+        return c.ref.id === `api:${listingSlug}`
+      if (orderId && c.ref.type === 'order') return c.ref.id === orderId
+      return true
+    })
+    if (match) {
+      if (selectedConvId !== match.id) setSelectedConvId(match.id)
+      return
+    }
+    void openThreadWith({ sellerEmail: seller, listingSlug })
+  }, [route.params, currentAccount, myConversations, selectedConvId, openThreadWith, setSelectedConvId])
+
+  // Focus the composer on a freshly opened, empty thread so the buyer can type
+  // and send right away instead of staring at an empty chat.
+  useEffect(() => {
+    if (!cur || cur.msgs.length !== 0) return
+    if (cur.id === focusedConvRef.current) return
+    focusedConvRef.current = cur.id
+    requestAnimationFrame(() => {
+      composerRef.current?.focus()
+    })
+  }, [cur])
 
   if (!currentAccount) return null
 
@@ -216,6 +288,23 @@ export function MessagesPage() {
     }
   }
 
+  // Popovers anchor to the bubble: prefer the space below it; flip above when
+  // the message sits near the bottom of the scroll container; float centred
+  // over the bubble when neither side has room. Horizontal clipping is handled
+  // in CSS by anchoring to the bubble's outer edge (.m-row.me/.them rules).
+  const measurePopoverPlace = (wrap: Element | null): 'down' | 'up' | 'float' => {
+    const body = bodyRef.current
+    if (!wrap || !body) return 'down'
+    const wr = wrap.getBoundingClientRect()
+    const br = body.getBoundingClientRect()
+    const visTop = Math.max(wr.top, br.top)
+    const visBottom = Math.min(wr.bottom, br.bottom)
+    const NEED = 56
+    if (br.bottom - visBottom >= NEED) return 'down'
+    if (visTop - br.top >= NEED) return 'up'
+    return 'float'
+  }
+
   const handleReactionClick = (msgIdx: number, emoji: string) => {
     if (!cur) return
     playPop()
@@ -257,6 +346,7 @@ export function MessagesPage() {
                   }`.trim()}
                   onClick={() => {
                     setMenuFor(null)
+                    setPickerIndex(null)
                     setSelectedConvId(c.id)
                   }}
                 >
@@ -451,65 +541,41 @@ export function MessagesPage() {
                       className={`m-row ${me ? 'me' : 'them'}`}
                     >
                       {r && !same && renderCtxChip(r, cur)}
-                      <div className="m-bub-wrap">
-                        <div
-                          className={`bub ${me ? 'me' : 'them'} ${
-                            m.adminReview ? 'admin-review-bub' : ''
-                          }`.trim()}
-                        >
-                          {m.adminReview && (
-                            <div className="m-admin-review-head">
-                              <Icon name="shield" size="sm" />
-                              <span>
-                                Administrative Listing Review · {m.adminReview.decision}
-                              </span>
-                            </div>
-                          )}
-                          {m.text}
-                          <small>
-                            {me ? 'You' : m.name} · {stamp(m.ts)}
-                          </small>
-                        </div>
-
-                        {/* Requirement #8: Reaction button and reaction pills anchored at the bottom corner of the message bubble */}
-                        <div className="m-react-dock">
-                          {reactionEntries.length > 0 && (
-                            <div className={`m-react-pills ${me ? 'me' : 'them'}`}>
-                              {reactionEntries.map(([emoji, data]) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  className={`m-react-pill ${data.hasMine ? 'active' : ''}`}
-                                  title={data.hasMine ? 'Remove reaction' : 'Add reaction'}
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleReactionClick(i, emoji)
-                                  }}
-                                >
-                                  <span>{emoji}</span>
-                                  <span className="tiny tnum">{data.count}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          <button
-                            type="button"
-                            className={`m-react-trigger ${pickerIndex === i ? 'is-open' : ''}`.trim()}
-                            title="Add reaction"
-                            aria-label="Add reaction"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              playPop()
-                              setPickerIndex(pickerIndex === i ? null : i)
-                            }}
+                      <div className="m-bub-line">
+                        <div className="m-bub-wrap">
+                          <div
+                            className={`bub ${me ? 'me' : 'them'} ${
+                              m.adminReview ? 'admin-review-bub' : ''
+                            }`.trim()}
                           >
-                            <Icon name="star" size="sm" />
-                          </button>
+                            {m.adminReview && (
+                              <div className="m-admin-review-head">
+                                <Icon name="shield" size="sm" />
+                                <span>
+                                  Administrative Listing Review · {m.adminReview.decision}
+                                </span>
+                              </div>
+                            )}
+                            {m.text}
+                            <small>
+                              {me ? 'You' : m.name} · {stamp(m.ts)}
+                            </small>
+                          </div>
 
+                          {/* Popovers anchor to the bubble itself: they open
+                              below it, flip above near the bottom of the chat
+                              and float over it when neither side has room, so
+                              the scroll container never clips them - even on
+                              the first message of a thread. */}
                           {pickerIndex === i && (
                             <div
-                              className="m-react-picker"
+                              className={`m-react-picker ${
+                                pickerPlace === 'down'
+                                  ? ''
+                                  : pickerPlace === 'up'
+                                    ? 'open-up'
+                                    : 'float'
+                              }`.trim()}
                               onClick={(e) => e.stopPropagation()}
                             >
                               {CHAT_EMOJIS.map((emoji) => (
@@ -525,8 +591,70 @@ export function MessagesPage() {
                             </div>
                           )}
 
-                          {/* Message actions sit under the bubble, not inside
-                              it: the text stays the only thing in the bubble. */}
+                          {menuFor === m.id && (
+                            <div
+                              className={`m-msg-menu ${
+                                menuPlace === 'down'
+                                  ? ''
+                                  : menuPlace === 'up'
+                                    ? 'open-up'
+                                    : 'float'
+                              }`.trim()}
+                              role="menu"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="m-msg-menu-item"
+                                onClick={() => {
+                                  setMenuFor(null)
+                                  setReportFor({ messageId: m.id })
+                                  setReportErr(null)
+                                  setReportDone(false)
+                                }}
+                              >
+                                <Icon name="flag" size="sm" />
+                                Report this message
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Reaction + more-actions triggers sit BESIDE the
+                            bubble (right of incoming, left of outgoing,
+                            vertically centred) in real layout space, so they
+                            stay fully visible on the first message too. */}
+                        <div className="m-side-dock">
+                          <button
+                            type="button"
+                            className={`m-react-trigger ${
+                              pickerIndex === i ? 'is-open' : ''
+                            }`.trim()}
+                            title="Add reaction"
+                            aria-label="Add reaction"
+                            aria-expanded={pickerIndex === i}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              playPop()
+                              if (pickerIndex === i) {
+                                setPickerIndex(null)
+                                return
+                              }
+                              setPickerPlace(
+                                measurePopoverPlace(
+                                  e.currentTarget
+                                    .closest('.m-bub-line')
+                                    ?.querySelector('.m-bub-wrap') ?? null,
+                                ),
+                              )
+                              setMenuFor(null)
+                              setPickerIndex(i)
+                            }}
+                          >
+                            <Icon name="star" size="sm" />
+                          </button>
+
                           {canReportMessage(m) && (
                             <div className="m-msg-menu-wrap">
                               <button
@@ -541,37 +669,47 @@ export function MessagesPage() {
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   playPop()
-                                  setMenuFor(menuFor === m.id ? null : m.id)
+                                  if (menuFor === m.id) {
+                                    setMenuFor(null)
+                                    return
+                                  }
+                                  setMenuPlace(
+                                    measurePopoverPlace(
+                                      e.currentTarget
+                                        .closest('.m-bub-line')
+                                        ?.querySelector('.m-bub-wrap') ?? null,
+                                    ),
+                                  )
+                                  setPickerIndex(null)
+                                  setMenuFor(m.id)
                                 }}
                               >
                                 <Icon name="dots" size="sm" />
                               </button>
-                              {menuFor === m.id && (
-                                <div
-                                  className="m-msg-menu"
-                                  role="menu"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    className="m-msg-menu-item"
-                                    onClick={() => {
-                                      setMenuFor(null)
-                                      setReportFor({ messageId: m.id })
-                                      setReportErr(null)
-                                      setReportDone(false)
-                                    }}
-                                  >
-                                    <Icon name="flag" size="sm" />
-                                    Report this message
-                                  </button>
-                                </div>
-                              )}
                             </div>
                           )}
                         </div>
                       </div>
+
+                      {reactionEntries.length > 0 && (
+                        <div className={`m-react-pills ${me ? 'me' : 'them'}`}>
+                          {reactionEntries.map(([emoji, data]) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              className={`m-react-pill ${data.hasMine ? 'active' : ''}`}
+                              title={data.hasMine ? 'Remove reaction' : 'Add reaction'}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleReactionClick(i, emoji)
+                              }}
+                            >
+                              <span>{emoji}</span>
+                              <span className="tiny tnum">{data.count}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -664,6 +802,7 @@ export function MessagesPage() {
                 }}
               >
                 <textarea
+                  ref={composerRef}
                   className="input"
                   id="mi-text"
                   rows={1}
