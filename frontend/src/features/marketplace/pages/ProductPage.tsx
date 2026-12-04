@@ -288,6 +288,10 @@ export function ProductPage() {
         : chosenFulfillment
 
   const handleReserveAction = (asReservation: boolean) => {
+    if (isOwnListing) {
+      toast("Your listing — you cannot order your own item.")
+      return
+    }
     if (sellerFulfillment === 'none') {
       toast('This listing does not have an active fulfillment method.')
       return
@@ -757,26 +761,49 @@ export function ProductPage() {
             <div className="cta-row">
               {canTrade ? (
                 <>
-                  <button
-                    type="button"
-                    className="btn ghost grow"
-                    disabled={(!isOfficialStore && availStock < 1) || sellerFulfillment === 'none' || notApproved}
-                    onClick={() => handleReserveAction(false)}
-                  >
-                    <Icon name="cart" size="sm" />
-                    {inCartLine ? `In cart (${inCartLine.qty})` : 'Add to request cart'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn yellow grow"
-                    disabled={(!isOfficialStore && availStock < 1) || sellerFulfillment === 'none' || notApproved}
-                    onClick={() => handleReserveAction(true)}
-                  >
-                    {svc
-                      ? `Request service (${activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'})`
-                      : `Reserve for ${activeFulfillmentChoice === 'delivery' ? 'delivery' : 'pickup'}`}{' '}
-                    · {peso(unitPr * qty)}
-                  </button>
+                  {isOwnListing ? (
+                    <span
+                      className="pill gray"
+                      style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}
+                      title="Your listing — you cannot order your own item."
+                    >
+                      <Icon name="shield" size="sm" />{' '}
+                      Your listing — you cannot order your own item.
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn ghost grow"
+                        disabled={
+                          isOwnListing ||
+                          (!isOfficialStore && availStock < 1) ||
+                          sellerFulfillment === 'none' ||
+                          notApproved
+                        }
+                        onClick={() => handleReserveAction(false)}
+                      >
+                        <Icon name="cart" size="sm" />
+                        {inCartLine ? `In cart (${inCartLine.qty})` : 'Add to request cart'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn yellow grow"
+                        disabled={
+                          isOwnListing ||
+                          (!isOfficialStore && availStock < 1) ||
+                          sellerFulfillment === 'none' ||
+                          notApproved
+                        }
+                        onClick={() => handleReserveAction(true)}
+                      >
+                        {svc
+                          ? `Request service (${activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'})`
+                          : `Reserve for ${activeFulfillmentChoice === 'delivery' ? 'delivery' : 'pickup'}`}{' '}
+                        · {peso(unitPr * qty)}
+                      </button>
+                    </>
+                  )}
                 </>
               ) : (
                 <span

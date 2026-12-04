@@ -5,7 +5,7 @@ import { Icon } from '@/common/components/Icon'
 import { apiDownload } from '@/common/api/client'
 import { navigate } from '@/common/router/router'
 import { baoActiveTicketCount, baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
-import { peso, OFFICIAL_PICKUP_PLACE, OFFICIAL_PICKUP_WINDOW, PLACES, TIMES, TICKET_DECLINE_REASONS } from '../constants'
+import { peso, OFFICIAL_PICKUP_PLACE, OFFICIAL_PICKUP_WINDOW, PLACES, TIMES, TICKET_DECLINE_REASONS, normCat, varLabel, findVar } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
 import { API_ID_PREFIX, type ApiListing, deleteListing, updateListing } from '../api/listings'
@@ -886,10 +886,15 @@ useEffect(() => {
         }
       >
         <div className="col buyer">{order.buyer_name}</div>
-        <div className="col item">
-          {order.lines
-            .map((l) => `${l.quantity} × ${l.title}`)
-            .join(', ')}
+        <div className="col item bao-items">
+          {order.lines.map((l, i) => (
+            <div key={i} className="bao-item">
+              <div className="bao-item-main">
+                <span className="bao-qty">{l.quantity} ×</span>{' '}
+                <b className="bao-title">{l.title}</b>
+              </div>
+            </div>
+          ))}
         </div>
         <div className="col meetup" title={order.meetup_place || 'Pickup'}>
           {order.meetup_place || 'Pickup'}
@@ -1644,17 +1649,18 @@ useEffect(() => {
                             : null
                     const menuOpen = openMenuId === t.id
 
-                    // ITEM column - render directly from t.lines so the qty prefix
-                    // is never duplicated (e.g. "3 × RTU Polo Uniform (Small)").
-                    // Strip any accidental leading "N ×" from l.name, then join.
-                    const itemText = (t.lines || []).length
-                      ? (t.lines || []).map((l) => {
-                          const name = String(l.name).replace(/^\d+\s*[×x]\s*/i, '').trim()
-                          return `${l.qty} × ${name}`
-                        }).join(', ')
-                      : /^\d+\s*[×x]\s*/i.test(t.summary)
-                        ? t.summary
-                        : `${t.qty} × ${t.summary}`
+                    // ITEM column - stacked multi-line block mapping over every line
+                    // item: full qty × title, variation, and category per item.
+                    // Zero truncation: no join(', '), no slice, no ellipsis.
+                    const itemLines = (t.lines || []).map((l) => {
+                      const p = l.pid ? byId(l.pid) : undefined
+                      const title = p
+                        ? p.name
+                        : String(l.name).replace(/^\d+\s*[×x]\s*/i, '').trim()
+                      const variation = p && l.vid ? varLabel(p, findVar(p, l.vid)) : ''
+                      const category = p ? normCat(p) : ''
+                      return { l, title, variation, category }
+                    })
 
                     return (
                       <div
@@ -1666,10 +1672,25 @@ useEffect(() => {
                           <b style={{ overflowWrap: 'anywhere' }}>{buyerName}</b>
                           <span className="tiny muted">{buyerSid}</span>
                         </div>
-                        <div className="col item">
-                          <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
-                            {itemText}
-                          </span>
+                        <div className="col item bao-items">
+                          {itemLines.length > 0 ? (
+                            itemLines.map(({ l, title, variation, category }, i) => (
+                              <div key={i} className="bao-item">
+                                <div className="bao-item-main">
+                                  <span className="bao-qty">{l.qty} ×</span>{' '}
+                                  <b className="bao-title">{title}</b>
+                                  {variation && <span className="bao-var"> ({variation})</span>}
+                                </div>
+                                {category && <div className="bao-cat">{category}</div>}
+                              </div>
+                            ))
+                          ) : (
+                            <span className="bao-fallback">
+                              {/^\d+\s*[×x]\s*/i.test(t.summary)
+                                ? t.summary
+                                : `${t.qty} × ${t.summary}`}
+                            </span>
+                          )}
                         </div>
                         <div className="col meetup" title={meetupLabel}>
                           {meetupLabel}

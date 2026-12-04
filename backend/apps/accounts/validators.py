@@ -20,7 +20,8 @@ def validate_rtu_email(email: str, member_type: str | None = None) -> str:
     """Return the normalised email or raise ValidationError.
 
     Every account needs an @rtu.edu.ph address. Students additionally need the
-    student-number form, 0000-000000@rtu.edu.ph (AV-04).
+    student-number form, 0000-000000@rtu.edu.ph (AV-04). Staff and faculty may
+    use any non-numerical RTU address (e.g. Saldick@rtu.edu.ph).
     """
     email = normalize_email(email)
     domain = settings.RTU_EMAIL_DOMAIN.lower().lstrip("@")

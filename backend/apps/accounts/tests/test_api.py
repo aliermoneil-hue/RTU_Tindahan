@@ -85,6 +85,49 @@ class RegistrationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
 
+    def test_register_accepts_staff_with_non_numerical_rtu_email(self):
+        """Non-numerical @rtu.edu.ph addresses may register as staff/faculty."""
+        payload = {
+            "email": "Saldick@rtu.edu.ph",
+            "display_name": "Salvador Dickson",
+            "password": "SecurePass123!",
+            "password_confirm": "SecurePass123!",
+            "member_type": "personnel",
+            "college": "RTU Staff / Faculty",
+            "privacy_consent": True,
+        }
+
+        response = self.client.post("/api/v1/auth/register/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        user = User.objects.get(email="saldick@rtu.edu.ph")
+        self.assertEqual(user.member_type, User.MemberType.PERSONNEL)
+        self.assertEqual(user.college.name, "RTU Staff / Faculty")
+        self.assertIsNone(user.year_level)
+        self.assertFalse(user.is_verified)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_register_accepts_staff_with_student_number_email(self):
+        """Staff may also use a student-number-form RTU email if they have one."""
+        payload = STUDENT_PAYLOAD | {
+            "email": "2024-123456@rtu.edu.ph",
+            "member_type": "personnel",
+            "college": "RTU Staff / Faculty",
+            "year_level": None,
+        }
+
+        response = self.client.post("/api/v1/auth/register/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_register_requires_year_level_for_student(self):
+        payload = STUDENT_PAYLOAD | {"year_level": None}
+
+        response = self.client.post("/api/v1/auth/register/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("year_level", response.data)
+
     def test_register_requires_privacy_consent(self):
         payload = STUDENT_PAYLOAD | {"privacy_consent": False}
 

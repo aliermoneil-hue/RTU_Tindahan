@@ -167,3 +167,39 @@
     max-width: none;
   }
 }
+
+/* ===== Clickable summary stat cards ===== */
+.txstat-card {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, outline-color 0.15s ease;
+}
+.txstat-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow, 0 4px 12px rgba(0, 0, 0, 0.08));
+  border-color: var(--blue, #2563eb);
+}
+.txstat-card:focus-visible {
+  outline: 2px solid var(--blue, #2563eb);
+  outline-offset: 2px;
+}
+.txstat-card--active {
+  outline: 2px solid var(--blue, #2563eb);
+  outline-offset: 2px;
+  box-shadow: var(--shadow, 0 4px 12px rgba(0, 0, 0, 0.08));
+  border-color: var(--blue, #2563eb);
+}
+.txstat-card--label-active {
+  color: var(--blue, #2563eb);
+  font-weight: 700;
+}
+.txstat-card--value-active {
+  color: var(--blue, #2563eb);
+}
+.txstat-card--active-indicator {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--blue, #2563eb);
+  margin-top: 4px;
+}

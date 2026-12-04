@@ -91,6 +91,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serve static files (admin CSS, etc.) through gunicorn in production.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     # The API answers through a tunnel from a home connection: compress JSON
     # before it leaves so a listing feed costs a fraction of the bytes.
     "django.middleware.gzip.GZipMiddleware",

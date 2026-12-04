@@ -141,7 +141,7 @@ class CollegeApiTests(APITestCase):
         response = self.client.get("/api/v1/colleges/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         codes = [row["code"] for row in response.data]
-        self.assertEqual(codes, ["CICT", "OSA"])
+        self.assertEqual(codes, ["CICT", "OSA", "RSF"])
         self.assertEqual(response.data[0]["name"], cict().name)
         self.assertEqual(response.data[0]["kind"], "college")
 

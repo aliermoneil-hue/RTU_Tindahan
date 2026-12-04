@@ -130,7 +130,10 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
     // Intentionally empty: the toggle button is click-only, never hover-open.
   }
 
-  const activeOrders = (currentAccount?.orders || []).filter((o) => o.tab === 'Active').length
+  const buyerEmail = currentAccount?.email
+  const activeOrders = (currentAccount?.orders || []).filter(
+    (o) => o.tab === 'Active' && o.buyerEmail === buyerEmail
+  ).length
   // The seller's active/pending incoming orders count. Mirrors My Shop's
   // Incoming orders tab badge (openApi + open local requests not already in
   // the API order list) so the sidebar badge and the tab badge never drift

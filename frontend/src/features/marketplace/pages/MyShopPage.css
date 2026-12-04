@@ -524,7 +524,6 @@
     grid-column: 1 / -1;
   }
   .shop-req-row .col.buyer,
-  .shop-req-row .col.item,
   .shop-req-row .col.meetup {
     min-width: 0;
     overflow: hidden;
@@ -539,6 +538,37 @@
   }
   .shop-req-row .col.item {
     font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .shop-req-row .col.item.bao-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .shop-req-row .col.item .bao-item {
+    min-width: 0;
+  }
+  .shop-req-row .col.item .bao-item-main {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .shop-req-row .col.item .bao-qty {
+    color: var(--muted);
+  }
+  .shop-req-row .col.item .bao-var {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .shop-req-row .col.item .bao-cat {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .shop-req-row .col.item .bao-fallback {
+    overflow-wrap: anywhere;
   }
   .shop-req-row .col.meetup {
     color: var(--muted);
