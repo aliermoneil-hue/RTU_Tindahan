@@ -638,6 +638,9 @@ interface TindahanContextValue {
   isStaffUser: boolean
   /** Only an administrator may download the database backup. */
   isAdminUser: boolean
+  /** Administrator or Office Staff: they run the Official RTU Store, so its
+   * listings are their own items and cannot be ordered back by them. */
+  isStoreManager: boolean
   /**
    * Listing approval belongs to moderators and administrators, per the role
    * split in the SRS. Office Staff run the Official Store instead, so they see
@@ -1974,6 +1977,15 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
   const isAdminUser = useMemo(() => user?.role === 'administrator', [user])
 
+  // Official RTU Store managers. The store's listings are their own items:
+  // they may not add them to the cart or place requests for them (the backend
+  // place_official_order enforces the same rule). Walk-in requests recorded
+  // for a student buyer are unaffected — the buyer is the student, not them.
+  const isStoreManager = useMemo(
+    () => user?.role === 'administrator' || user?.role === 'office_staff',
+    [user],
+  )
+
   const acctByEmail = useCallback(
     (email?: string | null) => {
       if (!email) return undefined
@@ -2406,6 +2418,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         toast('That is your own listing.')
         return false
       }
+      // Official RTU Store items are the store managers' own products.
+      if ((p.off === true || p.cat === 'Official') && isStoreManager) {
+        toast('You manage this store item.')
+        return false
+      }
       if (!allOnSale.some((x) => x.id === id)) {
         toast('That listing is not available right now.')
         return false
@@ -2531,7 +2548,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       playSuccess()
       return true
     },
-    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, toast],
+    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, isStoreManager, toast],
   )
 
   const reserveNow = useCallback(
@@ -2716,6 +2733,15 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       }
       if (p.owner && p.owner === currentAccount.email) {
         const msg = 'Your cart has your own listing. Remove it to continue.'
+        setCartErr(msg)
+        toast(msg)
+        return
+      }
+      // Official RTU Store items are the store managers' own products: even if
+      // one slipped into the cart, it cannot be submitted.
+      if ((p.off === true || p.cat === 'Official') && isStoreManager) {
+        const msg =
+          'Your cart has an Official RTU Store item you manage. Remove it to continue.'
         setCartErr(msg)
         toast(msg)
         return
@@ -9654,6 +9680,7 @@ const value = useMemo<TindahanContextValue>(
       currentAccount,
       isStaffUser,
       isAdminUser,
+      isStoreManager,
       canModerate,
       canTrade,
       storageOk,

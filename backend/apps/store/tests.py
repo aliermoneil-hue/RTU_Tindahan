@@ -136,6 +136,19 @@ class OfficialStoreTestCase(TestCase):
                 ],
             )
 
+    def test_staff_cannot_order_the_store_items_they_manage(self):
+        # The office staff (and the administrator) run the Official RTU
+        # Store: ordering its listings back is ordering their own items.
+        with self.assertRaises(ValidationError) as ctx:
+            place_official_order(
+                buyer=self.staff,
+                items=[{"listing": self.listing, "variant": self.variant, "quantity": 1}],
+            )
+        self.assertIn(
+            "You cannot place an order for your own listing.", str(ctx.exception)
+        )
+        self.assertEqual(OfficialTicket.objects.count(), 0)
+
     def test_invalid_status_transition_is_refused(self):
         ticket = self.order(1)
         with self.assertRaises(ValidationError):

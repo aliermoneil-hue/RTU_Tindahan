@@ -173,7 +173,7 @@ def place_order(
         raise ValidationError("Send one request per seller.")
     seller_id = sellers.pop()
     if seller_id == buyer.pk:
-        raise ValidationError("You cannot request your own listing.")
+        raise ValidationError("You cannot place an order for your own listing.")
 
     for row in lines:
         listing = row["listing"]

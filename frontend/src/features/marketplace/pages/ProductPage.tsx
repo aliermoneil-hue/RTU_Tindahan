@@ -41,6 +41,7 @@ export function ProductPage() {
     toggleFav,
     toggleSellerFav,
     addToCart,
+    isStoreManager,
     canTrade,
     officialPickupWindow,
     reserveNow,
@@ -242,6 +243,14 @@ export function ProductPage() {
     chosenVar && chosenVar.price != null ? chosenVar.price : p.price
   const availStock = hasVariations ? (chosenVar ? chosenVar.qty : p.left) : p.left
   const isOfficialStore = Boolean(p && (p.off === true || p.cat === 'Official' || sk === 'school'))
+  // The logged-in user manages the Official RTU Store (System Administrator
+  // or Office Staff): its listings are their own products, so the request
+  // actions are replaced by a badge, same as a campus seller's own listing.
+  const managesStore = isOfficialStore && isStoreManager
+  const blocksPurchase = isOwnListing || managesStore
+  const ownItemNote = isOwnListing
+    ? 'Your listing — you cannot order your own item.'
+    : 'You manage this store item.'
   const isOutOfStock = availStock < 1
   const inCartLine = currentAccount?.cart.find(
     (c) => c.id === p.id && (c.vid || '') === (chosenVar ? chosenVar.id : ''),
@@ -290,6 +299,10 @@ export function ProductPage() {
   const handleReserveAction = (asReservation: boolean) => {
     if (isOwnListing) {
       toast("Your listing — you cannot order your own item.")
+      return
+    }
+    if (managesStore) {
+      toast('You manage this store item.')
       return
     }
     if (sellerFulfillment === 'none') {
@@ -761,14 +774,14 @@ export function ProductPage() {
             <div className="cta-row">
               {canTrade ? (
                 <>
-                  {isOwnListing ? (
+                  {blocksPurchase ? (
                     <span
                       className="pill gray"
                       style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}
-                      title="Your listing — you cannot order your own item."
+                      title={ownItemNote}
                     >
                       <Icon name="shield" size="sm" />{' '}
-                      Your listing — you cannot order your own item.
+                      {ownItemNote}
                     </span>
                   ) : (
                     <>
@@ -776,7 +789,7 @@ export function ProductPage() {
                         type="button"
                         className="btn ghost grow"
                         disabled={
-                          isOwnListing ||
+                          blocksPurchase ||
                           (!isOfficialStore && availStock < 1) ||
                           sellerFulfillment === 'none' ||
                           notApproved
@@ -790,7 +803,7 @@ export function ProductPage() {
                         type="button"
                         className="btn yellow grow"
                         disabled={
-                          isOwnListing ||
+                          blocksPurchase ||
                           (!isOfficialStore && availStock < 1) ||
                           sellerFulfillment === 'none' ||
                           notApproved

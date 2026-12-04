@@ -109,7 +109,9 @@ class OrderApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("own", str(response.json()).lower())
+        self.assertIn(
+            "You cannot place an order for your own listing.", str(response.json())
+        )
 
     def test_either_party_can_propose_a_new_meetup(self):
         created = self.request_order().json()
