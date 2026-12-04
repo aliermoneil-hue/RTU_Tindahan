@@ -330,10 +330,11 @@ label.uadd.busy,
 }
 
 /* Theme-aware gallery frame: adjusted crops are stored with transparent
-   letterbox padding (WebP alpha), so the frame paints the padding — white in
-   light mode, black in dark. Keep in sync with .gal-main in prototype.css. */
+   letterbox padding (WebP alpha), so the frame paints the padding — a soft
+   neutral gray in light mode, a dark slate surface in dark. Keep in sync with
+   .gal-main in prototype.css. */
 .gal-main {
-  background: #ffffff;
+  background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;
@@ -341,9 +342,6 @@ label.uadd.busy,
   display: flex;
   align-items: center;
   justify-content: center;
-}
-:root[data-theme='dark'] .gal-main {
-  background: #000000;
 }
 .gal-img {
   width: 100%;
@@ -371,11 +369,8 @@ label.uadd.busy,
   border: 2px solid transparent;
   border-radius: 10px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--soft);
   cursor: pointer;
-}
-:root[data-theme='dark'] .gal-th {
-  background: #000000;
 }
 .gal-th.on {
   border-color: var(--yellow);

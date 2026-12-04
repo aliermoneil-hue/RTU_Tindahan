@@ -437,20 +437,21 @@
 
 /* The frame behind a product photo is theme-aware on purpose: adjusted
    crops are stored with their letterbox padding transparent (WebP alpha),
-   so the padding takes the frame's color — white in light mode, black in
-   dark — instead of a baked-in shade that is wrong in one theme. */
+   so the padding takes the frame's color — a soft neutral gray in light mode,
+   a dark slate surface in dark — instead of a baked-in shade that is wrong in
+   one theme. */
 .photo {
   position: relative;
   border-radius: 0;
   overflow: hidden;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: #ffffff;
+  background: var(--soft);
   color: rgba(255, 255, 255, 0.92);
 }
 :root[data-theme='dark'] .photo {
   filter: none;
-  background: #000000;
+  background: var(--soft);
 }
 .photo.cart-photo {
   width: 68px;
@@ -472,10 +473,10 @@
   stroke-linejoin: round;
 }
 .photo {
-  background-color: #ffffff;
+  background-color: var(--soft);
 }
 :root[data-theme='dark'] .photo {
-  background-color: #000000;
+  background-color: var(--soft);
 }
 .photo .pimg {
   position: absolute;
@@ -485,6 +486,13 @@
   object-fit: cover !important;
   object-position: center;
   display: block;
+}
+/* Listing cards must behave like the Item Detail page's main photo frame:
+   the whole photo is shown (object-fit: contain), never zoomed or cropped.
+   Portrait and landscape covers letterbox onto the theme-aware frame above
+   instead of being cropped edge to edge. */
+.pcard .photo .pimg {
+  object-fit: contain !important;
 }
 .photo.has-img svg,
 .photo.has-img .ico {
@@ -677,25 +685,19 @@
 .t-uni { background: linear-gradient(135deg, #d9d2c1, #8f8668); }
 .t-merch { background: linear-gradient(135deg, #d7b377, #8c6a2c); }
 .photo.has-img {
-  background: #ffffff;
-}
-:root[data-theme='dark'] .photo.has-img {
-  background: #000000;
+  background: var(--soft);
 }
 
 /* Listing preview gallery: same theme-aware frame as the cards, because the
    main photo is contained (letterboxing shows the frame around it). */
 .gal-main {
-  background: #ffffff;
+  background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;
   aspect-ratio: 4 / 3;
   display: grid;
   place-items: center;
-}
-:root[data-theme='dark'] .gal-main {
-  background: #000000;
 }
 .gal-img {
   width: 100%;
@@ -721,11 +723,8 @@
   border: 2px solid transparent;
   border-radius: 10px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--soft);
   cursor: pointer;
-}
-:root[data-theme='dark'] .gal-th {
-  background: #000000;
 }
 .gal-th.on {
   border-color: var(--yellow);
