@@ -180,7 +180,7 @@ const HELP_SECTIONS: HelpSection[] = [
     code: 'C',
     title: 'C. Selling Products',
     subtitle:
-      'Up to 10 photos, Adjust crop/zoom, Make main cover, variations & stock. Automatic prohibited-content screening notice. 3-5 working days moderator review. Manage My Shop: pause/resume/edit/delete, incoming orders, sales history & CSV export.',
+      'Up to 10 photos, Adjust crop/zoom, Make main cover, variations & stock. Automatic safety-check notice. 3-5 working days moderator review. Manage My Shop: pause/resume/edit/delete, incoming orders, sales history & CSV export.',
     icon: 'tag',
     actions: [
       { label: 'Sell an Item', route: 'create', icon: 'tag', authOnly: true },
@@ -201,12 +201,12 @@ const HELP_SECTIONS: HelpSection[] = [
       },
       {
         id: 'screening-and-review',
-        title: 'Automatic prohibited-content screening & 3-5 working days review',
+        title: 'Automatic safety check & 3-5 working days review',
         summary:
           'Your listing text is checked automatically for prohibited content. This is a notice, not a guarantee of quality or safety.',
         steps: [
-          'After submitting, your listing text is screened automatically for prohibited content and policy issues.',
-          'The screening notice informs you of potential issues but is not a guarantee of quality or safety.',
+          'After submitting, your listing text is checked automatically for prohibited content and policy issues.',
+          'The safety-check notice informs you of potential issues but is not a guarantee of quality or safety.',
           'RTU administrators review every submission before it goes live publicly.',
           'The estimated review period is approximately 3-5 working days (estimated timeframe, not a guaranteed approval time).',
           'You will be notified in your Messages Inbox when your listing is approved or rejected.',
@@ -516,7 +516,7 @@ const HELP_SECTIONS: HelpSection[] = [
     code: 'I',
     title: 'I. Privacy & Data Protection',
     subtitle:
-      'Collected data summary, automatic screening privacy, retention periods, account deletion/scrubbing, and data protection contacts.',
+      'Collected data summary, automatic safety-check privacy, retention periods, account deletion/scrubbing, and data protection contacts.',
     icon: 'info',
     actions: [
       { label: 'Full Privacy Notice', route: 'privacy', icon: 'info' },
@@ -536,13 +536,13 @@ const HELP_SECTIONS: HelpSection[] = [
       },
       {
         id: 'screening-privacy',
-        title: 'Automatic Screening Privacy',
+        title: 'Automatic Safety Check Privacy',
         summary:
-          'Only listing/post text is sent for automatic prohibited-content screening. Your email, name, phone number, and photos are never sent.',
+          'Only listing/post text is sent for the automatic safety check. Your email, name, phone number, and photos are never sent.',
         steps: [
-          'When you submit a listing or forum post, only the text content is scanned for prohibited items.',
-          'Your email address, name, phone number, and uploaded photos are never sent to the screening system.',
-          'Screening is a notice about potential issues, not a guarantee of quality or safety.',
+          'When you submit a listing or forum post, only the text content is checked for prohibited items.',
+          'Your email address, name, phone number, and uploaded photos are never sent to the safety check.',
+          'The safety check is a notice about potential issues, not a guarantee of quality or safety.',
         ],
       },
       {
@@ -592,8 +592,8 @@ const FAQ_ITEMS: FaqEntry[] = [
   {
     id: 'faq-2',
     category: 'Selling Products',
-    q: 'What does automatic prohibited-content screening check?',
-    a: 'Only listing/post text is scanned for prohibited items. Your email, name, phone number, and photos are never sent to the screening system. Screening is a notice, not a guarantee of quality or safety.',
+    q: 'What does the automatic safety check look for?',
+    a: 'Only listing/post text is checked for prohibited items. Your email, name, phone number, and photos are never sent to the safety check. The safety check is a notice, not a guarantee of quality or safety.',
   },
   {
     id: 'faq-3',
@@ -641,7 +641,7 @@ const FAQ_ITEMS: FaqEntry[] = [
     id: 'faq-10',
     category: 'Account Privacy',
     q: 'How is my data protected, and can I delete my account?',
-    a: 'Only listing/post text is sent for screening - never your email, name, phone, or photos. Contact support via Messages to request account deletion. For privacy concerns, contact your project adviser or the National Privacy Commission (NPC).',
+    a: 'Only listing/post text is sent for the safety check - never your email, name, phone, or photos. Contact support via Messages to request account deletion. For privacy concerns, contact your project adviser or the National Privacy Commission (NPC).',
   },
 ]
 

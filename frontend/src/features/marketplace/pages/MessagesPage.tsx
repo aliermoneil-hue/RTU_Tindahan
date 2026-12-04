@@ -238,10 +238,15 @@ export function MessagesPage() {
     const isOrder = r.type === 'order'
     const listing = !isOrder && r.id ? byId(r.id) : undefined
     const isMyRejectedOrDraft = !isOrder && r.id && isMyListing(r.id)
+    // Never render a blank chip: fall back to a generic label when the name
+    // is missing, and never surface an "Under review / not public" badge in a
+    // private thread. Direct messages are not run through the safety check — a
+    // referenced product title is shown plainly to both participants.
     return (
       <div className="m-ctx">
         <span className="refchip">
-          <span>{refLabel(r)}</span>· {r.name || ''}
+          <span>{refLabel(r)}</span>·{' '}
+          {r.name || (isOrder ? 'Order' : 'Listing')}
         </span>
         {isOrder ? (
           <button
@@ -273,9 +278,7 @@ export function MessagesPage() {
           >
             Edit & resubmit listing
           </button>
-        ) : (
-          <span className="tiny muted">Under review / not public</span>
-        )}
+        ) : null}
       </div>
     )
   }
@@ -516,6 +519,17 @@ export function MessagesPage() {
                   if (menuFor !== null) setMenuFor(null)
                 }}
               >
+                {/* Privacy notice pill at the top of the scrollable canvas. Centered,
+                    lightweight, no borders or headers — it blends into the empty
+                    canvas space and scrolls naturally with the conversation. */}
+                <div className="mx-auto my-4 max-w-md">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-800/70 rounded-xl px-4 py-2 text-center">
+                    <span role="img" aria-hidden="true">🔒</span>{' '}
+                    This conversation is private between you and{' '}
+                    <b>{peer(cur)}</b>. Messages are not automatically scanned and will
+                    only be seen by RTU moderators if reported.
+                  </div>
+                </div>
                 {cur.msgs.map((m, i) => {
                   const me = m.from === currentAccount.email
                   const pr = i ? cur.msgs[i - 1].ref : null
@@ -807,8 +821,8 @@ export function MessagesPage() {
                   id="mi-text"
                   rows={1}
                   placeholder={
-                    cur.ref.type === 'product'
-                      ? 'Write a message about this listing...'
+                    cur.ref.type === 'product' && cur.ref.name
+                      ? `Write a message about ${cur.ref.name}...`
                       : 'Write a message...'
                   }
                   aria-label="Message"
