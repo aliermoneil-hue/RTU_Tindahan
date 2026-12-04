@@ -231,11 +231,21 @@ label.uadd.busy,
     box-sizing: border-box;
   }
 
+  .crop-stage {
+    height: auto;
+  }
+
   .crop-stage,
   .crop-viewport {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box;
+  }
+
+  /* Height follows the width through the frame's inline aspect-ratio, so the
+     selected preset keeps its shape (3:4 stays portrait) on small screens. */
+  .crop-viewport {
+    height: auto !important;
   }
 
   .crop-modal > .row.wrap {

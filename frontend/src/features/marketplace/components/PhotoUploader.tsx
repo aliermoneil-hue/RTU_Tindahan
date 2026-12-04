@@ -43,12 +43,22 @@ interface CropModalProps {
 
 type AspectPreset = 'fit' | '1:1' | '4:3' | '3:4' | '16:9'
 
-const ASPECT_PRESETS: Record<AspectPreset, { label: string; ar: number; viewW: number; viewH: number }> = {
-  fit: { label: 'Fit', ar: 4 / 3, viewW: 400, viewH: 300 },
-  '1:1': { label: '1:1', ar: 1, viewW: 320, viewH: 320 },
-  '4:3': { label: '4:3', ar: 4 / 3, viewW: 400, viewH: 300 },
-  '3:4': { label: '3:4', ar: 3 / 4, viewW: 240, viewH: 320 },
-  '16:9': { label: '16:9', ar: 16 / 9, viewW: 420, viewH: 236 },
+// ar: null means "match the photo's natural aspect ratio" (the Fit preset).
+const ASPECT_PRESETS: Record<AspectPreset, { label: string; ar: number | null }> = {
+  fit: { label: 'Fit', ar: null },
+  '1:1': { label: '1:1', ar: 1 },
+  '4:3': { label: '4:3', ar: 4 / 3 },
+  '3:4': { label: '3:4', ar: 3 / 4 },
+  '16:9': { label: '16:9', ar: 16 / 9 },
+}
+
+// Largest frame with the wanted shape that fits the modal's max bounds
+// (400 wide x 320 tall keeps the familiar 400x300 / 320x320 / 240x320 boxes).
+const CROP_FRAME_MAX_W = 400
+const CROP_FRAME_MAX_H = 320
+function frameFor(ar: number): { w: number; h: number } {
+  const w = Math.min(CROP_FRAME_MAX_W, Math.round(CROP_FRAME_MAX_H * ar))
+  return { w, h: Math.round(w / ar) }
 }
 
 function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
@@ -73,6 +83,27 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
 
+  // The frame is sized by CSS (aspect-ratio inside the modal bounds, so it
+  // keeps its shape at every width), so the crop math must follow the box
+  // actually rendered - not a nominal size the stylesheet may override.
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null)
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect()
+      const w = Math.round(r.width) - 4 // minus the 2px borders
+      const h = Math.round(r.height) - 4
+      if (w > 40 && h > 40) {
+        setBox((prev) =>
+          prev && Math.abs(prev.w - w) < 2 && Math.abs(prev.h - h) < 2 ? prev : { w, h },
+        )
+      }
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   // Lock background scroll while the photo editor is open
   useEffect(() => {
     const targets: HTMLElement[] = []
@@ -96,7 +127,12 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
   }, [])
 
   const presetMeta = ASPECT_PRESETS[preset]
-  const { viewW: VIEW_W, viewH: VIEW_H } = presetMeta
+  // The frame's shape: the chosen ratio, or the photo's own for 'fit'
+  // (4/3 placeholder until the photo's metadata has loaded).
+  const frameAr = presetMeta.ar ?? (imgSize ? imgSize.w / imgSize.h : 4 / 3)
+  const { w: VIEW_W, h: VIEW_H } = frameFor(frameAr)
+  const boxW = box?.w ?? VIEW_W
+  const boxH = box?.h ?? VIEW_H
 
   const handlePresetChange = (next: AspectPreset) => {
     setPreset(next)
@@ -122,22 +158,27 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
       // 'fit' uses Math.min (whole image visible, space around), all others use Math.max (fills the box)
       const baseScale =
         preset === 'fit'
-          ? Math.min(VIEW_W / iw, VIEW_H / ih)
-          : Math.max(VIEW_W / iw, VIEW_H / ih)
+          ? Math.min(boxW / iw, boxH / ih)
+          : Math.max(boxW / iw, boxH / ih)
 
       const renderedW = iw * baseScale * curZoom
       const renderedH = ih * baseScale * curZoom
 
-      const maxPanX = Math.max(0, (renderedW - VIEW_W) / 2)
-      const maxPanY = Math.max(0, (renderedH - VIEW_H) / 2)
+      const maxPanX = Math.max(0, (renderedW - boxW) / 2)
+      const maxPanY = Math.max(0, (renderedH - boxH) / 2)
 
       return {
         x: Math.max(-maxPanX, Math.min(maxPanX, nextX)),
         y: Math.max(-maxPanY, Math.min(maxPanY, nextY)),
       }
     },
-    [imgSize, preset, VIEW_W, VIEW_H],
+    [imgSize, preset, boxW, boxH],
   )
+
+  // Clamp on the way out instead of in an effect: whenever the frame's real
+  // bounds change (preset, rotation, measured box), the photo stays inside
+  // them at paint time without a cascading render.
+  const safePan = clampPan(pan.x, pan.y, zoom, rotation)
 
   const handleZoomChange = (newZoom: number) => {
     const clampedZoom = Math.max(1.0, Math.min(3.0, newZoom))
@@ -162,7 +203,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
     e.preventDefault()
     setDragging(true)
     setDragStart({ x: e.clientX, y: e.clientY })
-    setStartPan(pan)
+    setStartPan(safePan)
   }
 
   const onMouseMove = (e: ReactMouseEvent) => {
@@ -182,7 +223,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
     if (e.touches.length === 1) {
       setDragging(true)
       setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
-      setStartPan(pan)
+      setStartPan(safePan)
     }
   }
 
@@ -209,10 +250,10 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
     const iw = isRotated90 ? imgSize.h : imgSize.w
     const ih = isRotated90 ? imgSize.w : imgSize.h
 
-    // Output canvas size: 2.5x the view size, longest edge capped at 1000px
+    // Output canvas size: 2.5x the visible frame, longest edge capped at 1000px
     const scale25 = 2.5
-    let OUT_W = VIEW_W * scale25
-    let OUT_H = VIEW_H * scale25
+    let OUT_W = boxW * scale25
+    let OUT_H = boxH * scale25
     const maxEdge = 1000
     if (Math.max(OUT_W, OUT_H) > maxEdge) {
       const fit = maxEdge / Math.max(OUT_W, OUT_H)
@@ -223,13 +264,13 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
       OUT_H = Math.round(OUT_H)
     }
 
-    const scaleFactor = OUT_W / VIEW_W
+    const scaleFactor = OUT_W / boxW
 
     // baseScale matches preview exactly
     const baseScale =
       preset === 'fit'
-        ? Math.min(VIEW_W / iw, VIEW_H / ih)
-        : Math.max(VIEW_W / iw, VIEW_H / ih)
+        ? Math.min(boxW / iw, boxH / ih)
+        : Math.max(boxW / iw, boxH / ih)
 
     const canvas = document.createElement('canvas')
     canvas.width = OUT_W
@@ -244,7 +285,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
     // Leave uncovered space transparent (no solid white fill) so it blends
     // with the card background in Light Mode or Dark Mode.
     ctx.save()
-    ctx.translate(OUT_W / 2 + pan.x * scaleFactor, OUT_H / 2 + pan.y * scaleFactor)
+    ctx.translate(OUT_W / 2 + safePan.x * scaleFactor, OUT_H / 2 + safePan.y * scaleFactor)
     ctx.rotate((rotation * Math.PI) / 180)
     ctx.scale(baseScale * zoom * scaleFactor, baseScale * zoom * scaleFactor)
     ctx.drawImage(imgRef.current, -imgSize.w / 2, -imgSize.h / 2)
@@ -260,7 +301,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
       preset,
       zoom,
       rotation,
-      pan: { x: pan.x, y: pan.y },
+      pan: { x: safePan.x, y: safePan.y },
     })
     bumpImgVersion()
     toast('Photo adjusted.')
@@ -275,8 +316,8 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
 
   const baseScale =
     preset === 'fit'
-      ? Math.min(VIEW_W / iw, VIEW_H / ih)
-      : Math.max(VIEW_W / iw, VIEW_H / ih)
+      ? Math.min(boxW / iw, boxH / ih)
+      : Math.max(boxW / iw, boxH / ih)
 
   return createPortal(
     <div className="crop-overlay" role="dialog" aria-modal="true" aria-label="Adjust photo preview">
@@ -300,6 +341,9 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
             style={{
               width: VIEW_W + 'px',
               height: VIEW_H + 'px',
+              // Keeps the frame's shape when the stylesheet forces the width
+              // (mobile: width 100% + height auto -> the ratio drives it).
+              aspectRatio: `${VIEW_W} / ${VIEW_H}`,
               maxWidth: '100%',
               boxSizing: 'border-box',
             }}
@@ -321,7 +365,7 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
               position: 'absolute',
               left: '50%',
               top: '50%',
-              transform: `translate(-50%, -50%) translate(${pan.x}px, ${pan.y}px) rotate(${rotation}deg) scale(${baseScale * zoom})`,
+              transform: `translate(-50%, -50%) translate(${safePan.x}px, ${safePan.y}px) rotate(${rotation}deg) scale(${baseScale * zoom})`,
               transformOrigin: 'center center',
               userSelect: 'none',
               pointerEvents: 'none',
