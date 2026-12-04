@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { navigate } from '@/common/router/router'
-import { catOf, isSvc, peso, stamp } from '../../constants'
+import { ROLE_LABELS, catOf, isSvc, peso, stamp } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
 import { API_ID_PREFIX, toPrototypeProduct } from '../../api/listings'
 import type { UserListingRecord } from '../../types'
@@ -333,7 +333,11 @@ export function UsersAuditPage() {
                             {a.email}
                           </td>
                           <td data-label="Role">
-                            {a.role === 'moderator' ? 'Staff' : 'Member'}
+                            {
+                              ROLE_LABELS[
+                                (a.apiRole ?? (a.role === 'moderator' ? 'moderator' : 'user')) as keyof typeof ROLE_LABELS
+                              ]
+                            }
                           </td>
                           <td data-label="Status">
                             <span

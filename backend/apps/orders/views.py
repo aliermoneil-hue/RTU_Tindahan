@@ -11,7 +11,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.permissions import CanTrade
+from apps.accounts.permissions import CanPlaceOrders
 from apps.audit.services import record
 from apps.notifications.services import notify
 
@@ -93,7 +93,7 @@ class OrderViewSet(
         if self.action == "create":
             # BR-01: verified members may place orders, but a Moderator may not
             # buy (moderation is their lane, not the marketplace).
-            return [CanTrade()]
+            return [CanPlaceOrders()]
         return [IsAuthenticated()]
 
     @action(detail=False, methods=["get"], url_path="export")

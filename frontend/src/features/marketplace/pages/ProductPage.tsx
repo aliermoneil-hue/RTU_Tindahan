@@ -832,9 +832,9 @@ export function ProductPage() {
                 <span
                   className="pill gray"
                   style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}
-                  title="Buying and selling are disabled for Moderator accounts."
+                  title="Moderator accounts cannot place orders."
                 >
-                  <Icon name="shield" size="sm" /> Moderator view — trade disabled
+                  <Icon name="shield" size="sm" /> Moderator accounts cannot place orders.
                 </span>
               )}
             </div>

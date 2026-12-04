@@ -28,7 +28,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsOfficeStaff, IsVerifiedUser
+from apps.accounts.permissions import CanPlaceOrders, IsOfficeStaff
 from apps.catalog.serializers import ListingVariantSerializer
 
 from .models import (
@@ -91,7 +91,10 @@ class OfficialTicketViewSet(
 
     def get_permissions(self):
         if self.action == "create":
-            return [IsVerifiedUser()]
+            # Verified members may request store items, but a Moderator may
+            # not place orders — the same rule as the campus marketplace, and
+            # answered with the same 403 before the service layer runs.
+            return [CanPlaceOrders()]
         return [IsAuthenticated()]
 
     def create(self, request, *args, **kwargs):

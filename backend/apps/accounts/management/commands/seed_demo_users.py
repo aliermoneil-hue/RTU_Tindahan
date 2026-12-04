@@ -12,7 +12,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import College, User
 from apps.accounts.lockout import reset
 
 DEMO_ACCOUNTS = [
@@ -41,10 +41,14 @@ DEMO_ACCOUNTS = [
         "display_name": "Content Moderator",
         "role": User.Role.MODERATOR,
         "member_type": User.MemberType.PERSONNEL,
-        "college": "Office of Student Affairs",
+        "college": "RTU Staff / Faculty",
         "year_level": None,
         "is_staff": False,
         "is_superuser": False,
+        # Ready-to-use credentials, printed in the summary below. Moderation
+        # only: approving/rejecting listings, reports, and appeals — never
+        # selling or ordering.
+        "password": "Moderator123!",
     },
     {
         "email": "2024-000001@rtu.edu.ph",
@@ -87,13 +91,17 @@ class Command(BaseCommand):
         now = timezone.now()
 
         for spec in DEMO_ACCOUNTS:
+            # The college is a dimension row, not text: update_or_create would
+            # setattr the raw string on an existing account and the FK
+            # descriptor would refuse it, so resolve (or create) it up front.
+            place = College.resolve_or_create(spec["college"])
             user, created = User.objects.update_or_create(
                 email=spec["email"],
                 defaults={
                     "display_name": spec["display_name"],
                     "role": spec["role"],
                     "member_type": spec["member_type"],
-                    "college": spec["college"],
+                    "college": place,
                     "year_level": spec["year_level"],
                     "status": User.Status.ACTIVE,
                     "is_active": True,
@@ -102,7 +110,9 @@ class Command(BaseCommand):
                     "verified_at": now,
                 },
             )
-            user.set_password(password)
+            # A spec may pin its own password (the Moderator account ships with
+            # ready-to-use credentials); the rest share the --password default.
+            user.set_password(spec.get("password", password))
             user.save(update_fields=["password"])
 
             # A lockout row left behind by failures against an address that had
@@ -113,9 +123,30 @@ class Command(BaseCommand):
             action = "Created" if created else "Updated"
             self.stdout.write(f"{action}: {user.email} ({user.get_role_display()})")
 
+        moderator_spec = next(
+            (s for s in DEMO_ACCOUNTS if s["role"] == User.Role.MODERATOR), None
+        )
+        moderator = (
+            User.objects.filter(email=moderator_spec["email"]).first()
+            if moderator_spec is not None
+            else None
+        )
+        if moderator_spec is not None and moderator is not None:
+            moderator_password = moderator_spec.get("password", password)
+            self.stdout.write(
+                self.style.SUCCESS(
+                    "\nModerator account (moderation only — cannot sell or order):"
+                    f"\n  Email:    {moderator.email}"
+                    f"\n  Password: {moderator_password}"
+                    f"\n  Program:  {moderator.college.name if moderator.college else 'Not set'}"
+                    "\n  Year level: Not Applicable"
+                    f"\n  Role:     {moderator.get_role_display()}"
+                )
+            )
         self.stdout.write(
             self.style.WARNING(
                 f"\nAll demo accounts use the password: {password}\n"
+                "(except the Moderator account above)\n"
                 "Change or delete them before any real deployment."
             )
         )

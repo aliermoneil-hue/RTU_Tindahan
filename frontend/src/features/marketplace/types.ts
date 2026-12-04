@@ -242,6 +242,12 @@ export interface PrototypeAccount {
   draft?: string | null
   /** Backend user id, set when the account came from the admin users API. */
   apiUserId?: number
+  /**
+   * The precise server role ('visitor' | 'user' | 'office_staff' |
+   * 'moderator' | 'administrator'), set when the account came from the admin
+   * users API. The coarse local `role` only splits staff from members.
+   */
+  apiRole?: 'visitor' | 'user' | 'office_staff' | 'moderator' | 'administrator'
   /** Authoritative counts from the admin users API (0 until staff load it). */
   adminListingCount?: number
   adminOrderCount?: number

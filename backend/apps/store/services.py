@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.catalog.models import Listing, ListingVariant
 from apps.notifications.services import notify
 
@@ -183,6 +184,11 @@ def place_official_order(
     # because their effective buyer is the student named in buyer_email.
     if buyer.is_administrator:
         raise ValidationError("Administrator accounts cannot place orders.")
+    # Moderators review content, reports, and appeals; placing an order is not
+    # their lane, so the Official Store refuses them exactly like the campus
+    # marketplace does.
+    if buyer.role == User.Role.MODERATOR:
+        raise ValidationError("Moderator accounts cannot place orders.")
     if buyer.is_office_staff:
         raise ValidationError("You cannot place an order for your own listing.")
     if not items:
@@ -323,8 +329,6 @@ def place_official_order(
 
     # Office staff work the counter queue; the request has to reach them even
     # when it was placed from a student's phone.
-    from apps.accounts.models import User
-
     for staff in User.objects.filter(
         role__in=[User.Role.OFFICE_STAFF, User.Role.ADMINISTRATOR], is_active=True
     ):
@@ -517,8 +521,6 @@ def resolve_walk_in_buyer(identifier: str):
     an `@` is treated as an address. Nothing here creates an account: a walk-in
     buyer without one is a person at the window, not a member.
     """
-    from apps.accounts.models import User
-
     text = (identifier or "").strip()
     if not text:
         return None

@@ -623,6 +623,18 @@ export function blankDraft(isAdmin = false, defaultDays: readonly string[] = [])
   }
 }
 
+/** Precise server-role labels for the Users and audit screens. */
+export const ROLE_LABELS: Record<
+  'visitor' | 'user' | 'office_staff' | 'moderator' | 'administrator',
+  string
+> = {
+  visitor: 'Visitor',
+  user: 'Member',
+  office_staff: 'Office Staff',
+  moderator: 'Moderator',
+  administrator: 'Administrator',
+}
+
 export function mkAcct(o: Partial<PrototypeAccount> & { email: string; first: string; last: string }): PrototypeAccount {
   const a: PrototypeAccount = {
     orders: [],

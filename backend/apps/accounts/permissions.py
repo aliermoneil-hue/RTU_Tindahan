@@ -70,6 +70,20 @@ class CanTrade(IsVerifiedUser):
         return user.role != User.Role.MODERATOR
 
 
+class CanSellListings(CanTrade):
+    """The sell side of CanTrade with its own message: a Moderator may not
+    create, edit, or manage seller listings or Official RTU Store products."""
+
+    message = "Moderator accounts cannot sell or manage store listings."
+
+
+class CanPlaceOrders(CanTrade):
+    """The buy side of CanTrade with its own message: a Moderator may not add
+    to a cart or place an order, campus or Official Store."""
+
+    message = "Moderator accounts cannot place orders."
+
+
 class IsAdministrator(IsActiveAccount):
     """AD-01 to AD-05: account, role, category, and audit management."""
 

@@ -34,7 +34,11 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 
 from apps.accounts.models import User
-from apps.accounts.permissions import CanTrade, IsAdministrator, IsModerator
+from apps.accounts.permissions import (
+    CanSellListings,
+    IsAdministrator,
+    IsModerator,
+)
 from apps.audit.services import record
 from apps.notifications.services import notify
 from apps.screening.services import record_moderator_decision, run_screening
@@ -396,7 +400,7 @@ class ListingViewSet(viewsets.ModelViewSet):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             # BR-01: only verified RTU members may sell, and a Moderator may
             # not list at all (moderation is their lane, not the marketplace).
-            return [CanTrade()]
+            return [CanSellListings()]
         return [IsModerator()]
 
     def _check_owner(self, listing):

@@ -16,11 +16,13 @@ import { apiDownload, apiFetch, apiUpload } from '@/common/api/client'
 import { mkAcct } from '../constants'
 import type { AuditLogEntry, PrototypeAccount } from '../types'
 
+export type ApiAdminRole = 'visitor' | 'user' | 'office_staff' | 'moderator' | 'administrator'
+
 export interface ApiAdminUser {
   id: number
   email: string
   display_name: string
-  role: 'visitor' | 'user' | 'office_staff' | 'moderator' | 'administrator'
+  role: ApiAdminRole
   member_type: string
   college_name: string | null
   college_code: string | null
@@ -90,6 +92,14 @@ export function setUserStatus(
   })
 }
 
+/** Administrators switch a member's role (Users and audit → Manage). */
+export function setUserRole(id: number, role: ApiAdminRole): Promise<ApiAdminUser> {
+  return apiFetch<ApiAdminUser>(`/admin/users/${id}/role/`, {
+    method: 'POST',
+    body: { role },
+  })
+}
+
 const STAFF_ROLES = new Set(['office_staff', 'moderator', 'administrator'])
 
 /** The local account shape the users table and its dialog read. */
@@ -102,6 +112,9 @@ export function accountFromAdminUser(row: ApiAdminUser): PrototypeAccount {
     first,
     last,
     role: STAFF_ROLES.has(row.role) ? 'moderator' : 'student',
+    // The precise server role; the local `role` field only splits
+    // staff ('moderator') from members ('student').
+    apiRole: row.role,
     sid: row.email.split('@')[0],
     prog: row.college_name || 'Not set',
     aff: row.member_type.charAt(0).toUpperCase() + row.member_type.slice(1),

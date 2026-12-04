@@ -289,7 +289,9 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
                   if (modOnly.includes(p.path)) return canModerate
                   if (adminOnly.includes(p.path)) return isAdminUser
                   if (officeOrAdmin.includes(p.path)) return isAdminUser || role === 'office_staff'
-                  if (allStaff.includes(p.path)) return showAdmin
+                  // Store and system-administration screens stay Office Staff /
+                  // Administrator only: a Moderator's lane is moderation alone.
+                  if (allStaff.includes(p.path)) return showAdmin && role !== 'moderator'
                   return false
                 }).map((p) => {
                     const badge = badgeFor(p.path)

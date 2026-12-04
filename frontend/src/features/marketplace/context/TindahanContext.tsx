@@ -116,6 +116,8 @@ import {
   fetchAdminUsers,
   fetchAuditLog,
   setUserStatus as setUserStatusApi,
+  setUserRole as setUserRoleApi,
+  type ApiAdminRole,
 } from '../api/admin'
 import {
   createOrder as createApiOrder,
@@ -197,6 +199,7 @@ import {
   vSyncRows,
   winText,
   parseWindow,
+  ROLE_LABELS,
 } from '../constants'
 import {
   IMGK,
@@ -855,6 +858,8 @@ interface TindahanContextValue {
   decideFlag: (decision: 'approved' | 'removed', note: string) => void
   reopenFlag: () => void
   adminSetUserStatus: (email: string, to: 'active' | 'suspended' | 'banned', reason: string, duration?: string) => boolean
+  /** Administrators switch a member's role (Users and audit → Manage). */
+  adminSetUserRole: (email: string, role: ApiAdminRole) => boolean
   refreshAdminData: () => Promise<void>
   adminRemoveListing: (lid: string, reason: string) => boolean
   adminRestoreListing: (lid: string) => boolean
@@ -1311,6 +1316,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             sid: fresh.sid,
             prog: row.college_name || account.prog,
             apiUserId: fresh.apiUserId,
+            apiRole: fresh.apiRole,
             adminListingCount: fresh.adminListingCount,
             adminOrderCount: fresh.adminOrderCount,
             adminPostCount: fresh.adminPostCount,
@@ -2419,6 +2425,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         toast('Administrator accounts cannot place orders.')
         return false
       }
+      // Moderator accounts never place orders either. reserveNow routes
+      // through here, so this one guard covers both product-page CTAs.
+      if (!canTrade) {
+        toast('Moderator accounts cannot place orders.')
+        return false
+      }
       if (p.owner && p.owner === currentAccount.email) {
         toast('That is your own listing.')
         return false
@@ -2553,7 +2565,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       playSuccess()
       return true
     },
-    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, isAdminUser, isStoreManager, toast],
+    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, isAdminUser, isStoreManager, canTrade, toast],
   )
 
   const reserveNow = useCallback(
@@ -2718,6 +2730,14 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     // Administrator accounts never place orders, even with a stale cart line.
     if (isAdminUser) {
       const msg = 'Administrator accounts cannot place orders.'
+      setCartErr(msg)
+      toast(msg)
+      return
+    }
+    // Moderator accounts never place orders either — not even from a stale
+    // cart line that predated the role change.
+    if (!canTrade) {
+      const msg = 'Moderator accounts cannot place orders.'
       setCartErr(msg)
       toast(msg)
       return
@@ -3385,6 +3405,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     allOnSale,
     baoOrderProblem,
     isAdminUser,
+    canTrade,
     toast,
     refreshStore,
     refreshOrders,
@@ -7607,6 +7628,70 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     [currentAccount, isStaffUser, acctByEmail, refreshAdminData, toast],
   )
 
+  /** Precise local→server role labels for the Users and audit screens. */
+  const adminSetUserRole = useCallback(
+    (email: string, role: ApiAdminRole): boolean => {
+      if (!currentAccount || !isAdminUser) {
+        toast('Only the System Administrator can change roles.')
+        return false
+      }
+      const target = acctByEmail(email)
+      if (!target) {
+        toast('That account no longer exists.')
+        return false
+      }
+      if (target.email === currentAccount.email) {
+        toast('You cannot change your own role.')
+        return false
+      }
+      if (target.apiRole === role) {
+        toast(`${target.name} already has that role.`)
+        return false
+      }
+      const targetName = target.name
+      const apiId = target.apiUserId
+      if (apiId !== undefined) {
+        void setUserRoleApi(apiId, role)
+          .then(async () => {
+            await refreshAdminData()
+            toast(`${targetName} is now a ${ROLE_LABELS[role]}.`)
+          })
+          .catch((err) => {
+            void refreshAdminData()
+            toast(
+              err instanceof ApiRequestError
+                ? err.message
+                : 'That change could not be saved.',
+            )
+          })
+        return true
+      }
+      // Prototype-only account (no server row yet): mirror the local shape.
+      setDb((prev) => {
+        const next: DatabaseSnapshot = JSON.parse(JSON.stringify(prev))
+        const t = next.accounts.find((a) => a.email === target.email)
+        if (!t) return prev
+        t.role = role === 'user' || role === 'visitor' ? 'student' : 'moderator'
+        t.apiRole = role
+        next.audit.push({
+          id: 'au' + uid(),
+          ts: new Date().toISOString(),
+          by: currentAccount.email,
+          byName: currentAccount.name,
+          action: 'change role',
+          targetType: 'user',
+          targetId: t.email,
+          targetName: t.name,
+          note: `${t.apiRole ?? 'member'} -> ${role}`,
+        })
+        return next
+      })
+      toast(`${targetName} is now a ${ROLE_LABELS[role]}.`)
+      return true
+    },
+    [currentAccount, isAdminUser, acctByEmail, refreshAdminData, toast],
+  )
+
   const adminRemoveListing = useCallback(
     (lid: string, reason: string): boolean => {
       if (!currentAccount || !isStaffUser) {
@@ -9837,6 +9922,7 @@ const value = useMemo<TindahanContextValue>(
       decideFlag,
       reopenFlag,
       adminSetUserStatus,
+      adminSetUserRole,
       refreshAdminData,
       adminRemoveListing,
       adminRestoreListing,
@@ -10006,6 +10092,7 @@ const value = useMemo<TindahanContextValue>(
       decideFlag,
       reopenFlag,
       adminSetUserStatus,
+      adminSetUserRole,
       adminRemoveListing,
       adminRestoreListing,
       adminPauseListing,

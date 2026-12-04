@@ -156,6 +156,20 @@ const FAVICON_ALIASES: Record<string, string> = {
   'msgreports': 'message-reports',
 }
 
+/**
+ * Routes a Moderator may not open: everything that sells, orders, or runs the
+ * Official Store / system administration. Landing on one redirects to the
+ * moderation queue — the Moderator's only lane.
+ */
+const MODERATOR_BLOCKED_PATHS = new Set([
+  'baoorders',
+  'store-orders',
+  'baostock',
+  'store-inventory',
+  'transactions',
+  'users',
+])
+
 function renderActiveRoute(path: string, user: { email: string; role: string } | null) {
   const active = path === '' || path === 'landing' ? 'marketplace' : path
 
@@ -312,9 +326,11 @@ export function AppRoutes() {
     (user
       ? path === 'login' || path === 'register' || path === 'verify' || path === 'forgot-password'
         ? peekAfterLogin() ?? 'marketplace'
-        : // Moderators cannot buy or sell: send them to the moderation queue
-          // if they land on a sell/orders/cart route.
-          user.role === 'moderator' && TRADE_PATHS.has(activePage)
+        : // Moderators cannot buy, sell, or run the store/system screens: send
+          // them to the moderation queue if they land on any of those routes.
+          user.role === 'moderator' &&
+          (TRADE_PATHS.has(activePage) ||
+            MODERATOR_BLOCKED_PATHS.has(activePage))
           ? 'moderation'
           : // Administrators never place orders: their My Orders route falls
             // back to the marketplace (they can still browse everything).

@@ -9,6 +9,7 @@ from .validators import normalize_email, validate_rtu_email
 
 class UserSerializer(serializers.ModelSerializer):
     is_verified = serializers.BooleanField(read_only=True)
+    is_moderator = serializers.BooleanField(read_only=True)
     student_number = serializers.SerializerMethodField()
     # Kept as the plain name so existing clients keep reading a string; the
     # code is exposed alongside it for anything that needs a stable key.
@@ -22,6 +23,7 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "display_name",
             "role",
+            "is_moderator",
             "member_type",
             "college",
             "college_code",

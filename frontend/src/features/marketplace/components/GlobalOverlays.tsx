@@ -7,7 +7,7 @@ import {
   baoUnit,
   baoUnitName,
 } from '../baoHelpers'
-import { hasVars, varLabel } from '../constants'
+import { ROLE_LABELS, hasVars, varLabel } from '../constants'
 import { useEffect, useId, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { DatePicker } from '@/common/components/DatePicker'
@@ -161,6 +161,8 @@ export function GlobalOverlays() {
     submitForumReport,
     applyForumModerationAction,
     adminSetUserStatus,
+    adminSetUserRole,
+    isAdminUser,
     adminRemoveListing,
     adminActTransaction,
     resetEverything,
@@ -251,6 +253,8 @@ export function GlobalOverlays() {
             submitForumReport={submitForumReport}
             applyForumModerationAction={applyForumModerationAction}
             adminSetUserStatus={adminSetUserStatus}
+            adminSetUserRole={adminSetUserRole}
+            isAdminUser={isAdminUser}
             adminRemoveListing={adminRemoveListing}
             confirmDlg={confirmDlg}
             adminActTransaction={adminActTransaction}
@@ -327,6 +331,8 @@ interface ModalContentProps {
   submitForumReport: ReturnType<typeof useTindahan>['submitForumReport']
   applyForumModerationAction: ReturnType<typeof useTindahan>['applyForumModerationAction']
   adminSetUserStatus: ReturnType<typeof useTindahan>['adminSetUserStatus']
+  adminSetUserRole: ReturnType<typeof useTindahan>['adminSetUserRole']
+  isAdminUser: boolean
   adminRemoveListing: ReturnType<typeof useTindahan>['adminRemoveListing']
   confirmDlg: ReturnType<typeof useTindahan>['confirmDlg']
   adminActTransaction: ReturnType<typeof useTindahan>['adminActTransaction']
@@ -1965,6 +1971,7 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
   const [reason, setReason] = useState('')
   const [err, setErr] = useState('')
   const [suspendDuration, setSuspendDuration] = useState('7d')
+  const [roleValue, setRoleValue] = useState<string>('')
 
   if (!t) {
     return (
@@ -1980,21 +1987,28 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
   }
 
   const cur = t.status || 'active'
-  const can =
-    t.role !== 'moderator' &&
-    !(props.currentAccount && t.email === props.currentAccount.email)
+  const isSelf = Boolean(props.currentAccount && t.email === props.currentAccount.email)
+  const can = t.role !== 'moderator' && !isSelf
   const posts = props.db.feed.filter((f) => f.authorEmail === t.email).length
   const uListings = props.db.userListings.filter((l) => l.ownerEmail === t.email)
   const live = uListings.filter((l) => l.state === 'live' && !l.modHold).length
   const listingTotal = t.adminListingCount ?? uListings.length
   const orderTotal = t.adminOrderCount ?? t.orders.length
   const postTotal = t.adminPostCount ?? posts
+  // The precise server role; the coarse local role only splits staff from
+  // members. Accounts that never came from the admin API have no precise one.
+  const apiRole: string = t.apiRole ?? (t.role === 'moderator' ? 'moderator' : 'user')
+  // The System Administrator can switch a member's role here (they cannot
+  // change their own). A Moderator handles moderation only: they cannot sell
+  // or place orders, which is exactly what the switch is for.
+  const canChangeRole = Boolean(props.isAdminUser && !isSelf && t.apiRole)
+  const chosenRole = roleValue || apiRole
 
   const info: [string, string][] = [
     ['Email', t.email],
     ['Student number', t.sid || 'Not set'],
     ['Program', t.prog || 'Not set'],
-    ['Role', t.role === 'moderator' ? 'Staff' : 'Member'],
+    ['Role', ROLE_LABELS[apiRole as keyof typeof ROLE_LABELS] ?? apiRole],
     [
       'Joined',
       t.since
@@ -2058,6 +2072,42 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
           </p>
         )}
 
+        {canChangeRole && (
+          <div className="field">
+            <label htmlFor="adm-role-change">Role</label>
+            <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+              <SelectDropdown
+                id="adm-role-change"
+                value={chosenRole}
+                options={[
+                  { label: 'Member (can buy and sell)', value: 'user' },
+                  { label: 'Moderator (moderation only)', value: 'moderator' },
+                  { label: 'Office Staff (runs the Official Store)', value: 'office_staff' },
+                  { label: 'Administrator (full access)', value: 'administrator' },
+                ]}
+                onChange={(val) => setRoleValue(String(val))}
+                aria-label="Account role"
+              />
+              <button
+                type="button"
+                className="btn sm"
+                disabled={chosenRole === apiRole}
+                onClick={() => {
+                  if (props.adminSetUserRole(t.email, chosenRole as Parameters<typeof props.adminSetUserRole>[1])) {
+                    props.closeModal()
+                  }
+                }}
+              >
+                Save role
+              </button>
+            </div>
+            <span className="tiny muted">
+              Moderators review listings, reports and appeals. They cannot sell,
+              manage the Official RTU Store, or place orders.
+            </span>
+          </div>
+        )}
+
         {can ? (
           <>
             <div className="field">
@@ -2114,7 +2164,9 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
             {t.role === 'moderator'
               ? 'Staff accounts cannot be suspended or banned here.'
               : 'You cannot change your own account here.'}{' '}
-            Roles cannot be changed from this page.
+            {props.isAdminUser
+              ? 'The Role selector above is how a member becomes a Moderator.'
+              : 'Only the System Administrator can change roles.'}
           </p>
         )}
 

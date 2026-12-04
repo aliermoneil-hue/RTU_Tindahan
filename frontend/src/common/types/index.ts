@@ -14,6 +14,8 @@ export interface User {
   email: string
   display_name: string
   role: Role
+  /** Mirrors the backend: true for the moderator and administrator roles. */
+  is_moderator?: boolean
   member_type: MemberType
   college: string
   year_level: number | null
