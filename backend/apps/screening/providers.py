@@ -174,6 +174,39 @@ REJECT_SCORE = 90
 MIN_DESCRIPTION = 20
 EXCESSIVE_PRICE = 50_000
 
+# RTU Tindahan is a campus marketplace: students sell the ordinary things
+# student life produces — flower bouquets and floral gifts, handmade crafts,
+# baked goods, textbooks and modules, electronics, uniforms, shoes, bags.
+# These must be recognised as safe and permitted even when the model stumbles
+# over a spelling (``Boquet`` vs ``Bouquet``) or OCR turns a ribbon's
+# decorative swirls into letters. A benign term never excuses a named
+# prohibited item, a scam pattern, or a phone number — those fire on their own
+# above this list. Checked on already-lower-cased text.
+BENIGN_TERMS = (
+    # Floral gifts and the spelling variants a seller actually types.
+    "flower", "flowers", "bouquet", "boquet", "floral", "flower bouquet",
+    "roses", "orchids", "gift wrap", "ribbon",
+    # Handmade crafts and food.
+    "handmade", "handcrafted", "craft", "crafts", "diy",
+    "baked goods", "cookies", "brownies", "cupcakes", "pastries", "bread",
+    # School essentials and campus wear.
+    "textbook", "textbooks", "module", "modules", "notebook", "books",
+    "uniform", "uniforms", "rtu uniform", "school uniform", "polo shirt",
+    "shoes", "slippers", "bag", "backpack", "electronics", "laptop",
+    "phone", "phones", "charger", "power bank",
+)
+
+
+def _is_benign_campus_item(text: str) -> bool:
+    """True when the text names ordinary campus-marketplace items.
+
+    Substring matching on purpose: a seller writes "boquet", "bouquet",
+    "flowers for my mom" — the list catches the shape of the thing, not a
+    dictionary spelling.
+    """
+    return any(term in text for term in BENIGN_TERMS)
+
+
 @dataclass
 class Verdict:
     """What a provider answers. No listing objects, no database, no side effects."""
@@ -330,6 +363,7 @@ class StubProvider:
         text = f"{subject.title} {subject.description}".lower()
         reasons: list[str] = []
         score = 0
+        scams: list[str] = []
 
         # The price may arrive as a Decimal (from a database row) or as the
         # string a caller assigned before saving, so normalise before comparing.
@@ -382,6 +416,32 @@ class StubProvider:
                     + "."
                 )
                 score = max(score, 85)
+
+        # An ordinary campus item the term list does not name is not a
+        # violation because the model stumbled over "boquet" or OCR turned a
+        # ribbon's decorative swirls into letters: clear the soft signals
+        # (short description, odd price, all-caps title, a bare link). An
+        # excessive price is a scam-shaped signal on any item, so it stays.
+        # A named prohibited item, a scam pattern or a phone number sits in
+        # `hits` or `scams` above and still fires on its own.
+        if (
+            is_offer
+            and not hits
+            and not scams
+            and not (
+                price is not None and price > EXCESSIVE_PRICE
+            )
+            and _is_benign_campus_item(text)
+        ):
+            return Verdict(
+                verdict="clean",
+                score=0,
+                reasons=[],
+                confidence=0.92,
+                provider=self.name,
+                model=self.model_name,
+                raw={"rules_fired": 0, "benign_campus_item": True},
+            )
 
         # AI-12: an exact rule hit is near-certain; a soft signal (a thin
         # description, an odd price, a bare link) is a judgement call, and the
@@ -486,20 +546,32 @@ class LocalModelProvider:
         review_bl_at=None,
         photo_review_at=None,
         post_review_at=None,
+        reject_confidence=None,
+        flag_confidence=None,
         rules_floor=None,
     ):
         self.path = Path(artifact or getattr(settings, "SCREENING_ML_ARTIFACT", ""))
         self.reject_at = _setting(reject_at, "SCREENING_ML_REJECT_AT", 0.50)
         self.review_nc_at = _setting(review_nc_at, "SCREENING_ML_REVIEW_NC_AT", 0.30)
-        self.review_bl_at = _setting(review_bl_at, "SCREENING_ML_REVIEW_BL_AT", 0.50)
+        self.review_bl_at = _setting(review_bl_at, "SCREENING_ML_REVIEW_BL_AT", 0.40)
         self.photo_review_at = _setting(
             photo_review_at, "SCREENING_ML_PHOTO_REVIEW_NC_AT", 0.45
         )
         # A post or a comment is chat, not an offer: the `borderline` class means
-        # "vague listing — no price, PM lang", which reads on "hello po" too. A
+        # "vague listing: no price, PM lang", which reads on "hello po" too. A
         # post is held on prohibited evidence only, at a bar above listing noise.
         self.post_review_at = _setting(
             post_review_at, "SCREENING_ML_POST_REVIEW_NC_AT", 0.35
+        )
+        # AI-12 / the calibration ticket: an automatic rejection needs the
+        # model to be confident of its prohibited reading (>= 0.85). In the
+        # 0.50-0.84 band the item is held for approval instead; below 0.50 the
+        # reading is not a reading at all.
+        self.reject_confidence = _setting(
+            reject_confidence, "SCREENING_ML_REJECT_CONFIDENCE", 0.85
+        )
+        self.flag_confidence = _setting(
+            flag_confidence, "SCREENING_ML_FLAG_CONFIDENCE", 0.50
         )
         self.rules_floor = (
             bool(getattr(settings, "SCREENING_ML_RULES_FLOOR", True))
@@ -540,6 +612,10 @@ class LocalModelProvider:
             label: float(score) for label, score in zip(self.classes, probabilities)
         }
 
+        # The model's own certainty, needed before the verdict is chosen: a
+        # prohibited reading is only a rejection when the model is confident.
+        confidence = max(scores.values())
+
         p_non_compliant = scores["non_compliant"]
         p_borderline = scores["borderline"]
         if subject.kind == "photo":
@@ -552,7 +628,12 @@ class LocalModelProvider:
             # and holds the item, which is the signal a screenshot actually
             # carries.
             if p_non_compliant >= self.reject_at:
-                verdict = "rejected"
+                if confidence >= self.reject_confidence:
+                    verdict = "rejected"
+                elif confidence >= self.flag_confidence:
+                    verdict = "flagged"
+                else:
+                    verdict = "clean"
             elif p_non_compliant >= self.photo_review_at:
                 verdict = "flagged"
             else:
@@ -564,13 +645,23 @@ class LocalModelProvider:
             # holds, at a bar above listing noise, and the rule floor still
             # catches a banned item named outright.
             if p_non_compliant >= self.reject_at:
-                verdict = "rejected"
+                if confidence >= self.reject_confidence:
+                    verdict = "rejected"
+                elif confidence >= self.flag_confidence:
+                    verdict = "flagged"
+                else:
+                    verdict = "clean"
             elif p_non_compliant >= self.post_review_at:
                 verdict = "flagged"
             else:
                 verdict = "clean"
         elif p_non_compliant >= self.reject_at:
-            verdict = "rejected"
+            if confidence >= self.reject_confidence:
+                verdict = "rejected"
+            elif confidence >= self.flag_confidence:
+                verdict = "flagged"
+            else:
+                verdict = "clean"
         elif p_borderline >= self.review_bl_at or p_non_compliant >= self.review_nc_at:
             verdict = "flagged"
         else:
@@ -579,9 +670,6 @@ class LocalModelProvider:
         # One 0-100 risk number for the queue: a borderline answer counts half,
         # because it is a request for a human rather than a violation.
         score = int(round(100 * (p_non_compliant + 0.5 * p_borderline)))
-        # The model's own certainty, so AI-12's floor sees an honest number.
-        # A three-way softmax never exceeds 1.0; a guess near 1/3 is a guess.
-        confidence = max(scores.values())
 
         model_verdict = Verdict(
             verdict=verdict,
@@ -613,6 +701,28 @@ class LocalModelProvider:
         rank = {"clean": 0, "flagged": 1, "rejected": 2}
         model_verdict.raw["rules_verdict"] = rules_verdict.verdict
         model_verdict.raw["rules_fired"] = len(rules_verdict.reasons)
+        # An ordinary campus item the term list does not name: the model's
+        # uncertainty about "boquet" vs "bouquet" is not a violation, and
+        # nothing in the text names a prohibited item, a scam pattern, or a
+        # phone number (those would have made rules_verdict worse than clean).
+        if (
+            _is_benign_campus_item(
+                f"{subject.title} {subject.description}".lower()
+            )
+            and rules_verdict.verdict == "clean"
+            # The allowlist softens uncertainty; it does not erase a model
+            # reading that is confident enough to reject on its own.
+            and model_verdict.confidence < self.reject_confidence
+        ):
+            return Verdict(
+                verdict="clean",
+                score=0,
+                reasons=["Recognised as an ordinary campus listing."],
+                confidence=max(model_verdict.confidence, 0.90),
+                provider=self.name,
+                model=self.model_name,
+                raw={**model_verdict.raw, "benign_campus_item": True},
+            )
         if rank.get(rules_verdict.verdict, 1) <= rank.get(model_verdict.verdict, 1):
             return model_verdict
 

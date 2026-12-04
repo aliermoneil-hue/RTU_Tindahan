@@ -51,6 +51,11 @@ MIN_WIDTH = 800
 MIN_LETTERS_PER_LINE = 3
 # And keep the whole reading only when it carries this much usable text.
 MIN_TEXT = 12
+# A reading shorter than this is a fold, a ribbon curl or a shadow read as
+# letters — decorative typography, not a sign. It is still kept when it names
+# something prohibited: those keywords are definite signals whatever their
+# shape.
+MIN_OCR_TOKENS = 4
 
 
 def binary() -> str:
@@ -107,7 +112,16 @@ def _prepared(raw: bytes) -> bytes:
 
     with Image.open(io.BytesIO(raw)) as probe:
         probe.load()
-        frame = probe.convert("L")
+        # convert('L') composites alpha onto black; a photo exported with
+        # transparent letterbox padding would OCR a black frame. Flatten any
+        # transparency onto white first — what the member actually sees.
+        if probe.mode in ("RGBA", "LA") or (probe.mode == "P" and "transparency" in probe.info):
+            rgba = probe.convert("RGBA")
+            flat = Image.new("RGB", rgba.size, (255, 255, 255))
+            flat.paste(rgba, mask=rgba.split()[-1])
+            frame = flat.convert("L")
+        else:
+            frame = probe.convert("L")
     if frame.width < MIN_WIDTH:
         frame = frame.resize((MIN_WIDTH, int(frame.height * MIN_WIDTH / frame.width)))
     if frame.width > MAX_WIDTH:
@@ -168,6 +182,26 @@ def looks_like_text(text: str) -> bool:
     return letters >= len(cleaned) * 0.5
 
 
+def _term_in_text(text: str, term: str) -> bool:
+    """Phrase match: single words by whole token, multi-word phrases as written."""
+    if " " in term or "-" in term:
+        return term in text
+    return term in text.split()
+
+
+def _contains_prohibited(text: str) -> bool:
+    """High-confidence OCR keywords: exam answers, vapes, weapons, explicit terms.
+
+    These words are definite signals whatever their shape, so a short reading
+    that carries one is still handed to the screener instead of being dropped
+    as decorative noise.
+    """
+    from . import providers
+
+    lowered = text.lower()
+    return any(_term_in_text(lowered, term) for term in providers.PROHIBITED_TERMS)
+
+
 def read_text(raw: bytes) -> str:
     """The words printed in `raw`, or "" when the picture holds none.
 
@@ -208,4 +242,12 @@ def read_text(raw: bytes) -> str:
     # letter-shaped noise a jacket fold or a shadow produces.
     joined = re.sub(r"\s{2,}", " ", joined).strip()
     joined = clean_tokens(joined)
+    if not joined:
+        return ""
+    # A short reading that names nothing prohibited is decorative swirls or an
+    # isolated letter run: drop it before it can wake the model up. A
+    # prohibited keyword is a definite signal whatever its shape, so a brief
+    # reading that carries one is still screened.
+    if not _contains_prohibited(joined) and len(joined.split()) < MIN_OCR_TOKENS:
+        return ""
     return joined[:1200] if looks_like_text(joined) else ""

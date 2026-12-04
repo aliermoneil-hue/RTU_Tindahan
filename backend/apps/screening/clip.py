@@ -160,13 +160,30 @@ def prompts() -> tuple[np.ndarray, list[str], list[bool]]:
     return _CACHE["prompts"]
 
 
+def _on_white(probe):
+    """Decode to RGB, compositing any transparency onto white.
+
+    convert('RGB') on an alpha image composites onto black, so a photo whose
+    letterbox padding is transparent would score as black bars — not what a
+    member sees, which is the theme-aware frame behind the photo.
+    """
+    from PIL import Image
+
+    if probe.mode in ("RGBA", "LA") or (probe.mode == "P" and "transparency" in probe.info):
+        rgba = probe.convert("RGBA")
+        flat = Image.new("RGB", rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.split()[-1])
+        return flat
+    return probe.convert("RGB")
+
+
 def preprocess(raw: bytes) -> np.ndarray:
     """The (1, 3, 224, 224) float32 tensor CLIP expects."""
     from PIL import Image
 
     with Image.open(io.BytesIO(raw)) as probe:
         probe.load()
-        image = probe.convert("RGB")
+        image = _on_white(probe)
     # Resize the shortest edge, then center crop — what the CLIP preprocessor does.
     width, height = image.size
     scale = CROP / min(width, height)
