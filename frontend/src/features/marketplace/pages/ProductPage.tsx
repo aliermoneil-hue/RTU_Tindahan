@@ -5,6 +5,7 @@ import { Icon } from '@/common/components/Icon'
 import { navigate, useRoute } from '@/common/router/router'
 import { MiniLoader } from '@/common/components/BrandLoader'
 import {
+  OFFICIAL_PICKUP_WINDOW,
   catOf,
   hasVars,
   isSvc,
@@ -495,7 +496,7 @@ export function ProductPage() {
                       <span className="info-list-value">
                         {activeFulfillmentChoice === 'delivery'
                           ? win || 'Delivery window'
-                          : win || '12:00 to 1:00 PM'}
+                          : win || OFFICIAL_PICKUP_WINDOW}
                       </span>
                     </div>
                   </div>
@@ -522,7 +523,7 @@ export function ProductPage() {
                           {activeFulfillmentChoice === 'delivery' ? 'DELIVERY WINDOW' : 'PICKUP WINDOW'}
                         </span>
                         <br />
-                        <b className="small">{win || '12:00 to 1:00 PM'}</b>
+                        <b className="small">{win || OFFICIAL_PICKUP_WINDOW}</b>
                       </div>
                     </div>
                   </div>
