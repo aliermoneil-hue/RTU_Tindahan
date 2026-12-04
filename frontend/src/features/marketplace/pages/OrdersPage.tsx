@@ -16,6 +16,8 @@ import {
   baoTxnFor,
 } from '../baoHelpers'
 import {
+  OFFICIAL_PICKUP_PLACE,
+  OFFICIAL_PICKUP_WINDOW,
   PLACES,
   TIMES,
   getSellerTimeWindows,
@@ -77,12 +79,11 @@ export function OrdersPage() {
     confirmDlg,
     cancelOrderRequest,
     cancelMultipleOrders,
-    myConversations,
-    setSelectedConvId,
     orderRateable,
     reviewOf,
     submitReview,
     openModal,
+    toast,
   } = useTindahan()
 
   const [openBox, setOpenBox] = useState<'' | 'edit'>('')
@@ -98,6 +99,7 @@ export function OrdersPage() {
   const [editPlace, setEditPlace] = useState(PLACES[0])
   const [editOthersMode, setEditOthersMode] = useState(false)
   const [editTime, setEditTime] = useState(TIMES[0])
+  const [editNote, setEditNote] = useState('')
   // The campus day is Manila's, not the device's: a laptop set to UTC late in
   // the evening would offer "yesterday" and the server would refuse it.
   const campusToday = new Intl.DateTimeFormat('en-CA', {
@@ -298,6 +300,20 @@ export function OrdersPage() {
     return o.status === 'Awaiting seller'
   }
 
+  // Reschedule is allowed while the order is still awaiting action: not yet
+  // completed or declined/cancelled. Official RTU Store tickets may be moved
+  // while in Request Received / Confirmed / Ready for Pickup.
+  const canRescheduleOrder = (o?: OrderRecord): boolean => {
+    if (!o || o.tab !== 'Active') return false
+    if (o.status === 'Completed' || o.status === 'Cancelled') return false
+    const t = baoTxnFor(o, db.txn ?? [])
+    if (baoIsOfficialTxn(t) && t) {
+      const st = baoStatusOf(t)
+      return st === 'Request Received' || st === 'Confirmed' || st === 'Ready for Pickup'
+    }
+    return o.status === 'Awaiting seller' || o.status === 'Meetup set'
+  }
+
   const selCanCancel = canCancelOrder(sel)
 
   const cancellableList = orderTab === 'Requesting' ? list.filter(canCancelOrder) : []
@@ -463,8 +479,12 @@ export function OrdersPage() {
                     : s.status === 'Meetup set' || s.stage >= 2
                       ? 2
                       : 1
-                const isDone = currentStep > i + 1
-                const isCur = currentStep === i + 1
+                // A completed order finishes all three steps: step 3
+                // (Completed) shows the same green checkmark as steps 1-2,
+                // not a yellow "3" in-progress circle.
+                const fullyDone = currentStep === 3
+                const isDone = fullyDone || currentStep > i + 1
+                const isCur = !fullyDone && currentStep === i + 1
                 return (
                   <li
                     key={step.label}
@@ -600,34 +620,61 @@ export function OrdersPage() {
               type="button"
               className="btn ghost sm"
               onClick={() => {
-                const conv = myConversations.find((c) =>
-                  s.sellerEmail ? c.seller === s.sellerEmail : !c.seller,
-                )
-                if (conv) setSelectedConvId(conv.id)
-                navigate('messages')
+                // Official RTU Store orders are fulfilled by the System
+                // Administrator (BAU). Prefer a resolved administrator account,
+                // falling back to the order's own seller_email (the
+                // administrator's email on the order record) so a student
+                // buyer - for whom administrator accounts are not in
+                // db.accounts - can still open a thread with the store.
+                const adminAcct = db.accounts.find((a) => String(a.role) === 'administrator')
+                const recipientEmail = sIsOfficial
+                  ? adminAcct?.email || s.sellerEmail || null
+                  : s.sellerEmail || null
+                if (!recipientEmail) {
+                  toast('That seller is no longer available.')
+                  return
+                }
+                const firstLine = s.lines?.[0]
+                const product = firstLine ? byId(firstLine.pid) : undefined
+                // product.id is `api:<slug>` for catalogue listings.
+                const listingSlug = product
+                  ? String(product.id).replace(/^api:/, '')
+                  : undefined
+                const q = new URLSearchParams()
+                q.set('seller', recipientEmail)
+                q.set('order', s.id)
+                if (listingSlug) q.set('listing', listingSlug)
+                navigate(`messages?${q.toString()}`)
               }}
             >
               <Icon name="msg" size="sm" />
               Message seller
             </button>
-            {!sIsOfficial && (
+            {canRescheduleOrder(s) && (
               <button
                 type="button"
                 className="btn ghost sm"
                 onClick={() => {
-                  const rawPlace = (s.when || '').split(',')[0] || ''
-                  const cleanPl = rawPlace
-                    .replace(/^(Pickup|Delivery)\s*·\s*/i, '')
-                    .trim()
-                  if (cleanPl) {
-                    setEditPlace(cleanPl)
-                    setEditOthersMode(!presetPlaces.includes(cleanPl))
+                  setEditNote('')
+                  if (sIsOfficial) {
+                    // BAU Office place and window are fixed; only the day moves.
+                    setEditPlace(OFFICIAL_PICKUP_PLACE)
+                    setEditTime(OFFICIAL_PICKUP_WINDOW)
+                  } else {
+                    const rawPlace = (s.when || '').split(',')[0] || ''
+                    const cleanPl = rawPlace
+                      .replace(/^(Pickup|Delivery)\s*·\s*/i, '')
+                      .trim()
+                    if (cleanPl) {
+                      setEditPlace(cleanPl)
+                      setEditOthersMode(!presetPlaces.includes(cleanPl))
+                    }
+                    setEditTime(selTimeOptions[0] || TIMES[0])
                   }
-                  setEditTime(selTimeOptions[0] || TIMES[0])
                   setOpenBox((cur) => (cur === 'edit' ? '' : 'edit'))
                 }}
               >
-                Reschedule
+                Reschedule pickup
               </button>
             )}
             {!sIsOfficial && (
@@ -672,17 +719,17 @@ export function OrdersPage() {
             </div>
           )}
 
-          {!sIsOfficial && openBox === 'edit' && (
+          {openBox === 'edit' && (
             <form
               className="card flat stack"
               style={{ background: 'var(--bg)' }}
               onSubmit={(e) => {
                 e.preventDefault()
-                proposeOrderMeetup(s.id, editPlace, editTime, editDate)
+                proposeOrderMeetup(s.id, editPlace, editTime, editDate, editNote)
                 setOpenBox('')
               }}
             >
-              <b className="small">Propose a new meetup</b>
+              <b className="small">Reschedule pickup</b>
               <div className="grid2">
                 <div className="field">
                   <label htmlFor="oed">Date</label>
@@ -700,6 +747,7 @@ export function OrdersPage() {
                   <select
                     className="input"
                     id="oet"
+                    disabled={sIsOfficial}
                     value={
                       selTimeOptions.includes(editTime)
                         ? editTime
@@ -713,6 +761,11 @@ export function OrdersPage() {
                       </option>
                     ))}
                   </select>
+                  {sIsOfficial && (
+                    <div className="tiny muted">
+                      BAU Office window: {OFFICIAL_PICKUP_WINDOW}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="grid2">
@@ -721,6 +774,7 @@ export function OrdersPage() {
                   <select
                     className="input"
                     id="oep"
+                    disabled={sIsOfficial}
                     value={
                       editOthersMode || !presetPlaces.includes(editPlace)
                         ? 'Others'
@@ -747,12 +801,28 @@ export function OrdersPage() {
                     <input
                       className="input"
                       style={{ marginTop: 8 }}
+                      disabled={sIsOfficial}
                       placeholder="Write your specific campus spot..."
                       value={presetPlaces.includes(editPlace) ? '' : editPlace}
                       onChange={(e) => setEditPlace(e.target.value)}
                     />
                   )}
+                  {sIsOfficial && (
+                    <div className="tiny muted">
+                      BAU Office pickup place: {OFFICIAL_PICKUP_PLACE}
+                    </div>
+                  )}
                 </div>
+              </div>
+              <div className="field">
+                <label htmlFor="oen">Note / reason (optional)</label>
+                <textarea
+                  className="input"
+                  id="oen"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="e.g. Item restocking, moved pickup to Dec 10"
+                />
               </div>
               <div className="row" style={{ justifyContent: 'flex-end' }}>
                 <button

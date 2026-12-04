@@ -7,10 +7,12 @@ import './SiteFooter.css'
 interface SiteFooterProps {
   /** 'guest' = public landing page, 'member' = signed-in pages */
   variant: 'guest' | 'member'
+  /** False hides buy/sell links for Moderator accounts. */
+  canTrade?: boolean
 }
 
 /** Footer shown at the bottom of every page. Links differ for guests and members. */
-export function SiteFooter({ variant }: SiteFooterProps) {
+export function SiteFooter({ variant, canTrade = true }: SiteFooterProps) {
   const guest = variant === 'guest'
 
   return (
@@ -84,16 +86,20 @@ export function SiteFooter({ variant }: SiteFooterProps) {
                     Browse All
                   </Link>
                 </li>
-                <li>
-                  <Link className="flink" to="orders">
-                    My Orders
-                  </Link>
-                </li>
-                <li>
-                  <Link className="flink" to="create">
-                    Sell an item
-                  </Link>
-                </li>
+                {canTrade && (
+                  <>
+                    <li>
+                      <Link className="flink" to="orders">
+                        My Orders
+                      </Link>
+                    </li>
+                    <li>
+                      <Link className="flink" to="create">
+                        Sell an item
+                      </Link>
+                    </li>
+                  </>
+                )}
                 <li>
                   <Link className="flink" to="forum">
                     Forum

@@ -1,15 +1,16 @@
-import { useMemo, useState, useRef, useEffect } from 'react'
+import { useCallback, useMemo, useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
 import { Icon } from '@/common/components/Icon'
 import { apiDownload } from '@/common/api/client'
 import { navigate } from '@/common/router/router'
 import { baoActiveTicketCount, baoItemType, baoReserved, baoUnits, BAO_PILL, baoIsOfficialTxn, baoStatusOf, baoDate } from '../baoHelpers'
-import { peso, TICKET_DECLINE_REASONS } from '../constants'
+import { peso, OFFICIAL_PICKUP_PLACE, OFFICIAL_PICKUP_WINDOW, PLACES, TIMES, TICKET_DECLINE_REASONS } from '../constants'
 import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
 import { API_ID_PREFIX, type ApiListing, deleteListing, updateListing } from '../api/listings'
-import type { ApiOrder } from '../api/orders'
+import { rescheduleOrder, type ApiOrder } from '../api/orders'
+import type { SellerRequestItem, BaoStatus } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { RatingText, StarsDisplay } from '../components/StarRating'
 import { SalesSummaryCard } from './admin/SalesSummaryCard'
@@ -33,6 +34,24 @@ function myListingState(listing: ApiListing): {
   if (listing.availability_status !== 'available')
     return { label: 'Unavailable', tone: 'navy' }
   return { label: 'Live', tone: 'green' }
+}
+
+/** Map an Official RTU Store (BAO) ticket status to the Sales card state. */
+function baoToSalesState(st: BaoStatus): SellerRequestItem['state'] {
+  switch (st) {
+    case 'Claimed':
+      return 'done'
+    case 'Confirmed':
+    case 'On Hold':
+    case 'Ready for Pickup':
+      return 'accepted'
+    case 'Request Received':
+      return 'new'
+    case 'Cancelled':
+      return 'declined'
+    default:
+      return 'new'
+  }
 }
 
 export function MyShopPage() {
@@ -60,12 +79,12 @@ export function MyShopPage() {
     myListings,
     refreshMyListings,
     apiOrders,
-    refreshOrders,
     actOnOrder,
     confirmHandover,
     openThreadWith,
     confirmDlg,
     toast,
+    refreshOrders,
     baoTransitionTicket,
   } = useTindahan()
 
@@ -75,8 +94,41 @@ export function MyShopPage() {
 const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
 const [claimProofPhotos, setClaimProofPhotos] = useState<Record<string, string[]>>({})
 const [claimProofMeta, setClaimProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
+const [rescheduleOpen, setRescheduleOpen] = useState<string | null>(null)
+const [rescheduleDate, setRescheduleDate] = useState('')
+const [rescheduleNote, setRescheduleNote] = useState('')
+const [reschedulePlace, setReschedulePlace] = useState('')
+const [rescheduleTime, setRescheduleTime] = useState('')
+// Manila's calendar day, so the date input never offers "yesterday" after 8 PM UTC.
+const todayIso = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Manila',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(new Date())
 
-  const [shopTabDropdownOpen, setShopTabDropdownOpen] = useState(false)
+const handleRescheduleSave = async () => {
+  const order = incomingApi.find((o) => o.reference === rescheduleOpen)
+  if (!order) {
+    setRescheduleOpen(null)
+    return
+  }
+  try {
+    await rescheduleOrder(order.reference, {
+      place: reschedulePlace || order.meetup_place || OFFICIAL_PICKUP_PLACE,
+      date: rescheduleDate || null,
+      time: rescheduleTime || order.meetup_time || OFFICIAL_PICKUP_WINDOW,
+      note: rescheduleNote || undefined,
+    })
+    setRescheduleOpen(null)
+    await refreshOrders()
+    toast('Pickup date updated.')
+  } catch (err) {
+    toast(err instanceof Error ? err.message : 'Could not reschedule pickup.')
+  }
+}
+
+ const [shopTabDropdownOpen, setShopTabDropdownOpen] = useState(false)
   const shopTabDropdownRef = useRef<HTMLDivElement>(null)
 
   // Close shop tab dropdown on click outside or Escape
@@ -104,7 +156,7 @@ const [claimProofMeta, setClaimProofMeta] = useState<Record<string, { name: stri
   }, [shopTabDropdownOpen])
 
 // Incoming orders: new / accepted / ready / past filter + overflow menu state
-const [reqFilter, setReqFilter] = useState<'new' | 'accepted' | 'ready' | 'past'>('new')
+const [reqFilter, setReqFilter] = useState<'new' | 'reserved' | 'accepted' | 'ready' | 'past'>('new')
 const [openMenuId, setOpenMenuId] = useState<string | null>(null)
 
 // Mobile: custom dropdown for the admin Incoming orders tab filter
@@ -161,7 +213,17 @@ const [openProdMenuId, setOpenProdMenuId] = useState<string | null>(null)
 const [openBottomSheetId, setOpenBottomSheetId] = useState<string | null>(null)
 const [openReqSheetId, setOpenReqSheetId] = useState<string | null>(null)
 const [prodFilter, setProdFilter] = useState<'all' | 'active' | 'hidden'>('all')
+const [publishConfirmProduct, setPublishConfirmProduct] = useState<
+  typeof db.official[number] | null
+>(null)
 const [previewListing, setPreviewListing] = useState<ApiListing | null>(null)
+
+// Menu anchor + computed position for portaled dropdown (desktop)
+const [prodMenuPos, setProdMenuPos] = useState<{
+  top: string
+  bottom: string
+  right: string
+} | null>(null)
 
 // Close product overflow menu / bottom sheet on click outside or Escape
 useEffect(() => {
@@ -170,12 +232,14 @@ useEffect(() => {
       const t = e.target as Element
       if (!t.closest('.shop-prod-menu') && !t.closest('.shop-prod-more')) {
         setOpenProdMenuId(null)
+        setProdMenuPos(null)
       }
     }
   }
   const handleEscape = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && openProdMenuId) {
       setOpenProdMenuId(null)
+      setProdMenuPos(null)
     }
   }
   document.addEventListener('mousedown', handleClickOutside)
@@ -185,6 +249,34 @@ useEffect(() => {
     document.removeEventListener('keydown', handleEscape)
   }
 }, [openProdMenuId])
+
+// Compute fixed-position menu coordinates from the clicked button's viewport rect.
+const computeProdMenuPos = useCallback((rect: DOMRect) => {
+  const right = Math.max(8, window.innerWidth - rect.right)
+  const flipUp = window.innerHeight - rect.bottom < 110
+  return {
+    top: flipUp ? 'auto' : `${rect.bottom + 6}px`,
+    bottom: flipUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+    right: `${right}px`,
+  }
+}, [])
+
+// Confirm before re-publishing a hidden Official RTU Store product
+useEffect(() => {
+  const target = publishConfirmProduct
+  if (!target) return
+  confirmDlg({
+    title: 'Publish this product again?',
+    msg: `Are you sure you want to publish "${target.name}" back to the Official RTU Store? Students will immediately see it and be able to request orders.`,
+    yes: 'Publish product',
+    no: 'Cancel',
+    run: () => {
+      toggleHideOfficialProduct(target.id)
+      toast(`${target.name} published.`)
+    },
+  })
+  setPublishConfirmProduct(null)
+}, [publishConfirmProduct])
 
 // Lock body scroll while mobile bottom sheet is open + close on Escape
 useEffect(() => {
@@ -274,7 +366,10 @@ useEffect(() => {
         .sort((a, b) => String(b.created).localeCompare(String(a.created)))
     : []
   const newStaffTxns = staffTxns.filter(
-    (t) => baoStatusOf(t) === 'Request Received',
+    (t) => baoStatusOf(t) === 'Request Received' && !t.isOutOfStockReservation,
+  )
+  const reservedStaffTxns = staffTxns.filter(
+    (t) => baoStatusOf(t) === 'Request Received' && t.isOutOfStockReservation,
   )
   const acceptedStaffTxns = staffTxns.filter((t) => {
     const st = baoStatusOf(t)
@@ -288,13 +383,32 @@ useEffect(() => {
     const st = baoStatusOf(t)
     return st === 'Claimed' || st === 'Cancelled'
   })
+  // ── Staff: Official RTU Store sales shaped for the Sales summary card ──
+  // BAO tickets never reach currentAccount.sellerReq (official groups have no
+  // owner, so owner.sellerReq is never populated), so the Sales card renders
+  // the official-store transactions directly using their `created` timestamp.
+  const staffSales = useMemo(
+    () =>
+      staffTxns.map((t): SellerRequestItem => ({
+        id: t.id,
+        who: t.buyerName,
+        what: t.summary,
+        amt: t.total,
+        state: baoToSalesState(baoStatusOf(t)),
+        when: t.created,
+        orderId: t.orderId,
+        buyerEmail: t.buyerEmail,
+      })),
+    [staffTxns],
+  )
   // Admin Incoming orders mobile tab dropdown items (label + count).
   const shopReqTabs: {
-    key: 'new' | 'accepted' | 'ready' | 'past'
+    key: 'new' | 'reserved' | 'accepted' | 'ready' | 'past'
     label: string
     count: number
   }[] = [
     { key: 'new', label: 'To accept', count: newStaffTxns.length },
+    { key: 'reserved', label: 'For reservation', count: reservedStaffTxns.length },
     { key: 'accepted', label: 'Ready for Pickup', count: acceptedStaffTxns.length },
     { key: 'ready', label: 'Awaiting to be claimed', count: readyStaffTxns.length },
     { key: 'past', label: 'Past', count: pastStaffTxns.length },
@@ -310,19 +424,23 @@ useEffect(() => {
     setReqFilter(
       newStaffTxns.length > 0
         ? 'new'
-        : acceptedStaffTxns.length > 0
-          ? 'accepted'
-          : 'ready',
+        : reservedStaffTxns.length > 0
+          ? 'reserved'
+          : acceptedStaffTxns.length > 0
+            ? 'accepted'
+            : 'ready',
     )
   }
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns
-      : reqFilter === 'accepted'
-        ? acceptedStaffTxns
-        : reqFilter === 'ready'
-          ? readyStaffTxns
-          : pastStaffTxns
+      : reqFilter === 'reserved'
+        ? reservedStaffTxns
+        : reqFilter === 'accepted'
+          ? acceptedStaffTxns
+          : reqFilter === 'ready'
+            ? readyStaffTxns
+            : pastStaffTxns
 
   const openReqs = sellerReq.filter(
     (r) => r.state === 'new' || r.state === 'accepted',
@@ -355,9 +473,11 @@ useEffect(() => {
   const emptyMsg =
     reqFilter === 'new'
       ? 'No new requests waiting to be accepted.'
-      : reqFilter === 'accepted'
-        ? 'No orders currently awaiting pickup or delivery.'
-        : 'Completed and declined requests are kept here.'
+      : reqFilter === 'reserved'
+        ? 'No out-of-stock reservations waiting for restocking.'
+        : reqFilter === 'accepted'
+          ? 'No orders currently awaiting pickup or delivery.'
+          : 'Completed and declined requests are kept here.'
   const openOrdersCount =
     openApi.length +
     openReqs.filter((r) => !incomingApi.some((a) => a.reference === r.orderId)).length
@@ -807,9 +927,6 @@ useEffect(() => {
                 <span className="pill yellow">
                   {order.fulfillment === 'delivery' ? 'For delivery' : 'For pickup'}
                 </span>
-                {order.awaiting_confirmation === 'buyer' && (
-                  <span className="pill navy">Waiting for the buyer</span>
-                )}
               </div>
             ) : (
               <span
@@ -823,6 +940,22 @@ useEffect(() => {
               >
                 {order.status_display}
               </span>
+            )}
+            {(order.status === 'requested' || order.status === 'accepted') && rescheduleOpen !== order.reference && (
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setRescheduleOpen(order.reference)
+                  setRescheduleDate(order.meetup_date || todayIso)
+                  setReschedulePlace(order.meetup_place || '')
+                  setRescheduleTime(order.meetup_time || TIMES[0] || '')
+                  setRescheduleNote('')
+                }}
+              >
+                Reschedule pickup
+              </button>
             )}
             <div className="shop-req-more-wrap">
               <button
@@ -863,8 +996,8 @@ useEffect(() => {
             <div className="shop-proof-header">
               <b>{order.fulfillment === 'delivery' ? 'Delivery photo' : 'Pickup photo'}</b>
               <p className="tiny muted">
-                Optional — a photo of the handover stays with the order as proof.
-                You can mark it handed over without one.
+                Required — upload a photo of the handover as proof before marking
+                this order as handed over.
               </p>
             </div>
             <div className="shop-proof-bar">
@@ -929,10 +1062,20 @@ useEffect(() => {
               )}
               <button
                 type="button"
-                className="shop-proof-submit"
+                disabled={!apiProof[order.reference]}
+                className={`shop-proof-submit ${
+                  !apiProof[order.reference] ? 'disabled' : ''
+                }`.trim()}
                 onClick={() => {
                   setOpenMenuId(null)
-                  void confirmApiHandover(order.reference)
+                  confirmDlg({
+                    title: 'Confirm item handover?',
+                    msg:
+                      'Are you sure you want to mark this order as handed over? Make sure you have met the buyer and attached clear handover proof.',
+                    yes: 'Confirm handover',
+                    no: 'Cancel',
+                    run: () => void confirmApiHandover(order.reference),
+                  })
                 }}
               >
                 {order.fulfillment === 'delivery' ? 'Mark as delivered' : 'Mark as handed over'}
@@ -1073,23 +1216,7 @@ useEffect(() => {
             </div>
           )}
 
-          {rejected.length > 0 && (
-            <div
-              className="note"
-              role="status"
-              style={{ background: 'var(--red-bg)', borderColor: 'transparent' }}
-            >
-              <Icon name="info" />
-              <span>
-                <b>
-                  {rejected.length} listing{rejected.length === 1 ? ' was' : 's were'} not approved:
-                </b>{' '}
-                {rejected.map((l) => l.title).join(', ')}. Check your Messages inbox or notifications to read the administrator’s review and reply.
-              </span>
-            </div>
-          )}
-
-          <SalesSummaryCard sellerReq={sellerReq} />
+          <SalesSummaryCard sellerReq={isStaffUser ? staffSales : sellerReq} />
 
           {/* 4 KPI cards matching prototype SCREENS.seller */}
           <div className="shop-overview-top">
@@ -1214,7 +1341,23 @@ useEffect(() => {
                     )
                   })}
                 </div>
-              ) : (
+              ) : null}
+              {rejected.length > 0 && (
+                <div
+                  className="note"
+                  role="status"
+                  style={{ background: 'var(--red-bg)', borderColor: 'transparent' }}
+                >
+                  <Icon name="info" />
+                  <span>
+                    <b>
+                      {rejected.length} listing{rejected.length === 1 ? ' was' : 's were'} not approved:
+                    </b>{' '}
+                    {rejected.map((l) => l.title).join(', ')}. Check your Messages inbox or notifications to read the administrator’s review and reply.
+                  </span>
+                </div>
+              )}
+              {pendingMyListings.length === 0 && rejected.length === 0 && (
                 <p className="small muted">
                   No listings waiting for approval. Submitted items appear here
                   while RTU staff review them.
@@ -1230,99 +1373,9 @@ useEffect(() => {
             </div>
           </div>
 
-          {/* Requests from other students. These live on the server, which is
-              what makes them appear here at all - they used to be written into
-              the buyer's own browser and never arrived. */}
-          {(() => {
-            // Staff work every store ticket from the Incoming orders tab; a
-            // second seller list here duplicated those rows and its local
-            // actions were undone by the next poll. Students keep theirs.
-            if (isStaffUser) return null
-            const incoming = apiOrders.filter(
-              (o) => o.seller_email === currentAccount.email,
-            )
-            if (!incoming.length) return null
-            return (
-              <div className="card stack">
-                <div className="row between">
-                  <b>Incoming requests</b>
-                  <span className="tiny muted">{incoming.length} total</span>
-                </div>
-                <div className="stack" style={{ gap: 10 }}>
-                  {incoming.map((order) => (
-                    <div
-                      key={order.reference}
-                      className="row between wrap small"
-                      style={{ gap: 8 }}
-                    >
-                      <span style={{ overflowWrap: 'anywhere', flex: 1 }}>
-                        <b>{order.reference}</b> · {order.buyer_name} ·{' '}
-                        {order.lines
-                          .map((l) => `${l.quantity} × ${l.title}`)
-                          .join(', ')}{' '}
-                        · {peso(Number(order.total_amount))}{' '}
-                        <span className="tiny muted">
-                          {order.meetup_place || 'Pickup'}
-                        </span>
-                      </span>
-                      <span
-                        className={`pill ${
-                          order.status === 'requested'
-                            ? 'yellow'
-                            : order.status === 'accepted'
-                              ? 'green'
-                              : order.status === 'completed'
-                                ? 'navy'
-                                : 'red'
-                        }`}
-                      >
-                        {order.status_display}
-                      </span>
-                      {order.status === 'requested' && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn sm"
-                            onClick={() => void actOnOrder(order.reference, 'accepted')}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            className="btn ghost sm"
-                            onClick={() => void actOnOrder(order.reference, 'declined')}
-                          >
-                            Decline
-                          </button>
-                        </>
-                      )}
-                      {order.status === 'accepted' && !order.seller_confirmed_at && (
-                        <button
-                          type="button"
-                          className={`btn sm ${order.awaiting_confirmation === 'seller' ? '' : 'ghost'}`.trim()}
-                          onClick={() => void confirmHandover(order.reference)}
-                        >
-                          {order.awaiting_confirmation === 'seller'
-                            ? 'The buyer confirmed - confirm the handover'
-                            : 'I handed the item over'}
-                        </button>
-                      )}
-                      {order.status === 'accepted' && order.seller_confirmed_at && (
-                        <span className="pill">Waiting for the buyer to confirm</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => void refreshOrders()}
-                >
-                  Refresh
-                </button>
-              </div>
-            )
-          })()}
+          {/* Order requests live only in the Incoming orders tab: a second
+              seller list here duplicated those rows and its local actions
+              were undone by the next poll. */}
 
           <div className="card stack">
             <div className="row between">
@@ -1409,6 +1462,17 @@ useEffect(() => {
                     }}
                   >
                     To accept · {newStaffTxns.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'reserved' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'reserved'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('reserved')
+                    }}
+                  >
+                    For reservation · {reservedStaffTxns.length}
                   </button>
                   <button
                     type="button"
@@ -1562,7 +1626,9 @@ useEffect(() => {
                     })()
                     const nextStep =
                       st === 'Request Received'
-                        ? 'Accept'
+                        ? t.isOutOfStockReservation
+                          ? 'Confirm when restocked'
+                          : 'Accept'
                         : st === 'Confirmed'
                           ? 'Ready for Pickup'
                           : st === 'Ready for Pickup'
@@ -1619,15 +1685,24 @@ useEffect(() => {
                                 className="btn sm"
                                 onClick={() => {
                                   setOpenMenuId(null)
-                                  const isAccept = st === 'Request Received'
+                                  const isReserved = st === 'Request Received' && t.isOutOfStockReservation
+                                  const isAccept = st === 'Request Received' && !t.isOutOfStockReservation
                                   confirmDlg({
-                                    title: isAccept
-                                      ? 'Accept this order?'
-                                      : 'Mark as ready for pickup?',
-                                    msg: isAccept
-                                      ? 'The buyer and item will move to Ready for Pickup.'
-                                      : 'The buyer will be notified to claim the order.',
-                                    yes: isAccept ? 'Yes, accept' : 'Yes, mark ready',
+                                    title: isReserved
+                                      ? 'Confirm when restocked?'
+                                      : isAccept
+                                        ? 'Accept this order?'
+                                        : 'Mark as ready for pickup?',
+                                    msg: isReserved
+                                      ? 'The item is currently out of stock. Confirming moves this reservation forward once BAU restocking arrives.'
+                                      : isAccept
+                                        ? 'The buyer and item will move to Ready for Pickup.'
+                                        : 'The buyer will be notified to claim the order.',
+                                    yes: isReserved
+                                      ? 'Yes, confirm'
+                                      : isAccept
+                                        ? 'Yes, accept'
+                                        : 'Yes, mark ready',
                                     no: 'Keep as is',
                                     run: () => {
                                       const res = baoTransitionTicket(t.id, nextTarget as any, {
@@ -1881,6 +1956,78 @@ useEffect(() => {
               </>
             ) : (
               <>
+                {rescheduleOpen && (
+                  <div className="card stack shop-req-card" style={{ marginBottom: 10 }}>
+                    <b className="small">Reschedule pickup</b>
+                    <div className="grid2">
+                      <div className="field">
+                        <label htmlFor="rsd">Date</label>
+                        <input
+                          className="input"
+                          id="rsd"
+                          type="date"
+                          min={todayIso}
+                          value={rescheduleDate}
+                          onChange={(e) => setRescheduleDate(e.target.value || todayIso)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="rst">Time window</label>
+                        <select
+                          className="input"
+                          id="rst"
+                          value={rescheduleTime}
+                          onChange={(e) => setRescheduleTime(e.target.value)}
+                        >
+                          {TIMES.map((tm) => (
+                            <option key={tm} value={tm}>
+                              {tm}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid2">
+                      <div className="field">
+                        <label htmlFor="rsp">Location</label>
+                        <select
+                          className="input"
+                          id="rsp"
+                          value={reschedulePlace}
+                          onChange={(e) => setReschedulePlace(e.target.value)}
+                        >
+                          {PLACES.map((pl) => (
+                            <option key={pl} value={pl}>
+                              {pl}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="rsn">Note / reason (optional)</label>
+                      <textarea
+                        className="input"
+                        id="rsn"
+                        value={rescheduleNote}
+                        onChange={(e) => setRescheduleNote(e.target.value)}
+                        placeholder="e.g. Item restocking, moved pickup to Dec 10"
+                      />
+                    </div>
+                    <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => setRescheduleOpen(null)}
+                      >
+                        Cancel
+                      </button>
+                      <button type="button" className="btn sm" onClick={handleRescheduleSave}>
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {activeSellerReqs.length > 0 || activeApiReqs.length > 0 ? (
                   <>
                     {activeSellerReqs.map(renderReqRow)}
@@ -2068,60 +2215,82 @@ useEffect(() => {
                                     setOpenProdMenuId(null)
                                     setOpenBottomSheetId(p.id)
                                   } else {
-                                    setOpenProdMenuId(menuOpen ? null : p.id)
+                                    const isSame =
+                                      openProdMenuId === p.id
+                                    const rect = e.currentTarget.getBoundingClientRect()
+                                    const pos = computeProdMenuPos(rect)
+                                    setProdMenuPos(isSame ? null : pos)
+                                    setOpenProdMenuId(isSame ? null : p.id)
                                   }
                                 }}
                               >
                                 •••
                               </button>
-                              {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && (
-                                <div className="shop-prod-menu">
-                                <button
-                                  type="button"
-                                  className="shop-prod-menu-item"
-                                  onClick={() => {
-                                    setOpenProdMenuId(null)
-                                    navigate(`product?id=${p.id}`)
-                                  }}
-                                >
-                                  <Icon name="external" size="sm" />
-                                  <span className="menu-item-label">View</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="shop-prod-menu-item"
-                                  onClick={() => {
-                                    setOpenProdMenuId(null)
-                                    startEditListing(p.id)
-                                  }}
-                                >
-                                  <Icon name="edit" size="sm" />
-                                  <span className="menu-item-label">Edit</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="shop-prod-menu-item"
-                                  onClick={() => {
-                                    setOpenProdMenuId(null)
-                                    toggleHideOfficialProduct(p.id)
-                                  }}
-                                >
-                                  <Icon name={p.hidden ? 'eye' : 'eyeoff'} size="sm" />
-                                  <span className="menu-item-label">
-                                    {p.hidden ? 'Publish' : 'Hide'}
-                                  </span>
-                                </button>
-                                <hr className="shop-prod-menu-hr" />
-                                <button
-                                  type="button"
-                                  className="shop-prod-menu-item shop-prod-menu-item-danger"
-                                  onClick={handleRemoveProduct}
-                                >
-                                  <Icon name="trash" size="sm" />
-                                  <span className="menu-item-label">Remove</span>
-                                </button>
-                              </div>
-                            )}
+                              {menuOpen && typeof window !== 'undefined' && window.matchMedia('(min-width: 769px)').matches && prodMenuPos && (
+                                createPortal(
+                                  <div
+                                    className="shop-prod-menu"
+                                    style={{
+                                      position: 'fixed',
+                                      zIndex: 60,
+                                      right: prodMenuPos.right,
+                                      left: 'auto',
+                                      top: prodMenuPos.top,
+                                      bottom: prodMenuPos.bottom,
+                                    }}
+                                  >
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      navigate(`product?id=${p.id}`)
+                                    }}
+                                  >
+                                    <Icon name="external" size="sm" />
+                                    <span className="menu-item-label">View</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      startEditListing(p.id)
+                                    }}
+                                  >
+                                    <Icon name="edit" size="sm" />
+                                    <span className="menu-item-label">Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item"
+                                    onClick={() => {
+                                      setOpenProdMenuId(null)
+                                      if (p.hidden) {
+                                        setPublishConfirmProduct(p)
+                                        return
+                                      }
+                                      toggleHideOfficialProduct(p.id)
+                                    }}
+                                  >
+                                    <Icon name={p.hidden ? 'eye' : 'eyeoff'} size="sm" />
+                                    <span className="menu-item-label">
+                                      {p.hidden ? 'Publish' : 'Hide'}
+                                    </span>
+                                  </button>
+                                  <hr className="shop-prod-menu-hr" />
+                                  <button
+                                    type="button"
+                                    className="shop-prod-menu-item shop-prod-menu-item-danger"
+                                    onClick={handleRemoveProduct}
+                                  >
+                                    <Icon name="trash" size="sm" />
+                                    <span className="menu-item-label">Remove</span>
+                                  </button>
+                                </div>,
+                                document.body,
+                              )
+                              )}
                             </div>
                             {openBottomSheetId === p.id ? (
                               <ShopProdBottomSheet
@@ -2182,8 +2351,8 @@ useEffect(() => {
                 <div className="shop-prod-title">
                   <b>Your listings</b>
                   <p className="small muted">
-                    Products and services you have posted. Edit details, pause or remove an item at
-                    any time.
+                    Products and services you have posted. Edit details, hide or
+                    remove an item at any time.
                   </p>
                 </div>
                 <div className="shop-req-seg" role="group" aria-label="Listing filter">
@@ -2201,7 +2370,7 @@ useEffect(() => {
                     aria-pressed={prodFilter === 'active'}
                     onClick={() => setProdFilter('active')}
                   >
-                    Active · {resolvedStudentListings.filter((l) => l.status === 'Active').length}
+                    On sale · {resolvedStudentListings.filter((l) => l.status === 'Active').length}
                   </button>
                   <button
                     type="button"
@@ -2209,7 +2378,7 @@ useEffect(() => {
                     aria-pressed={prodFilter === 'hidden'}
                     onClick={() => setProdFilter('hidden')}
                   >
-                    Paused · {resolvedStudentListings.filter((l) => l.status !== 'Active').length}
+                    Hidden · {resolvedStudentListings.filter((l) => l.status !== 'Active').length}
                   </button>
                 </div>
               </div>
@@ -2456,7 +2625,7 @@ useEffect(() => {
                                   >
                                     <Icon name="x" size="sm" />
                                     <span className="menu-item-label">
-                                      {l.status === 'Active' ? 'Pause' : 'Resume'}
+                                      {l.status === 'Active' ? 'Hide' : 'Publish'}
                                     </span>
                                   </button>
                                   <hr className="shop-prod-menu-hr" />
@@ -3332,7 +3501,7 @@ function ShopProdBottomSheet({
           }}
         >
           <Icon name={isHidden ? 'eye' : 'eyeoff'} size="sm" />
-          <span>{isStudentListing ? (isHidden ? 'Resume' : 'Pause') : (isHidden ? 'Publish' : 'Hide')}</span>
+          <span>{isStudentListing ? (isHidden ? 'Publish' : 'Hide') : (isHidden ? 'Publish' : 'Hide')}</span>
         </button>
         <hr className="shop-prod-bottom-sheet-divider" />
         <button

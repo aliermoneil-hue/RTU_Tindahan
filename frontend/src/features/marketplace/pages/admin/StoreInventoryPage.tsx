@@ -43,6 +43,24 @@ export function StoreInventoryPage() {
   const [itemQ, setItemQ] = useState('')
   const [onlyLow, setOnlyLow] = useState(false)
 
+  // Stock tab quick filter driven by the summary KPI cards
+  const [stockFilter, setStockFilter] = useState<
+    'all' | 'reserved' | 'available' | 'low_or_out'
+  >('all')
+
+  const stockFilterLabel = (f: string): string => {
+    switch (f) {
+      case 'reserved':
+        return 'Reserved (open tickets)'
+      case 'available':
+        return 'Available (shown to students)'
+      case 'low_or_out':
+        return 'Low / out of stock'
+      default:
+        return 'All items'
+    }
+  }
+
   // Row actions 3-dot menu (one open at a time)
   const invMenuAnchorRef = useRef<HTMLButtonElement | null>(null)
   const [invMenuOpen, setInvMenuOpen] = useState<{
@@ -56,12 +74,18 @@ export function StoreInventoryPage() {
   } | null>(null)
 
   // Compute fixed-position menu coordinates from the clicked button's viewport rect.
+  // Open downward when there's room below; flip upward near the bottom edge so the
+  // menu is never clipped by the viewport or the page footer. The threshold is the
+  // menu height (conservative upper bound) plus a gap, not a hardcoded 110px.
+  const MENU_H = 160 // conservative upper bound for the action menu height (px)
+  const GAP = 8
   const computeInvMenuPos = useCallback((rect: DOMRect) => {
     const right = Math.max(8, window.innerWidth - rect.right)
-    const flipUp = window.innerHeight - rect.bottom < 110
+    const flipUp = rect.bottom + MENU_H + GAP > window.innerHeight
+    const roomAbove = rect.top > MENU_H + GAP
     return {
-      top: flipUp ? 'auto' : `${rect.bottom + 6}px`,
-      bottom: flipUp ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+      top: flipUp && roomAbove ? 'auto' : `${rect.bottom + GAP}px`,
+      bottom: flipUp && roomAbove ? `${window.innerHeight - rect.top + GAP}px` : 'auto',
       right: `${right}px`,
     }
   }, [])
@@ -139,11 +163,19 @@ export function StoreInventoryPage() {
         if (q && !(p.name + ' ' + (t ? t.name : '')).toLowerCase().includes(q)) return
         baoUnits(p).forEach((u, i) => {
           if (onlyLow && !baoIsLow(u)) return
+          if (stockFilter === 'reserved' && baoReserved(u) <= 0) return
+          if (stockFilter === 'available' && u.available <= 0) return
+          if (
+            stockFilter === 'low_or_out' &&
+            !baoIsLow(u) &&
+            u.available !== 0
+          )
+            return
           out.push({ u, first: i === 0, t })
         })
       })
     return out
-  }, [db.official, db.bao, itemQ, onlyLow])
+  }, [db.official, db.bao, itemQ, onlyLow, stockFilter])
 
   const allUnitRows = useMemo(() => {
     const out: Array<{
@@ -239,32 +271,72 @@ export function StoreInventoryPage() {
         </div>
       </div>
 
-      {/* Live Inventory Summary Cards */}
+      {/* Live Inventory Summary Cards (clickable KPI filters) */}
       <div className="inv-summary no-print">
-        <div className="card flat stack inv-formula-card" style={{ gap: 2 }}>
+        <button
+          type="button"
+          className={`card flat stack bao-stat ${
+            stockFilter === 'all' && invTab === 'items' ? 'on' : ''
+          }`.trim()}
+          style={{ gap: 2, textAlign: 'left' }}
+          onClick={() => {
+            setStockFilter('all')
+            setItemQ('')
+            setOnlyLow(false)
+            setInvTab('items')
+          }}
+        >
           <span className="small muted">On Hand (Store room)</span>
           <b className="tnum" style={{ fontSize: 24 }}>
             {totalOnHand}
           </b>
-        </div>
-        <div className="card flat stack" style={{ gap: 2 }}>
+        </button>
+        <button
+          type="button"
+          className={`card flat stack bao-stat ${
+            stockFilter === 'reserved' && invTab === 'items' ? 'on' : ''
+          }`.trim()}
+          style={{ gap: 2, textAlign: 'left' }}
+          onClick={() => {
+            setStockFilter(stockFilter === 'reserved' ? 'all' : 'reserved')
+            setItemQ('')
+            setOnlyLow(false)
+            setInvTab('items')
+          }}
+        >
           <span className="small muted">Reserved (Open tickets)</span>
           <b className="tnum" style={{ fontSize: 24 }}>
             {totalReserved}
           </b>
-        </div>
-        <div className="card flat stack" style={{ gap: 2 }}>
+        </button>
+        <button
+          type="button"
+          className={`card flat stack bao-stat ${
+            stockFilter === 'available' && invTab === 'items' ? 'on' : ''
+          }`.trim()}
+          style={{ gap: 2, textAlign: 'left' }}
+          onClick={() => {
+            setStockFilter(stockFilter === 'available' ? 'all' : 'available')
+            setItemQ('')
+            setOnlyLow(false)
+            setInvTab('items')
+          }}
+        >
           <span className="small muted">Available (Shown to students)</span>
           <b className="tnum" style={{ fontSize: 24, color: 'var(--green)' }}>
             {totalAvailable}
           </b>
-        </div>
+        </button>
         <button
           type="button"
-          className={`card flat stack bao-stat ${onlyLow && invTab === 'items' ? 'on' : ''}`.trim()}
+          className={`card flat stack bao-stat ${
+            stockFilter === 'low_or_out' && invTab === 'items' ? 'on' : ''
+          }`.trim()}
           style={{ gap: 2, textAlign: 'left' }}
           onClick={() => {
-            setOnlyLow((prev) => !prev)
+            setStockFilter(stockFilter === 'low_or_out' ? 'all' : 'low_or_out')
+            setItemQ('')
+            setOnlyLow(false)
             setInvTab('items')
           }}
         >
@@ -338,6 +410,20 @@ export function StoreInventoryPage() {
                 >
                   Show all items
                 </button>
+              )}
+              {stockFilter !== 'all' && (
+                <span className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+                  <span className="small muted">
+                    Filter: {stockFilterLabel(stockFilter)}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => setStockFilter('all')}
+                  >
+                    Clear filter
+                  </button>
+                </span>
               )}
               <button
                 type="button"

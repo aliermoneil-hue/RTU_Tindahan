@@ -230,6 +230,7 @@ export function toPrototypeProduct(dto: ApiListing): PrototypeProduct {
     // The admin "Hidden" tab is the server's availability flag: an unavailable
     // listing leaves the storefront and the counts until it is published again.
     hidden: dto.availability_status === 'unavailable',
+    availability_status: dto.availability_status,
     fulfillment: dto.fulfillment ?? 'pickup',
     moderation: dto.moderation_status,
   }

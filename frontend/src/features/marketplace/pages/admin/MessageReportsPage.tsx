@@ -16,9 +16,9 @@ import './AdminSubpages.css'
  * the record.
  */
 export function MessageReportsPage() {
-  const { isStaffUser } = useTindahan()
+  const { isStaffUser, refreshAdminData } = useTindahan()
 
-  const [rows, setRows] = useState<ApiMessageReport[]>([])
+  const [allReports, setAllReports] = useState<ApiMessageReport[]>([])
   // RM-02: the same three statuses the forum queue uses.
   const [status, setStatus] = useState<'received' | 'under_review' | 'resolved'>('received')
   const [notes, setNotes] = useState<Record<number, string>>({})
@@ -26,10 +26,10 @@ export function MessageReportsPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
-  async function load(which: typeof status) {
+  async function load() {
     setLoading(true)
     try {
-      setRows(await fetchMessageReports(which))
+      setAllReports(await fetchMessageReports())
       setError(null)
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'The queue could not be loaded.')
@@ -39,8 +39,15 @@ export function MessageReportsPage() {
   }
 
   useEffect(() => {
-    void load(status)
-  }, [status])
+    void load()
+  }, [])
+
+  const counts: Record<typeof status, number> = {
+    received: allReports.filter((r) => r.status === 'received').length,
+    under_review: allReports.filter((r) => r.status === 'under_review').length,
+    resolved: allReports.filter((r) => r.status === 'resolved').length,
+  }
+  const list = allReports.filter((r) => r.status === status)
 
   async function resolve(report: ApiMessageReport, action: 'dismiss' | 'warn' | 'suspend') {
     const note = (notes[report.id] || '').trim()
@@ -52,7 +59,10 @@ export function MessageReportsPage() {
     setError(null)
     try {
       await resolveMessageReport(report.id, action, note)
-      await load(status)
+      await load()
+      // Suspend writes directly to the user account on the server; refresh
+      // admin data so Users and audit (and the appeal gate) see the new status.
+      if (action === 'suspend') await refreshAdminData()
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'That decision was not saved.')
     } finally {
@@ -95,7 +105,10 @@ export function MessageReportsPage() {
               className={`tab ${status === value ? 'on' : ''}`.trim()}
               onClick={() => setStatus(value)}
             >
-              {label}
+              {value === 'received' && counts.received > 0 && (
+                <span className="tab-alert-dot" aria-hidden="true" />
+              )}
+              {label} ({counts[value]})
             </button>
           ))}
         </div>
@@ -109,14 +122,14 @@ export function MessageReportsPage() {
 
       {loading ? (
         <p className="small muted">Loading…</p>
-      ) : rows.length === 0 ? (
+      ) : list.length === 0 ? (
         <div className="adm-sub-empty">
           <b>Nothing {status} here.</b>
           <p className="small muted">Message reports will appear in this list.</p>
         </div>
       ) : (
         <div className="stack" style={{ gap: 10 }}>
-          {rows.map((report) => (
+          {list.map((report) => (
             <div key={report.id} className="adm-sub-item-card">
               <div className="row between wrap" style={{ gap: 8 }}>
                 <span className="row wrap" style={{ gap: 8 }}>

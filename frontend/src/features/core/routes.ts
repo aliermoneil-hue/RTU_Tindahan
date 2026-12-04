@@ -68,8 +68,6 @@ export const APP_PAGES: PageInfo[] = [
     about: 'The marketplace categories a seller picks from. Administrator only.' },
   { path: 'screening-rules', title: 'Screening rules', icon: 'shield', section: 'ADMIN', backend: 'available',
     about: 'The phrases the automatic check looks for; an administrator keeps them current.' },
-  { path: 'staff', title: 'Staff tools', icon: 'edit', section: 'ADMIN', backend: 'available',
-    about: 'Backup, restore and other staff utilities.' },
   // Pages reached from the top bar (not in the sidebar):
   { path: 'messages', title: 'Messages', icon: 'msg', backend: 'available',
     about: 'Chat with sellers and the Official RTU Store.' },

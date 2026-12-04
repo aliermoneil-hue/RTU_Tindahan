@@ -18,6 +18,7 @@ export function StudentSellersPage() {
     browseFor,
     toggleSellerFav,
     openModal,
+    canTrade,
   } = useTindahan()
 
   const mine = useMemo(
@@ -176,10 +177,12 @@ export function StudentSellersPage() {
             .
           </p>
         </div>
-        <button type="button" className="btn yellow" onClick={() => navigate('create')}>
-          <Icon name="plus" size="sm" />
-          Sell an item
-        </button>
+        {canTrade && (
+          <button type="button" className="btn yellow" onClick={() => navigate('create')}>
+            <Icon name="plus" size="sm" />
+            Sell an item
+          </button>
+        )}
       </div>
 
       {sellerNames.length > 0 && (
@@ -284,9 +287,11 @@ export function StudentSellersPage() {
           <p className="small muted" style={{ maxWidth: '48ch' }}>
             Approved campus seller listings show up here. Be the first to sell something.
           </p>
-          <button type="button" className="btn yellow" onClick={() => navigate('create')}>
-            Sell an item
-          </button>
+          {canTrade && (
+            <button type="button" className="btn yellow" onClick={() => navigate('create')}>
+              Sell an item
+            </button>
+          )}
         </div>
       )}
     </>

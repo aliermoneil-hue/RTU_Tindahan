@@ -18,7 +18,7 @@ import './AppealPage.css'
  */
 export function AppealPage() {
   const { path, params } = useRoute()
-  const { currentAccount, toast } = useTindahan()
+  const { currentAccount, canTrade, toast } = useTindahan()
   const kind = (params.get('kind') || 'listing') as AppealKind
   const targetId = Number(params.get('id') || 0)
 
@@ -288,13 +288,15 @@ export function AppealPage() {
                 <p className="tiny muted">
                   Open your shop, find the rejected listing, and appeal it from the listing page.
                 </p>
-                <button
-                  type="button"
-                  className="card-action"
-                  onClick={() => navigate('shop')}
-                >
-                  Open My Shop <Icon name="arrow" size="sm" />
-                </button>
+                {canTrade && (
+                  <button
+                    type="button"
+                    className="card-action"
+                    onClick={() => navigate('shop')}
+                  >
+                    Open My Shop <Icon name="arrow" size="sm" />
+                  </button>
+                )}
               </div>
               <div className="guide-card">
                 <div className="card-icon">

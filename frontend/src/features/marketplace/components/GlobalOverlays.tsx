@@ -82,34 +82,32 @@ export function ConfirmDialog({
         {cfg && (
           <div className="field">
             <label htmlFor="cfm-reason">{cfg.label}</label>
-            <select
+            <SelectDropdown
               id="cfm-reason"
-              className="input"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            >
-              <option value="">Choose a reason…</option>
-              {cfg.presets.map((preset) => (
-                <option key={preset} value={preset}>
-                  {preset}
-                </option>
-              ))}
-              <option value={otherKey}>{cfg.otherLabel || 'Other'}</option>
-            </select>
+              options={[
+                { label: 'Choose a reason…', value: '' },
+                ...cfg.presets.map((p) => ({ label: p, value: p })),
+                { label: cfg.otherLabel || 'Other', value: otherKey },
+              ]}
+              onChange={(val) => {
+                setReason(val)
+                setOther('')
+              }}
+              otherMode={true}
+              otherValue={other}
+              onOtherChange={(val) => setOther(val)}
+              otherPlaceholder={cfg.placeholder || 'Type the reason'}
+              aria-label={cfg.label}
+            />
             {isOther && (
-              <input
-                id="cfm-reason-other"
-                className="input"
-                type="text"
-                value={other}
-                maxLength={200}
-                placeholder={cfg.placeholder || 'Type the reason'}
-                onChange={(e) => setOther(e.target.value)}
-              />
-            )}
-            {missing && (
               <p className="tiny muted" role="status" style={{ margin: 0 }}>
-                {isOther ? 'Type the reason to continue.' : 'A reason is required to decline.'}
+                {other.trim() ? '' : 'Type the reason to continue.'}
+              </p>
+            )}
+            {!isOther && missing && (
+              <p className="tiny muted" role="status" style={{ margin: 0 }}>
+                A reason is required to decline.
               </p>
             )}
           </div>
@@ -412,6 +410,11 @@ function TxnDetailDialog({
       price: Number(line.unit_price),
       kind: 'product' as ListingKind,
     }))
+    let apiProofRole: 'buyer' | 'seller' | undefined
+    if (apiOrder.proof_uploaded_by_name) {
+      if (apiOrder.proof_uploaded_by_name === apiOrder.seller_name) apiProofRole = 'seller'
+      else if (apiOrder.proof_uploaded_by_name === apiOrder.buyer_name) apiProofRole = 'buyer'
+    }
     const qty = lines.reduce((a, l) => a + l.qty, 0)
     const first = lines[0]?.name ?? 'Order'
     const summary = lines.length > 1 ? `${first} + ${lines.length - 1} more` : first
@@ -434,6 +437,10 @@ function TxnDetailDialog({
       created: apiOrder.created_at,
       updated: apiOrder.updated_at,
       status: statusMap[apiOrder.status],
+      proofPhoto: apiOrder.proof_photo_url ?? null,
+      proofBy: apiOrder.proof_uploaded_by_name ?? null,
+      proofRole: apiProofRole,
+      proofAt: apiOrder.proof_at ?? null,
       history: [
         {
           status: statusMap[apiOrder.status],
@@ -580,7 +587,7 @@ function TxnDetailDialog({
             })}
           </div>
         </div>
-        {proofPhoto && imgSrc(proofPhoto) && (
+        {proofPhoto && imgSrc(proofPhoto) ? (
           <div className="txn-proof-card">
             <div className="txn-proof-header">
               <b>{isBaoTicket ? 'Claim proof' : 'Pickup proof'}</b>
@@ -601,6 +608,12 @@ function TxnDetailDialog({
               </span>
               <span className="tiny muted">{proofAt ? stamp(proofAt) : ''}</span>
             </div>
+          </div>
+        ) : (
+          <div className="note small" style={{ marginTop: 4 }}>
+            <span className="tiny muted">
+              No pickup proof uploaded
+            </span>
           </div>
         )}
       </div>
@@ -810,35 +823,6 @@ function ModalContent(props: ModalContentProps) {
       )
     }
 
-    case 'archive':
-      return (
-        <DialogShell title="Announcement archive" onClose={closeModal}>
-          <div className="stack" style={{ gap: 10 }}>
-            {props.db.ann.length ? (
-              props.db.ann.map((a, idx) => (
-                <button
-                  key={a.id || idx}
-                  type="button"
-                  className="card flat stack"
-                  style={{ textAlign: 'left', gap: 2 }}
-                  onClick={() => props.openModal({ kind: 'announcement', title: a.t })}
-                >
-                  <span className="tiny muted">{a.d}</span>
-                  <b className="small">{a.t}</b>
-                </button>
-              ))
-            ) : (
-              <p className="small muted">Nothing posted yet.</p>
-            )}
-          </div>
-          <div className="row dlg-actions">
-            <button type="button" className="btn ghost" onClick={closeModal}>
-              Close
-            </button>
-          </div>
-        </DialogShell>
-      )
-
     case 'announcement': {
       const a = props.db.ann.find((x) => x.t === activeModal.title) || {
         t: activeModal.title,
@@ -848,17 +832,10 @@ function ModalContent(props: ModalContentProps) {
       return (
         <DialogShell title={a.t} onClose={closeModal}>
           <span className="tiny muted">Office of Student Affairs · {a.d}</span>
-          <p className="small" style={{ lineHeight: 1.6 }}>
+          <p className="small whitespace-pre-line break-words" style={{ lineHeight: 1.6 }}>
             {a.b}
           </p>
-          <div className="row between">
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => props.openModal({ kind: 'archive' })}
-            >
-              All announcements
-            </button>
+          <div className="row">
             <button type="button" className="btn ghost" onClick={closeModal}>
               Close
             </button>
@@ -1987,6 +1964,7 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
   const t = props.acctByEmail(props.email)
   const [reason, setReason] = useState('')
   const [err, setErr] = useState('')
+  const [suspendDuration, setSuspendDuration] = useState('7d')
 
   if (!t) {
     return (
@@ -2032,13 +2010,19 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
     ['Forum posts', String(postTotal)],
   ]
 
-  const handleSetStatus = (to: 'active' | 'suspended' | 'banned') => {
+  const handleSetStatus = (
+    to: 'active' | 'suspended' | 'banned',
+    duration?: string,
+  ) => {
     if (to !== 'active' && reason.trim().length < 5) {
       setErr('Write a short reason (at least 5 characters).')
       return
     }
-    const ok = props.adminSetUserStatus(t.email, to, reason.trim())
-    if (ok) props.closeModal()
+    const ok = props.adminSetUserStatus(t.email, to, reason.trim(), duration)
+    if (ok) {
+      if (to === 'suspended') setSuspendDuration('7d')
+      props.closeModal()
+    }
   }
 
   return (
@@ -2076,6 +2060,25 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
 
         {can ? (
           <>
+            <div className="field">
+              <label htmlFor="adm-suspend-duration">
+                Suspension duration
+              </label>
+              <SelectDropdown
+                id="adm-suspend-duration"
+                value={suspendDuration}
+                options={[
+                  { label: '24 hours', value: '24h' },
+                  { label: '3 days', value: '3d' },
+                  { label: '7 days', value: '7d' },
+                  { label: '14 days', value: '14d' },
+                  { label: '30 days', value: '30d' },
+                  { label: 'Until manually lifted', value: 'indefinite' },
+                ]}
+                onChange={setSuspendDuration}
+                aria-label="Suspension duration"
+              />
+            </div>
             <div className="field">
               <label htmlFor="adm-reason">
                 Reason{' '}

@@ -42,7 +42,7 @@ const PATH_ALIASES: Record<string, string> = {
  * Sections are collapsible accordions; the yellow scrollbar appears on hover.
  */
 export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: SidebarProps) {
-  const { db, currentAccount, isStaffUser, isAdminUser, canModerate, clearBrowseFilters, pendingListings } = useTindahan()
+  const { db, currentAccount, isStaffUser, isAdminUser, canModerate, canTrade, clearBrowseFilters, pendingListings, apiOrders } = useTindahan()
 
   const normalizedActive = PATH_ALIASES[activePath] || activePath
   const showAdmin = isStaffUser || canSeeAdmin(role)
@@ -131,7 +131,21 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
   }
 
   const activeOrders = (currentAccount?.orders || []).filter((o) => o.tab === 'Active').length
-  const newSellerReqs = (currentAccount?.sellerReq || []).filter((r) => r.state === 'new' || r.state === 'accepted').length
+  // The seller's active/pending incoming orders count. Mirrors My Shop's
+  // Incoming orders tab badge (openApi + open local requests not already in
+  // the API order list) so the sidebar badge and the tab badge never drift
+  // apart — a new order request bumps it, accepting/declining the last one
+  // clears it.
+  const pendingIncomingOrdersCount = currentAccount
+    ? apiOrders.filter(
+        (o) => o.seller_email === currentAccount.email && o.is_open,
+      ).length +
+      (currentAccount.sellerReq || []).filter(
+        (r) =>
+          (r.state === 'new' || r.state === 'accepted') &&
+          !apiOrders.some((a) => a.reference === r.orderId),
+      ).length
+    : 0
   const openFlags = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
   const openForumReports = db.freports.filter((r) => r.status === FR_STATUS.pending).length
   const baoWaitingCount = db.txn
@@ -144,7 +158,7 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
 
   const badgeFor = (path: string): number => {
     if (path === 'orders') return activeOrders
-    if (path === 'shop') return isStaffUser ? baoActiveCount : newSellerReqs
+    if (path === 'shop') return isStaffUser ? baoActiveCount : pendingIncomingOrdersCount
     if (path === 'moderation') return openFlags
     if (path === 'baoorders') return baoWaitingCount
     if (path === 'baostock') return baoLowCount
@@ -209,7 +223,13 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
         <div className="sidebar-inner">
           {/* .sidebar-scroll gives the yellow/gold scrollbar on hover */}
           <div className="sidebar-scroll">
-            {NAV_SECTIONS.filter((s) => s !== 'ADMIN' || showAdmin).map((section, i, arr) => (
+            {NAV_SECTIONS.filter((s) => {
+              if (s === 'ADMIN') return showAdmin
+              // Moderators may not buy or sell, so the SELL section is hidden
+              // entirely and My Orders is removed from BUY.
+              if (s === 'SELL') return canTrade
+              return true
+            }).map((section, i, arr) => (
               <div key={section} className="side-group">
                 <button
                   type="button"
@@ -233,13 +253,16 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
                 >
                   {APP_PAGES.filter((p) => {
                   if (p.section !== section) return false
-                  if (section !== 'ADMIN') return true
+                  if (section !== 'ADMIN') {
+                    if (section === 'BUY' && p.path === 'orders') return canTrade
+                    return true
+                  }
                   // Role-based visibility for ADMIN links:
                   // administrators always see all 12 links.
                   const modOnly = ['moderation', 'forum-reports', 'message-reports', 'appeals']
                   const adminOnly = ['categories', 'screening-rules']
                   const officeOrAdmin = ['outbox']
-                  const allStaff = ['baoorders', 'baostock', 'transactions', 'users', 'staff']
+                  const allStaff = ['baoorders', 'baostock', 'transactions', 'users']
                   if (modOnly.includes(p.path)) return canModerate
                   if (adminOnly.includes(p.path)) return isAdminUser
                   if (officeOrAdmin.includes(p.path)) return isAdminUser || role === 'office_staff'

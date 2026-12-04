@@ -4,7 +4,7 @@ import type { PrototypeProduct } from './types'
 export interface PickupDateOption {
   id: string // "2026-11-05"
   label: string // "Today, Nov 5"
-  fullLabel: string // "Today, Nov 5 · 12:00 to 1:00 PM"
+  fullLabel: string // "Today, Nov 5 · 8:00 AM to 5:00 PM"
   isToday: boolean
 }
 
@@ -37,7 +37,7 @@ export function getPickupDates(
   const availDays = rawAvail.length ? rawAvail : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
   const svc = isSvc(product)
 
-  // Parse time window from product.when (e.g. "Main lobby, 12:00 to 1:00 PM")
+  // Parse time window from product.when (e.g. "Main lobby, 8:00 AM to 5:00 PM")
   const whenPart = product.when && product.when.includes(',')
     ? product.when.split(',')[1].trim()
     : product.when || ''

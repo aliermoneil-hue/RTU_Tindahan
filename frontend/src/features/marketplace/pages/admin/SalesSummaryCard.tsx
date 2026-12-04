@@ -45,8 +45,10 @@ export function SalesSummaryCard({ sellerReq }: SalesSummaryCardProps) {
       to = new Date(customTo)
       to.setHours(23, 59, 59, 999)
     } else if (period === 'month') {
+      // Calendar-month boundary in local time: include every order whose date
+      // falls in the current month, not just up to today.
       from = startOfMonth
-      to = today
+      to = new Date(now.getFullYear(), now.getMonth() + 1, 0)
       to.setHours(23, 59, 59, 999)
     } else if (period === '30d') {
       from = thirtyDaysAgo

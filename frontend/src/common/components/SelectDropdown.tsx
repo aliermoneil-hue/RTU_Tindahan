@@ -12,6 +12,14 @@ interface SelectDropdownProps {
   disabled?: boolean
   'aria-label'?: string
   portal?: boolean
+  /** When true, an "__other__" option reveals a free-text input below the trigger. */
+  otherMode?: boolean
+  /** Controlled free-text value (used when otherMode and "__other__" is selected). */
+  otherValue?: string
+  /** Callback when the free-text value changes. */
+  onOtherChange?: (value: string) => void
+  /** Placeholder for the free-text input. */
+  otherPlaceholder?: string
 }
 
 export function SelectDropdown({
@@ -23,9 +31,14 @@ export function SelectDropdown({
   disabled = false,
   'aria-label': ariaLabel,
   portal = false,
+  otherMode = false,
+  otherValue = '',
+  onOtherChange,
+  otherPlaceholder,
 }: SelectDropdownProps) {
   const [open, setOpen] = useState(false)
   const [highlightIdx, setHighlightIdx] = useState(-1)
+  const [otherOpen, setOtherOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -37,11 +50,17 @@ export function SelectDropdown({
     maxHeight: number
   } | null>(null)
   const selectedIdx = options.findIndex((o) => o.value === value)
+  const isOther = value === '__other__'
 
-  const close = useCallback(() => {
+  const closeMenu = useCallback(() => {
     setOpen(false)
     setHighlightIdx(-1)
     setMenuPos(null)
+  }, [])
+
+  const closeAll = useCallback(() => {
+    closeMenu()
+    setOtherOpen(false)
   }, [])
 
   // Position the portaled menu from the trigger's bounding rect, flipping up
@@ -70,12 +89,12 @@ export function SelectDropdown({
         !wrapRef.current?.contains(target) &&
         !menuRef.current?.contains(target)
       ) {
-        close()
+        closeAll()
       }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        close()
+        closeAll()
       } else if (e.key === 'ArrowDown' && open) {
         e.preventDefault()
         setHighlightIdx((prev) => (prev >= options.length - 1 ? 0 : prev + 1))
@@ -88,14 +107,14 @@ export function SelectDropdown({
         if (opt && opt.value !== value) {
           onChange(opt.value)
         }
-        close()
+        closeAll()
       }
     }
     const handleResize = () => {
       if (portal) {
         positionMenu()
       } else {
-        close()
+        closeAll()
       }
     }
     const handleScroll = (e: Event) => {
@@ -103,9 +122,9 @@ export function SelectDropdown({
         if (menuRef.current && menuRef.current.contains(e.target as Node)) {
           return
         }
-        close()
+        closeAll()
       } else {
-        close()
+        closeAll()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -118,7 +137,7 @@ export function SelectDropdown({
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('scroll', handleScroll, true)
     }
-  }, [open, options, value, onChange, close, highlightIdx, portal, positionMenu])
+  }, [open, options, value, onChange, closeMenu, closeAll, highlightIdx, portal, positionMenu])
 
   // Position portaled menu synchronously before first paint (no (0,0) flash).
   useLayoutEffect(() => {
@@ -132,6 +151,10 @@ export function SelectDropdown({
   const handleTriggerClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
     if (disabled) return
+    if (isOther && otherMode) {
+      setOtherOpen((prev) => !prev)
+      return
+    }
     if (portal) positionMenu()
     setOpen((prev) => {
       const next = !prev
@@ -143,11 +166,18 @@ export function SelectDropdown({
   const handleOptionClick = (opt: { label: string; value: string }) => {
     if (opt.value !== value) {
       onChange(opt.value)
+      if (otherMode && opt.value === '__other__') {
+        closeMenu()
+        setOtherOpen(true)
+        return
+      }
     }
-    close()
+    closeAll()
   }
 
-  const currentLabel = options.find((o) => o.value === value)?.label || value
+  const currentLabel = isOther
+    ? otherValue
+    : options.find((o) => o.value === value)?.label || value
 
   const menu = (
     <div
@@ -232,6 +262,17 @@ export function SelectDropdown({
       </button>
 
       {open && (portal ? createPortal(menu, document.body) : menu)}
+      {isOther && otherMode && otherOpen && (
+        <div className="select-dropdown-other-wrap">
+          <input
+            className="input"
+            value={otherValue}
+            onChange={(e) => onOtherChange?.(e.target.value)}
+            placeholder={otherPlaceholder || 'Type the reason…'}
+            autoFocus
+          />
+        </div>
+      )}
     </div>
   )
 }

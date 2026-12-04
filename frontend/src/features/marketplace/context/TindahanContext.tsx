@@ -141,6 +141,7 @@ import {
   sellStock as postWalkInSale,
   stockIn as postStockIn,
   transitionTicket as postTicketTransition,
+  type ApiStoreSettings,
 } from '../api/store'
 import { navigate } from '@/common/router/router'
 import { useAuth } from '@/features/authentication'
@@ -157,6 +158,8 @@ import {
   getSellerTimeWindows,
   OFFCAT,
   OFFSUB,
+  OFFICIAL_PICKUP_PLACE,
+  OFFICIAL_PICKUP_WINDOW,
   OTYPE,
   PLACES,
   SERVICES_CAT,
@@ -175,6 +178,7 @@ import {
   isSvc,
   mkAcct,
   normCat,
+  pickupWindowLabel,
   nowT,
   sellerLabel,
   shortName,
@@ -609,7 +613,6 @@ export type ActiveModal =
   | { kind: 'seller-profile'; sellerName: string }
   | { kind: 'edit-profile' }
   | { kind: 'verif-status' }
-  | { kind: 'archive' }
   | { kind: 'announcement'; title: string }
   | { kind: 'export-record' }
   | { kind: 'manage-listings' }
@@ -641,6 +644,8 @@ interface TindahanContextValue {
    * the store screens but not the moderation queue.
    */
   canModerate: boolean
+  /** true unless the signed in account is a Moderator, who may not buy or sell. */
+  canTrade: boolean
   storageOk: boolean
   storageKb: number
   listingsLoading: boolean
@@ -653,8 +658,9 @@ interface TindahanContextValue {
   decidedListings: ApiListing[]
   refreshDecidedListings: () => Promise<void>
   /** Server-side requests: what I bought and what I sold. */
-  apiOrders: ApiOrder[]
-  refreshOrders: () => Promise<void>
+  apiOrders: ApiOrder[],
+  refreshOrders: () => Promise<void>,
+  officialPickupWindow: string,
   setOrderPaymentMethod: (reference: string, method: 'cash' | 'p2p') => Promise<void>
   /** Open the server thread with another member and hop to Messages. */
   openThreadWith: (input: {
@@ -738,8 +744,8 @@ interface TindahanContextValue {
   selectedCartItems: Set<number>
   toggleCartSelect: (idx: number) => void
   toggleCartSelectAll: () => void
-  addToCart: (id: string, qty: number, vid?: string, fulfillment?: ChosenFulfillment) => boolean
-  reserveNow: (id: string, qty: number, vid?: string, fulfillment?: ChosenFulfillment) => void
+  addToCart: (id: string, qty: number, vid?: string, fulfillment?: ChosenFulfillment, allowOutOfStock?: boolean) => boolean
+  reserveNow: (id: string, qty: number, vid?: string, fulfillment?: ChosenFulfillment, allowOutOfStock?: boolean) => void
   updateCartQty: (idx: number, delta: number) => void
   removeCartLine: (idx: number) => void
   toggleCartEdit: (idx: number) => void
@@ -757,6 +763,7 @@ interface TindahanContextValue {
     place: string,
     time: string,
     dateIso?: string,
+    note?: string,
   ) => void
   confirmOrderPickup: (orderId: string, proofImgId?: string | null) => void
   cancelOrderRequest: (orderId: string) => void
@@ -844,7 +851,8 @@ interface TindahanContextValue {
   setModTab: (t: 'open' | 'done') => void
   decideFlag: (decision: 'approved' | 'removed', note: string) => void
   reopenFlag: () => void
-  adminSetUserStatus: (email: string, to: 'active' | 'suspended' | 'banned', reason: string) => boolean
+  adminSetUserStatus: (email: string, to: 'active' | 'suspended' | 'banned', reason: string, duration?: string) => boolean
+  refreshAdminData: () => Promise<void>
   adminRemoveListing: (lid: string, reason: string) => boolean
   adminRestoreListing: (lid: string) => boolean
   adminPauseListing: (lid: string, reason: string) => boolean
@@ -938,6 +946,7 @@ const TindahanContext = createContext<TindahanContextValue | null>(null)
 export function TindahanProvider({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const canModerate = user?.role === 'moderator' || user?.role === 'administrator'
+  const canTrade = user?.role !== 'moderator'
   const { blocked: storeBlocked } = useProfileSettings(user?.email || '')
   const [db, setDb] = useState<DatabaseSnapshot>(() => {
     loadImgs()
@@ -958,6 +967,23 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   })
   const [imgVersion, setImgVersion] = useState(0)
   const bumpImgVersion = useCallback(() => setImgVersion((v) => v + 1), [])
+
+  // OS-13: the BAU Office's fixed pickup window is public - any buyer reads it,
+  // so checkout shows the admin's window instead of a hardcoded guess.
+  const [storeSettings, setStoreSettings] = useState<ApiStoreSettings | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetchStoreSettings()
+      .then((settings) => { if (alive) setStoreSettings(settings) })
+      .catch(() => { if (alive) setStoreSettings(null) })
+    return () => { alive = false }
+  }, [])
+
+  /** The admin's BAU Office window when set, else the code default. */
+  const officialPickupWindow = useMemo(
+    () => pickupWindowLabel(storeSettings?.open_time ?? null, storeSettings?.close_time ?? null),
+    [storeSettings],
+  )
 
   /**
    * Tell the image store which photos are still in use, and let it clear the
@@ -991,12 +1017,13 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   const [hasSettledInitialFetch, setHasSettledInitialFetch] = useState<boolean>(false)
   // Guards against a double click posting the same new listing twice.
   const publishingRef = useRef(false)
+  // Guards against double-submitting the order request (two identical orders).
+  const submittingRef = useRef(false)
 
   /** Re-read the published catalogue and fold it into the snapshot. */
   const refreshListings = useCallback(async () => {
     try {
       const listings = await fetchListings()
-      if (listings.length === 0) return
       setDb((prev) => mergeApiCatalogue(prev, listings))
     } catch {
       /* backend offline: keep the snapshot that is already on screen */
@@ -1980,15 +2007,23 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         ...storeBlocked,
       ],
     )
-    const officialLive = db.official.filter((p) => !p.hidden)
+    const officialLive = db.official.filter(
+      (p) => !p.hidden && p.left > 0 && p.availability_status !== 'sold',
+    )
     const studentLive = db.userListings
       .filter((l) => l.state === 'live' && !l.paused && !l.modHold && !blocked.has(l.ownerEmail))
       .map((l) => l.product)
     // Belt and braces: the API feed only carries approved rows, but any row
     // that still remembers a moderation state other than 'approved' is not a
-    // marketplace item, whoever put it in the snapshot.
+    // marketplace item, whoever put it in the snapshot. Sold-out rows
+    // (availability_status 'sold', or no units left) are hidden here too so a
+    // listing that the backend has not yet re-filtered can never surface on
+    // the public feed or a seller's public shop profile.
     return [...officialLive, ...studentLive].filter(
-      (p) => !p.moderation || p.moderation === 'approved',
+      (p) =>
+        (!p.moderation || p.moderation === 'approved') &&
+        p.left > 0 &&
+        p.availability_status !== 'sold',
     )
   }, [db.accounts, db.official, db.userListings, storeBlocked])
 
@@ -2357,7 +2392,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   )
 
   const addToCart = useCallback(
-    (id: string, qty: number, vid = '', fulfillment?: ChosenFulfillment): boolean => {
+    (id: string, qty: number, vid = '', fulfillment?: ChosenFulfillment, allowOutOfStock = false): boolean => {
       if (!currentAccount) {
         const productRoute = window.location.hash.startsWith('#/product')
           ? `product?id=${id}`
@@ -2426,7 +2461,8 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       const ex = exIdx >= 0 ? currentAccount.cart[exIdx] : undefined
       const have = ex ? ex.qty : 0
       const stock = stockOf(p, cleanVid)
-      if (have + cleanQty > stock) {
+      const isOfficialOOS = Boolean(p && (p.off === true || p.cat === 'Official') && stock <= 0)
+      if (!(allowOutOfStock || isOfficialOOS) && have + cleanQty > stock) {
         toast(stock ? `Only ${stock} left.` : 'Sold out.')
         return false
       }
@@ -2450,17 +2486,23 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       } else {
         // New line: prepend at index 0
         const dateOpts = getPickupDates(p).options
-        const defaultDate = dateOpts[0]?.label || 'Today'
+        // Store the ISO date id (not the display label) so the chosen date
+        // survives across days and can be sent to the server as meetup_date.
+        const defaultDate = dateOpts[0]?.id || ''
         const sellerWins = getSellerTimeWindows(p)
         const newLine = {
           id,
           qty: cleanQty,
           vid: cleanVid,
           place: (p.when.split(',')[0] || (p.cat === 'Official' ? 'BAU Office' : PLACES[1])).trim(),
-          time: sellerWins[0] || (p.when.split(',')[1] || TIMES[1]).trim(),
+          // The store keeps its own window; the buyer only chooses the day.
+          time: p.cat === 'Official'
+            ? officialPickupWindow
+            : sellerWins[0] || (p.when.split(',')[1] || TIMES[1]).trim(),
           date: defaultDate,
           fulfillment: p.cat === 'Official' ? 'pickup' : chosenFulfillment,
           deliverySpot: '',
+          ...(isOfficialOOS ? { isOutOfStockReservation: true } : {}),
         }
         newCart = [newLine, ...currentAccount.cart]
       }
@@ -2489,12 +2531,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       playSuccess()
       return true
     },
-    [currentAccount, byId, allOnSale, baoOrderProblem, toast],
+    [currentAccount, byId, allOnSale, baoOrderProblem, officialPickupWindow, toast],
   )
 
   const reserveNow = useCallback(
-    (id: string, qty: number, vid = '', fulfillment?: ChosenFulfillment) => {
-      if (!addToCart(id, qty, vid, fulfillment)) return
+    (id: string, qty: number, vid = '', fulfillment?: ChosenFulfillment, allowOutOfStock = false) => {
+      if (!addToCart(id, qty, vid, fulfillment, allowOutOfStock)) return
       setCartStep(1)
       navigate('cart')
       toast('Reserved. Review your request next.')
@@ -2649,6 +2691,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   )
 
   const sendMeetupRequest = useCallback(() => {
+    if (submittingRef.current) return
     if (!currentAccount) return
     if (!cartAgree) {
       setCartErr('Please confirm that you understand how payment works.')
@@ -2720,6 +2763,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    submittingRef.current = true
     const commit = (refs?: {
       officialRef?: string
       bySeller?: Record<string, string>
@@ -2785,7 +2829,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           vlabel: x.c.vid && findVar(x.p, x.c.vid) ? vLineName(x.p, x.c.vid).replace(/^.*?\((.*)\)$/, '$1') : '',
           price: unitPrice(x.p, x.c.vid),
         }))
-        const dateLabel = f.c.date || 'Today'
+        const orderDateOpts = getPickupDates(f.p).options
+        const orderDateOpt =
+          orderDateOpts.find((o) => o.id === f.c.date || o.label === f.c.date)
+        const dateLabel = orderDateOpt?.label || f.c.date || 'Today'
         const allowedF = f.p.fulfillment || 'pickup'
         const chosenFulfillment: ChosenFulfillment =
           allowedF === 'delivery'
@@ -2940,6 +2987,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           })
         }
 
+        const hasOosReservation = isOfficial && items.some((x) => x.c.isOutOfStockReservation)
         const newTxn: TransactionRecord = {
           id: txnId,
           orderId: o.id,
@@ -2987,6 +3035,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
                 ],
               }
             : {}),
+          ...(hasOosReservation ? { isOutOfStockReservation: true } : {}),
         }
         next.txn.push(newTxn)
 
@@ -3179,7 +3228,11 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     const canPostOrders = Boolean(getToken()) && sellerGroups.size > 0
 
     if (!canPostOfficial && !canPostOrders) {
-      commit()
+      try {
+        commit()
+      } finally {
+        submittingRef.current = false
+      }
       return
     }
 
@@ -3217,6 +3270,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             })),
             fulfillment: items[0].p.fulfillment ?? 'pickup',
             meetupPlace: items[0].c.place || items[0].p.when,
+            meetupDate: items[0].c.date || null,
             meetupTime: items[0].c.time || '',
             note: (cartMsg || '').trim(),
             // No method is chosen at checkout: the record says the two sides
@@ -3279,6 +3333,8 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             : 'The request could not be sent. Please try again.'
         setCartErr(msg)
         toast(msg)
+      } finally {
+        submittingRef.current = false
       }
     })()
   }, [
@@ -3298,20 +3354,26 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
 
   // Buyer Order Actions
   const proposeOrderMeetup = useCallback(
-    (orderId: string, place: string, time: string, dateIso?: string) => {
+    (orderId: string, place: string, time: string, dateIso?: string, note?: string) => {
       if (!currentAccount) return
       const curOrd = currentAccount.orders.find((x) => x.id === orderId)
-      if (curOrd && (!curOrd.sellerEmail || baoIsOfficialOrder(curOrd, db.txn))) {
-        toast('Location and time window for Official RTU Store orders are managed by the administrators.')
+      const isOfficial = baoIsOfficialOrder(curOrd, db.txn)
+      // Non-official orders need a reachable seller to schedule with.
+      if (!isOfficial && !curOrd?.sellerEmail) {
+        toast('That seller is no longer available.')
         return
       }
+      // Official RTU Store orders keep the BAU Office place and window
+      // (8:00 AM to 5:00 PM); only the day moves.
+      const finalPlace = isOfficial ? OFFICIAL_PICKUP_PLACE : place
+      const finalTime = isOfficial ? OFFICIAL_PICKUP_WINDOW : time
       const dayLabel = dateIso
         ? new Date(dateIso + 'T00:00:00').toLocaleDateString('en-PH', {
             month: 'short',
             day: 'numeric',
           })
         : 'Today'
-      const when = `${place}, ${dayLabel} ${time}`
+      const when = `${finalPlace}, ${dayLabel} ${finalTime}`
       // The schedule lives on the server for a real order, so a change kept in
       // the snapshot alone came back on the next poll.
       if (
@@ -3319,9 +3381,10 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         /^ORD-\d{6}-\d{3}$/.test(orderId)
       ) {
         void rescheduleOrderApi(orderId, {
-          place,
-          time,
+          place: finalPlace,
+          time: finalTime,
           date: dateIso || null,
+          note,
         })
           .then(async () => {
             await refreshOrders()
@@ -7410,7 +7473,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
   }, [currentAccount, isStaffUser, db.flags, db.userListings, modTab, selectedFlagId, toast])
 
   const adminSetUserStatus = useCallback(
-    (email: string, to: 'active' | 'suspended' | 'banned', reason: string): boolean => {
+    (
+      email: string,
+      to: 'active' | 'suspended' | 'banned',
+      reason: string,
+      duration?: string
+    ): boolean => {
       if (!currentAccount || !isStaffUser) {
         toast('Only RTU staff can do that.')
         return false
@@ -7431,7 +7499,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       }
       const apiId = target.apiUserId
       if (apiId !== undefined) {
-        void setUserStatusApi(apiId, to, cleanReason)
+        void setUserStatusApi(apiId, to, cleanReason, duration)
           .then(async () => {
             await refreshAdminData()
             toast(
@@ -7467,6 +7535,15 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             at: now,
             link: null,
           })
+        } else if (to === 'suspended' && duration && duration !== 'indefinite') {
+          const deltaMap: Record<string, number> = {
+            '24h': 24 * 60 * 60 * 1000,
+            '3d': 3 * 24 * 60 * 60 * 1000,
+            '7d': 7 * 24 * 60 * 60 * 1000,
+            '14d': 14 * 24 * 60 * 60 * 1000,
+            '30d': 30 * 24 * 60 * 60 * 1000,
+          }
+          t.suspendedUntil = new Date(Date.now() + (deltaMap[duration] ?? 7 * 24 * 60 * 60 * 1000)).toISOString()
         }
         next.audit.push({
           id: 'au' + uid(),
@@ -9523,6 +9600,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       try {
         await transitionApiOrder(reference, status)
         await refreshOrders()
+        // A sale can move a listing to "sold" (last unit gone) or put stock
+        // back (decline/cancel). Refresh the public catalogue and the seller's
+        // own table immediately so a sold-out listing leaves buyer-facing
+        // feeds on the spot instead of lingering until the next reload.
+        await refreshListings()
+        await refreshMyListings()
         // Say it the way the screen says it: "ready" alone reads like an error.
         const said: Record<string, string> = {
           accepted: 'accepted',
@@ -9572,6 +9655,7 @@ const value = useMemo<TindahanContextValue>(
       isStaffUser,
       isAdminUser,
       canModerate,
+      canTrade,
       storageOk,
       storageKb,
       listingsLoading,
@@ -9713,6 +9797,7 @@ const value = useMemo<TindahanContextValue>(
       decideFlag,
       reopenFlag,
       adminSetUserStatus,
+      refreshAdminData,
       adminRemoveListing,
       adminRestoreListing,
       adminPauseListing,
@@ -9750,6 +9835,8 @@ const value = useMemo<TindahanContextValue>(
       baoSaveDailyReconciliation,
       baoSaveEmailSettings,
       baoExportPreparedEmailsJson,
+      storeSettings,
+      officialPickupWindow,
     }),
     [
       db,
@@ -9768,6 +9855,7 @@ const value = useMemo<TindahanContextValue>(
       currentAccount,
       isStaffUser,
       canModerate,
+      canTrade,
       storageOk,
       storageKb,
       toastMsg,
@@ -9911,6 +9999,8 @@ const value = useMemo<TindahanContextValue>(
       baoSaveDailyReconciliation,
       baoSaveEmailSettings,
       baoExportPreparedEmailsJson,
+      storeSettings,
+      officialPickupWindow,
     ],
   )
 

@@ -34,6 +34,7 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
     currentAccount,
     isStaffUser,
     canModerate,
+    canTrade,
     cartCount,
     unreadMessagesCount,
     browseState,
@@ -262,6 +263,8 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
             )}
           </div>
 
+          {/* Cart is a buy/sell feature: hidden for Moderator accounts. */}
+          {canTrade && (
           <Link
             to="cart"
             className="iconbtn"
@@ -275,6 +278,7 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
             <Icon name="cart" />
             {cartCount > 0 && <span className="dot">{cartCount}</span>}
           </Link>
+          )}
         </div>
 
         <div className="rel" onClick={(e) => e.stopPropagation()}>
@@ -314,12 +318,17 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
               <Link to="profile" className="mi" role="menuitem" onClick={() => setOpen('')}>
                 <Icon name="user" /> My profile
               </Link>
-              <Link to="orders" className="mi" role="menuitem" onClick={() => setOpen('')}>
-                <Icon name="order" /> My orders
-              </Link>
-              <Link to="shop" className="mi" role="menuitem" onClick={() => setOpen('')}>
-                <Icon name="shop" /> {isStaffUser ? 'Admin | RTU Shop' : 'My shop'}
-              </Link>
+              {/* Orders and shop are buy/sell features: hidden for Moderators. */}
+              {canTrade && (
+                <>
+                  <Link to="orders" className="mi" role="menuitem" onClick={() => setOpen('')}>
+                    <Icon name="order" /> My orders
+                  </Link>
+                  <Link to="shop" className="mi" role="menuitem" onClick={() => setOpen('')}>
+                    <Icon name="shop" /> {isStaffUser ? 'Admin | RTU Shop' : 'My shop'}
+                  </Link>
+                </>
+              )}
               <Link to="favorites" className="mi" role="menuitem" onClick={() => setOpen('')}>
                 <Icon name="heart" /> Favorites ({currentAccount?.favs.length || 0})
               </Link>

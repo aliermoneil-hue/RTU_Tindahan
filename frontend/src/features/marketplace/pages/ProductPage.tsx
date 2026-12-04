@@ -41,13 +41,16 @@ export function ProductPage() {
     toggleFav,
     toggleSellerFav,
     addToCart,
+    canTrade,
+    officialPickupWindow,
     reserveNow,
     confirmDeleteReview,
     publishHeldReview,
     openModal,
     openSellerConversation,
     toast,
-  } = useTindahan()
+    confirmDlg,
+} = useTindahan()
   const urlId = params.get('id')
   const pid = urlId || selectedProductId
   const p = pid ? byId(pid) : undefined
@@ -238,6 +241,8 @@ export function ProductPage() {
   const unitPr =
     chosenVar && chosenVar.price != null ? chosenVar.price : p.price
   const availStock = hasVariations ? (chosenVar ? chosenVar.qty : p.left) : p.left
+  const isOfficialStore = Boolean(p && (p.off === true || p.cat === 'Official' || sk === 'school'))
+  const isOutOfStock = availStock < 1
   const inCartLine = currentAccount?.cart.find(
     (c) => c.id === p.id && (c.vid || '') === (chosenVar ? chosenVar.id : ''),
   )
@@ -281,6 +286,55 @@ export function ProductPage() {
       : sellerFulfillment === 'pickup'
         ? 'pickup'
         : chosenFulfillment
+
+  const handleReserveAction = (asReservation: boolean) => {
+    if (sellerFulfillment === 'none') {
+      toast('This listing does not have an active fulfillment method.')
+      return
+    }
+    if (hasVariations && !chosenVar) {
+      setVariationWarned(true)
+      return
+    }
+    const vid = ensureVariationPicked()
+    if (vid === null) return
+
+    // Official RTU Store out-of-stock disclaimer: keep the button enabled for
+    // official store items with 0 stock, but require explicit confirmation
+    // before creating the reservation.
+    if (isOfficialStore && isOutOfStock) {
+      confirmDlg({
+        title: 'Out of Stock — BAU Restock Notice',
+        msg: 'This Official RTU Store item currently has 0 stock on hand. You may still place a reservation, but please note that you will need to wait for the next BAU restocking before pickup can be scheduled. Do you want to continue?',
+        yes: 'Proceed with reservation',
+        no: 'Cancel',
+        run: () => {
+          if (asReservation) {
+            reserveNow(p.id, qty, vid, activeFulfillmentChoice, true)
+          } else if (addToCart(p.id, qty, vid, activeFulfillmentChoice, true)) {
+            toast(
+              `${qty} added to your request cart (${
+                activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'
+              }).`,
+            )
+            setQty(1)
+          }
+        },
+      })
+      return
+    }
+
+    if (asReservation) {
+      reserveNow(p.id, qty, vid, activeFulfillmentChoice)
+    } else if (addToCart(p.id, qty, vid, activeFulfillmentChoice)) {
+      toast(
+        `${qty} added to your request cart (${
+          activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'
+        }).`,
+      )
+      setQty(1)
+    }
+  }
 
   return (
     <>
@@ -495,7 +549,7 @@ export function ProductPage() {
                       <span className="info-list-value">
                         {activeFulfillmentChoice === 'delivery'
                           ? win || 'Delivery window'
-                          : win || '12:00 to 1:00 PM'}
+                          : win || officialPickupWindow}
                       </span>
                     </div>
                   </div>
@@ -522,7 +576,7 @@ export function ProductPage() {
                           {activeFulfillmentChoice === 'delivery' ? 'DELIVERY WINDOW' : 'PICKUP WINDOW'}
                         </span>
                         <br />
-                        <b className="small">{win || '12:00 to 1:00 PM'}</b>
+                        <b className="small">{win || officialPickupWindow}</b>
                       </div>
                     </div>
                   </div>
@@ -701,57 +755,38 @@ export function ProductPage() {
             </div>
 
             <div className="cta-row">
-              <button
-                type="button"
-                className="btn ghost grow"
-                disabled={availStock < 1 || sellerFulfillment === 'none' || notApproved}
-                onClick={() => {
-                  if (sellerFulfillment === 'none') {
-                    toast('This listing does not have an active fulfillment method.')
-                    return
-                  }
-                  if (hasVariations && !chosenVar) {
-                    setVariationWarned(true)
-                    return
-                  }
-                  const vid = ensureVariationPicked()
-                  if (vid === null) return
-                  if (addToCart(p.id, qty, vid, activeFulfillmentChoice)) {
-                    toast(
-                      `${qty} added to your request cart (${
-                        activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'
-                      }).`,
-                    )
-                    setQty(1)
-                  }
-                }}
-              >
-                <Icon name="cart" size="sm" />
-                {inCartLine ? `In cart (${inCartLine.qty})` : 'Add to request cart'}
-              </button>
-              <button
-                type="button"
-                className="btn yellow grow"
-                disabled={availStock < 1 || sellerFulfillment === 'none' || notApproved}
-                onClick={() => {
-                  if (sellerFulfillment === 'none') {
-                    toast('This listing does not have an active fulfillment method.')
-                    return
-                  }
-                  if (hasVariations && !chosenVar) {
-                    setVariationWarned(true)
-                    return
-                  }
-                  const vid = ensureVariationPicked()
-                  if (vid === null) return
-                  reserveNow(p.id, qty, vid, activeFulfillmentChoice)
-                }}
-              >
-                {svc
-                  ? `Request service (${activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'})`
-                  : `Reserve for ${activeFulfillmentChoice === 'delivery' ? 'delivery' : 'pickup'}`}{' '}
-                · {peso(unitPr * qty)}
-              </button>
+              {canTrade ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn ghost grow"
+                    disabled={(!isOfficialStore && availStock < 1) || sellerFulfillment === 'none' || notApproved}
+                    onClick={() => handleReserveAction(false)}
+                  >
+                    <Icon name="cart" size="sm" />
+                    {inCartLine ? `In cart (${inCartLine.qty})` : 'Add to request cart'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn yellow grow"
+                    disabled={(!isOfficialStore && availStock < 1) || sellerFulfillment === 'none' || notApproved}
+                    onClick={() => handleReserveAction(true)}
+                  >
+                    {svc
+                      ? `Request service (${activeFulfillmentChoice === 'delivery' ? 'Delivery' : 'Pickup'})`
+                      : `Reserve for ${activeFulfillmentChoice === 'delivery' ? 'delivery' : 'pickup'}`}{' '}
+                    · {peso(unitPr * qty)}
+                  </button>
+                </>
+              ) : (
+                <span
+                  className="pill gray"
+                  style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}
+                  title="Buying and selling are disabled for Moderator accounts."
+                >
+                  <Icon name="shield" size="sm" /> Moderator view — trade disabled
+                </span>
+              )}
             </div>
 
             {hasVariations && !chosenVar && variationWarned && (

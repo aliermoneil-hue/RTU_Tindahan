@@ -41,6 +41,9 @@ export function ModerationPage() {
 
   const REJECT_REASONS = ['Unclear photos', 'Prohibited item', 'Wrong category', 'Price issue', 'Other']
 
+  // Status filter within the Decided tab: all | approved | rejected
+  const [modStatus, setModStatus] = useState<'all' | 'approved' | 'rejected'>('all')
+
   useEffect(() => {
     if (typeof window === 'undefined') return
     const media = window.matchMedia('(max-width: 1000px)')
@@ -102,7 +105,28 @@ export function ModerationPage() {
         !doneApiRows.some((a) => a.title === x.title && a.seller === x.seller),
     ),
   ]
-  const list = modTab === 'open' ? openFlags : doneFlags
+  const doneByStatus =
+    modStatus === 'all'
+      ? doneFlags
+      : doneFlags.filter((x) => (modStatus === 'approved' ? x.state === 'approved' : x.state === 'removed'))
+  const list = modTab === 'open' ? openFlags : doneByStatus
+
+  // Switch tab/status like the tab buttons do, then select the first listing
+  // of the target list so the review panel has something to show.
+  const goTo = (tab: 'open' | 'done', status: 'all' | 'approved' | 'rejected' = 'all') => {
+    setModTab(tab)
+    setModStatus(status)
+    const targetList =
+      tab === 'open'
+        ? openFlags
+        : doneFlags.filter((x) =>
+            status === 'all' ? true : status === 'approved' ? x.state === 'approved' : x.state === 'removed',
+          )
+    setSelectedFlagId(targetList[0]?.id || null)
+    setModNote('')
+    setMobileSheetOpen(false)
+  }
+
   const f = list.find((x) => x.id === selectedFlagId) || list[0]
   const apiSlug =
     f && String(f.id).startsWith('api-flag:') ? String(f.id).slice('api-flag:'.length) : ''
@@ -557,13 +581,6 @@ export function ModerationPage() {
     )
   }
 
-  const stats: [string, number][] = [
-    ['Waiting for approval', openFlags.length],
-    ['Approved', doneFlags.filter((x) => x.state === 'approved').length],
-    ['Rejected', doneFlags.filter((x) => x.state === 'removed').length],
-    ['Members', db.accounts.filter((a) => a.role !== 'moderator').length],
-  ]
-
   const labelFor = (x: (typeof db.flags)[number]) =>
     x.state === 'open'
       ? x.pri
@@ -596,13 +613,44 @@ export function ModerationPage() {
       </div>
 
       <div className="mod-stats">
-        {stats.map((x) => (
-          <div key={x[0]} className="card flat stack" style={{ gap: 2 }}>
-            <span className="small muted">{x[0]}</span>
+        {[
+          {
+            label: 'Waiting for approval',
+            count: openFlags.length,
+            on: modTab === 'open',
+            onClick: () => goTo('open'),
+          },
+          {
+            label: 'Approved',
+            count: doneFlags.filter((x) => x.state === 'approved').length,
+            on: modTab === 'done' && modStatus === 'approved',
+            onClick: () => goTo('done', 'approved'),
+          },
+          {
+            label: 'Rejected',
+            count: doneFlags.filter((x) => x.state === 'removed').length,
+            on: modTab === 'done' && modStatus === 'rejected',
+            onClick: () => goTo('done', 'rejected'),
+          },
+          {
+            label: 'Members',
+            count: db.accounts.filter((a) => a.role !== 'moderator').length,
+            on: false,
+            onClick: () => navigate('users'),
+          },
+        ].map((s) => (
+          <button
+            key={s.label}
+            type="button"
+            className={`card flat stack mod-stat ${s.on ? 'on' : ''}`.trim()}
+            style={{ gap: 2 }}
+            onClick={s.onClick}
+          >
+            <span className="small muted">{s.label}</span>
             <b className="tnum" style={{ fontSize: 24 }}>
-              {x[1]}
+              {s.count}
             </b>
-          </div>
+          </button>
         ))}
       </div>
 

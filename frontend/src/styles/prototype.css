@@ -435,17 +435,22 @@
   font-size: 11px;
 }
 
+/* The frame behind a product photo is theme-aware on purpose: adjusted
+   crops are stored with their letterbox padding transparent (WebP alpha),
+   so the padding takes the frame's color — white in light mode, black in
+   dark — instead of a baked-in shade that is wrong in one theme. */
 .photo {
   position: relative;
   border-radius: 0;
   overflow: hidden;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: var(--soft);
+  background: #ffffff;
   color: rgba(255, 255, 255, 0.92);
 }
 :root[data-theme='dark'] .photo {
   filter: none;
+  background: #000000;
 }
 .photo.cart-photo {
   width: 68px;
@@ -467,7 +472,10 @@
   stroke-linejoin: round;
 }
 .photo {
-  background-color: var(--soft);
+  background-color: #ffffff;
+}
+:root[data-theme='dark'] .photo {
+  background-color: #000000;
 }
 .photo .pimg {
   position: absolute;
@@ -669,17 +677,25 @@
 .t-uni { background: linear-gradient(135deg, #d9d2c1, #8f8668); }
 .t-merch { background: linear-gradient(135deg, #d7b377, #8c6a2c); }
 .photo.has-img {
-  background: var(--soft);
+  background: #ffffff;
+}
+:root[data-theme='dark'] .photo.has-img {
+  background: #000000;
 }
 
+/* Listing preview gallery: same theme-aware frame as the cards, because the
+   main photo is contained (letterboxing shows the frame around it). */
 .gal-main {
-  background: var(--soft);
+  background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;
   aspect-ratio: 4 / 3;
   display: grid;
   place-items: center;
+}
+:root[data-theme='dark'] .gal-main {
+  background: #000000;
 }
 .gal-img {
   width: 100%;
@@ -705,8 +721,11 @@
   border: 2px solid transparent;
   border-radius: 10px;
   overflow: hidden;
-  background: var(--soft);
+  background: #ffffff;
   cursor: pointer;
+}
+:root[data-theme='dark'] .gal-th {
+  background: #000000;
 }
 .gal-th.on {
   border-color: var(--yellow);

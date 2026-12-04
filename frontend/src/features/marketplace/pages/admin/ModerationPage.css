@@ -13,6 +13,29 @@
     gap: 10px;
   }
 }
+
+/* Clickable summary KPI cards - mirror Store orders .bao-stat */
+.mod-stat {
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.mod-stat:hover {
+  border-color: var(--blue);
+  transform: translateY(-1px);
+}
+.mod-stat.on {
+  border-color: var(--blue);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+:root[data-theme='dark'] .mod-stat:hover {
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .mod-stat.on {
+  border-color: var(--yellow);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--yellow);
+}
 .mod-two {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);

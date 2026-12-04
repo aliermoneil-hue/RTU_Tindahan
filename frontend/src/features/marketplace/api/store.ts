@@ -67,6 +67,7 @@ export interface ApiTicket {
   status: string
   status_display: string
   pickup_date: string | null
+  time_window: string
   claim_notes: string
   cancelled_reason: string
   items: ApiTicketLine[]
@@ -113,6 +114,11 @@ export interface ApiStoreSettings {
   ordering_window_enabled: boolean
   ordering_window_start: string | null
   ordering_window_end: string | null
+  /** OS-13: the BAU Office fixed pickup window, e.g. '08:00' / '17:00'. */
+  open_time: string | null
+  close_time: string | null
+  /** Ready-made label, e.g. '8:00 AM to 5:00 PM'; null when unset on the server. */
+  pickup_window: string | null
   allow_cancel_from: string[]
   /** EM-04: where a low stock message goes; empty means it is Skipped. */
   low_stock_emails: string[]
@@ -345,6 +351,11 @@ export function toTransactionRecord(
     type: 'official',
     kind: 'product',
     lines,
+    // OS-13: the ticket carries the BAU Office window that was in force when
+    // the request was placed, so Transactions show when pickup happens.
+    meetup: dto.time_window
+      ? `Official RTU Store · ${dto.time_window}`
+      : 'Official RTU Store',
     summary: lines.map((line) => `${line.qty} × ${line.name}`).join(', '),
     qty,
     total: Number(dto.total_amount),
@@ -354,7 +365,6 @@ export function toTransactionRecord(
     sellerEmail: null,
     sellerName: 'Official RTU Store',
     sellerSid: '',
-    meetup: 'Official RTU Store',
     created: dto.created_at,
     updated: dto.updated_at,
     status: BAO_LEGACY[status],
@@ -564,7 +574,9 @@ export function mergeApiTickets<
             total: Number(dto.total_amount),
             ...stamp(dto),
             seller: 'Official RTU Store',
-            when: 'Official RTU Store',
+            when: dto.time_window
+              ? `Official RTU Store · ${dto.time_window}`
+              : 'Official RTU Store',
             tone: product?.tone || 't-yellow',
             icon: product?.icon || 'bag',
             buyerEmail: account.email,

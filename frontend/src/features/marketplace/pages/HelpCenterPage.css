@@ -10,7 +10,7 @@
 
 /* Clean Navy/Blue Search Hero */
 .hc-hero {
-  background: linear-gradient(135deg, var(--navy) 0%, #123163 65%, var(--blue) 100%);
+  background: var(--navy);
   color: #fff;
   border-radius: 14px;
   padding: 26px 28px;

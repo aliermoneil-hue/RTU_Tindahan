@@ -22,6 +22,7 @@ export function BrowsePage() {
     browseState,
     setBrowseState,
     clearBrowseFilters,
+    canTrade,
     sellerKind,
     sortProducts,
     listingsLoading,
@@ -944,7 +945,7 @@ export function BrowsePage() {
                 >
                   Clear all filters
                 </button>
-              ) : (
+              ) : canTrade && (
                 <button
                   type="button"
                   className="btn yellow"

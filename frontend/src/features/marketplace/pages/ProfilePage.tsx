@@ -59,15 +59,6 @@ export function ProfilePage() {
             </span>
             <span className="tiny muted">From the RTU Office of Student Affairs</span>
           </div>
-          {ann.length > 0 && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => openModal({ kind: 'archive' })}
-            >
-              View archive
-            </button>
-          )}
         </div>
 
         {ann.length ? (
@@ -90,7 +81,7 @@ export function ProfilePage() {
                   FEATURED · {ann[0].d}
                 </span>
                 <h3 style={{ marginTop: 2 }}>{ann[0].t}</h3>
-                <p className="small" style={{ opacity: 0.85, marginTop: 4 }}>
+                <p className="small whitespace-pre-line break-words" style={{ opacity: 0.85, marginTop: 4 }}>
                   {ann[0].b}
                 </p>
               </div>
@@ -115,7 +106,7 @@ export function ProfilePage() {
                   >
                     <span className="tiny muted">Office of Student Affairs · {a.d}</span>
                     <b>{a.t}</b>
-                    <span className="small muted">{a.b}</span>
+                    <span className="small muted whitespace-pre-line break-words">{a.b}</span>
                   </button>
                 ))}
               </div>

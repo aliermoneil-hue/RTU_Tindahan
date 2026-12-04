@@ -77,6 +77,12 @@ export interface PrototypeProduct {
    * never be treated as a live listing.
    */
   moderation?: string
+  /**
+   * The backend's availability flag, set only for products that came from the
+   * catalogue API. A 'sold' row must never be treated as live, even while its
+   * moderation state is still 'approved'.
+   */
+  availability_status?: string
 }
 
 export interface UserListingRecord {
@@ -167,6 +173,8 @@ export interface CartLine {
   edit?: boolean
   editing?: boolean
   selected?: boolean
+  /** Set when an Official RTU Store item with 0 stock is reserved through the BAU restock disclaimer. */
+  isOutOfStockReservation?: boolean
 }
 
 export interface NotificationLink {
@@ -219,6 +227,7 @@ export interface PrototypeAccount {
   statusNote?: string
   statusBy?: string
   statusAt?: string
+  suspendedUntil?: string
   base: number
   orders: OrderRecord[]
   cart: CartLine[]
@@ -492,6 +501,8 @@ export interface TransactionRecord {
   staff?: string
   staffEmail?: string
   bhist?: BaoStatusHistoryItem[]
+  /** BAO-only: set when an Official RTU Store item with 0 stock was reserved through the BAU restock disclaimer. */
+  isOutOfStockReservation?: boolean
   proofPhoto?: string | null
   proofBy?: string | null
   proofRole?: 'buyer' | 'seller'

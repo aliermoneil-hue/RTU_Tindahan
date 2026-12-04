@@ -491,3 +491,35 @@
 #recon-table input.input {
   margin: 0;
 }
+
+/* Clickable stock summary KPI cards */
+.inv-summary .bao-stat {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.inv-summary .bao-stat:hover {
+  border-color: var(--blue);
+  transform: translateY(-1px);
+}
+.inv-summary .bao-stat.on {
+  border-color: var(--blue);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.inv-summary .bao-stat.on:hover {
+  border-color: var(--blue);
+  transform: translateY(-1px);
+}
+:root[data-theme='dark'] .inv-summary .bao-stat:hover {
+  border-color: var(--yellow);
+}
+:root[data-theme='dark'] .inv-summary .bao-stat.on {
+  border-color: var(--yellow);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--yellow);
+}
+:root[data-theme='dark'] .inv-summary .bao-stat.on:hover {
+  border-color: var(--yellow);
+  transform: translateY(-1px);
+}

@@ -156,13 +156,18 @@ export async function transitionOrder(
 /** Either party proposes a new meetup place, day and window. */
 export async function rescheduleOrder(
   reference: string,
-  plan: { place: string; date: string | null; time: string },
+  plan: { place: string; date: string | null; time: string; note?: string },
 ): Promise<ApiOrder> {
   return apiFetch<ApiOrder>(
     `/orders/${encodeURIComponent(reference)}/reschedule/`,
     {
-      method: 'POST',
-      body: { place: plan.place, date: plan.date, time_window: plan.time },
+      method: 'PATCH',
+      body: {
+        pickup_place: plan.place,
+        pickup_date: plan.date,
+        pickup_time: plan.time,
+        ...(plan.note ? { note: plan.note } : {}),
+      },
     },
   )
 }

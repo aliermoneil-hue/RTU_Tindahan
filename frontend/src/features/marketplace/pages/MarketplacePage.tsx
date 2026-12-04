@@ -19,6 +19,7 @@ export function MarketplacePage() {
     browseFor,
     setDraft,
     setListStep,
+    canTrade,
     listingsLoading,
   } = useTindahan()
 
@@ -314,11 +315,15 @@ export function MarketplacePage() {
         items={latest}
         viewMoreLabel="View more"
         onViewMore={() => browseFor({ sortBy: 'Newest' })}
-        onEmptyAction={() => {
-          setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
-          setListStep(1)
-          navigate('create')
-        }}
+        onEmptyAction={
+          canTrade
+            ? () => {
+                setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
+                setListStep(1)
+                navigate('create')
+              }
+            : undefined
+        }
         emptyActionLabel="Sell an item"
         emptyTitle="No listings yet"
         emptySubtitle="Be the first to post something for the Pasig campus."
@@ -342,11 +347,15 @@ export function MarketplacePage() {
         items={svcs}
         viewMoreLabel="View more"
         onViewMore={() => browseFor({ cats: [SERVICES_CAT] })}
-        onEmptyAction={() => {
-          setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'service' }))
-          setListStep(1)
-          navigate('create')
-        }}
+        onEmptyAction={
+          canTrade
+            ? () => {
+                setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'service' }))
+                setListStep(1)
+                navigate('create')
+              }
+            : undefined
+        }
         emptyActionLabel="Offer a service"
         emptyTitle="No services offered yet"
         emptySubtitle="Students can offer printing, tutoring, rentals and more from Sell an item."

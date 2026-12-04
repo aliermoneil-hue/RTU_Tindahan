@@ -84,9 +84,32 @@ export const TIMES = [
  * The Official RTU Store hands over at the BAU Office window and nothing else,
  * so buyers pick the day only. Kept in one place so every official surface —
  * product page, cart summary, checkout — names the same window.
+ *
+ * The admin may retime the store in Django (`StoreSetting.open_time /
+ * close_time`, exposed via `/api/v1/store/settings/`); components read it
+ * through `pickupWindowLabel()` and fall back to this constant when unset.
  */
 export const OFFICIAL_PICKUP_PLACE = 'BAU Office'
-export const OFFICIAL_PICKUP_WINDOW = '12:00 to 1:00 PM'
+export const OFFICIAL_PICKUP_WINDOW = '8:00 AM to 5:00 PM'
+
+/** '08:00' or '08:00:00' (what DRF sends for a time) -> minutes since midnight. */
+export function hhmmToMin(t?: string | null): number | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''))
+  if (!m || +m[1] > 23 || +m[2] > 59) return null
+  return +m[1] * 60 + +m[2]
+}
+
+/**
+ * OS-13: the BAU Office pickup window label from the admin's store settings,
+ * e.g. '8:00 AM to 5:00 PM'. Falls back to the code default when the admin
+ * has not set both times.
+ */
+export function pickupWindowLabel(open?: string | null, close?: string | null): string {
+  const s = hhmmToMin(open)
+  const e = hhmmToMin(close)
+  if (s == null || e == null) return OFFICIAL_PICKUP_WINDOW
+  return fmt12(s) + ' to ' + fmt12(e)
+}
 
 export const SVC_TYPES: Record<string, [string, IconName]> = {
   Printing: ['t-print', 'print'],

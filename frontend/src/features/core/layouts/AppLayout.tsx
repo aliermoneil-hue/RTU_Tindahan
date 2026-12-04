@@ -148,7 +148,7 @@ export function AppLayout({ user, activePath, children }: AppLayoutProps) {
             <Banderitas className="page-banderitas-right" opacity={0.75} surface="light" variant="corner-right" />
             <div className="page-content-shell">{children}</div>
           </main>
-          <SiteFooter variant="member" />
+          <SiteFooter variant="member" canTrade={user.role !== 'moderator'} />
         </div>
       </div>
       <GlobalOverlays />

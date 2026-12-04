@@ -282,8 +282,11 @@ function ImageAdjustModal({ imgId, onClose, onSave }: CropModalProps) {
       return
     }
 
-    // Leave uncovered space transparent (no solid white fill) so it blends
-    // with the card background in Light Mode or Dark Mode.
+    // Leave uncovered space transparent (no solid fill): the export is stored
+    // as WebP with its alpha intact, and the theme-aware card frame behind it
+    // paints the padding — white in Light Mode, black in Dark Mode. Flattening
+    // here would bake one shade into the pixels (and an RGB flatten turns
+    // transparent padding black on the server).
     ctx.save()
     ctx.translate(OUT_W / 2 + safePan.x * scaleFactor, OUT_H / 2 + safePan.y * scaleFactor)
     ctx.rotate((rotation * Math.PI) / 180)

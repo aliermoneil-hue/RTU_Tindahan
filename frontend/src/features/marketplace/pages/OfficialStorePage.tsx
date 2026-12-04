@@ -15,6 +15,7 @@ export function OfficialStorePage() {
     db,
     currentAccount,
     isStaffUser,
+    canTrade,
     allOnSale,
     sellerKind,
     toggleSellerFav,
@@ -224,7 +225,7 @@ export function OfficialStorePage() {
               ? 'Choose another tab above.'
               : 'RTU staff publish uniforms, manuals and merchandise from Sell an item and manage them in Admin | RTU Shop.'}
           </p>
-          {isStaffUser && (
+          {isStaffUser && canTrade && (
             <div className="row wrap" style={{ justifyContent: 'center', gap: 8 }}>
               <button
                 type="button"

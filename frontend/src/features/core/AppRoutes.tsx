@@ -305,12 +305,18 @@ export function AppRoutes() {
     path === 'privacy' ||
     path === 'appeal'
 
+  const TRADE_PATHS = new Set(['create', 'list', 'shop', 'seller', 'orders', 'confirm', 'cart'])
+
   const redirectTo =
     !authLoading &&
     (user
       ? path === 'login' || path === 'register' || path === 'verify' || path === 'forgot-password'
         ? peekAfterLogin() ?? 'marketplace'
-        : null
+        : // Moderators cannot buy or sell: send them to the moderation queue
+          // if they land on a sell/orders/cart route.
+          user.role === 'moderator' && TRADE_PATHS.has(activePage)
+          ? 'moderation'
+          : null
       : !isPublicPath
         ? 'login'
         : null)

@@ -145,3 +145,12 @@
 .select-dropdown-check {
   flex-shrink: 0;
 }
+
+/* Free-text input shown when "__other__" is selected (otherMode). */
+.select-dropdown-other-wrap {
+  margin-top: 6px;
+}
+.select-dropdown-other-wrap .input {
+  width: 100%;
+  min-width: 175px;
+}

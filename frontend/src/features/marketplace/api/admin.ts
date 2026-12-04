@@ -26,6 +26,7 @@ export interface ApiAdminUser {
   college_code: string | null
   year_level: number | null
   status: 'active' | 'suspended' | 'banned'
+  suspended_until: string | null
   status_note: string
   status_changed_at: string | null
   status_changed_by_name: string | null
@@ -81,10 +82,11 @@ export function setUserStatus(
   id: number,
   status: 'active' | 'suspended' | 'banned',
   note: string,
+  duration?: string,
 ): Promise<ApiAdminUser> {
   return apiFetch<ApiAdminUser>(`/admin/users/${id}/status/`, {
     method: 'POST',
-    body: { status, note },
+    body: { status, note, duration },
   })
 }
 
@@ -109,6 +111,7 @@ export function accountFromAdminUser(row: ApiAdminUser): PrototypeAccount {
     statusNote: row.status_note || undefined,
     statusBy: row.status_changed_by_name ?? undefined,
     statusAt: row.status_changed_at ?? undefined,
+    suspendedUntil: row.suspended_until ?? undefined,
     apiUserId: row.id,
     adminListingCount: row.listing_count,
     adminOrderCount: row.order_count,

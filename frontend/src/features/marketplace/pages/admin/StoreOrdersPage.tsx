@@ -17,8 +17,9 @@ import {
   baoStatusOf,
   baoUnit,
 } from '../../baoHelpers'
-import { hasVars, peso, stamp, stockOf, unitPrice, vLineName, varLabel } from '../../constants'
+import { hasVars, OFFICIAL_PICKUP_PLACE, OFFICIAL_PICKUP_WINDOW, peso, stamp, stockOf, unitPrice, vLineName, varLabel } from '../../constants'
 import { useTindahan } from '../../context/TindahanContext'
+import { rescheduleOrder } from '../../api/orders'
 import type { BaoStatus, TransactionRecord } from '../../types'
 import './StoreOrdersPage.css'
 
@@ -53,6 +54,7 @@ export function StoreOrdersPage() {
     openModal,
     openThreadWith,
     toast,
+    refreshOrders,
   } = useTindahan()
 
   // Ticket list additional filters
@@ -62,7 +64,31 @@ export function StoreOrdersPage() {
   const [toFilter, setToFilter] = useState('')
   const [pickFilter, setPickFilter] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [rescheduleTxnId, setRescheduleTxnId] = useState<string | null>(null)
+  const [rescheduleDate, setRescheduleDate] = useState('')
+  const [rescheduleNote, setRescheduleNote] = useState('')
   const filtersAnchorRef = useRef<HTMLDivElement>(null)
+
+  const handleRescheduleSave = async () => {
+    const t = officialTxns.find((x) => x.id === rescheduleTxnId)
+    if (!t) {
+      setRescheduleTxnId(null)
+      return
+    }
+    try {
+      await rescheduleOrder(ticketRef(t), {
+        place: OFFICIAL_PICKUP_PLACE,
+        date: rescheduleDate || null,
+        time: OFFICIAL_PICKUP_WINDOW,
+        note: rescheduleNote || undefined,
+      })
+      setRescheduleTxnId(null)
+      await refreshOrders()
+      toast('Pickup date updated.')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not reschedule pickup.')
+    }
+  }
 
   // Admin Store orders row actions overflow menu (one row open at a time)
   const actionsAnchorEl = useRef<HTMLButtonElement | null>(null)
@@ -770,6 +796,56 @@ export function StoreOrdersPage() {
             </div>
           </div>
 
+          {rescheduleTxnId && (
+            <div className="card stack" style={{ marginBottom: 10 }}>
+              <b className="small">Reschedule pickup</b>
+              <div className="grid2">
+                <div className="field">
+                  <label htmlFor="asd">Date</label>
+                  <input
+                    className="input"
+                    id="asd"
+                    type="date"
+                    min={todayIso()}
+                    value={rescheduleDate}
+                    onChange={(e) => setRescheduleDate(e.target.value || todayIso())}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="ast">Time window</label>
+                  <span className="input" style={{ display: 'block', padding: 6, border: '1px solid var(--line)', borderRadius: 6 }}>
+                    {OFFICIAL_PICKUP_WINDOW}
+                  </span>
+                </div>
+              </div>
+              <div className="grid2">
+                <div className="field">
+                  <label htmlFor="asp">Location</label>
+                  <span className="input" style={{ display: 'block', padding: 6, border: '1px solid var(--line)', borderRadius: 6 }}>
+                    {OFFICIAL_PICKUP_PLACE}
+                  </span>
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="asn">Note / reason (optional)</label>
+                <textarea
+                  className="input"
+                  id="asn"
+                  value={rescheduleNote}
+                  onChange={(e) => setRescheduleNote(e.target.value)}
+                  placeholder="e.g. Item restocking, moved pickup to Dec 10"
+                />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                <button type="button" className="btn ghost sm" onClick={() => setRescheduleTxnId(null)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn sm" onClick={handleRescheduleSave}>
+                  Save
+                </button>
+              </div>
+            </div>
+          )}
           {filteredRows.length ? (
             <div className="card" style={{ padding: 0 }}>
               <div className="scroll-x">
@@ -914,6 +990,20 @@ export function StoreOrdersPage() {
                                         >
                                           <Icon name="msg" size="sm" />
                                           <span className="menu-item-label">Message buyer</span>
+                                        </button>
+                                      )}
+                                      {['Request Received', 'Confirmed', 'Ready for Pickup'].includes(baoStatusOf(t)) && (
+                                        <button
+                                          type="button"
+                                          className="bao-row-menu-item"
+                                          onClick={() => {
+                                            setActionsMenuState(null)
+                                            setRescheduleTxnId(t.id)
+                                            setRescheduleDate(t.pickup || todayIso())
+                                            setRescheduleNote('')
+                                          }}
+                                        >
+                                          <span className="menu-item-label">Reschedule pickup</span>
                                         </button>
                                       )}
                                     </div>,

@@ -70,6 +70,13 @@ export function TransactionsPage() {
       cancelled: 'Cancelled',
     }
     const kinds = new Set(lines.map((l) => l.kind))
+    // The uploader name tells us who took the handover photo; match it against
+    // the two parties so the ticket pill shows the right role (buyer/seller).
+    let proofRole: 'buyer' | 'seller' | undefined
+    if (order.proof_uploaded_by_name) {
+      if (order.proof_uploaded_by_name === order.seller_name) proofRole = 'seller'
+      else if (order.proof_uploaded_by_name === order.buyer_name) proofRole = 'buyer'
+    }
     return {
       id: order.reference,
       orderId: order.reference,
@@ -92,6 +99,11 @@ export function TransactionsPage() {
       updated: order.updated_at,
       status: statusMap[order.status],
       history: [],
+      // The seller's uploaded pickup proof photo, gated to the order's parties by the API.
+      proofPhoto: order.proof_photo_url ?? null,
+      proofBy: order.proof_uploaded_by_name ?? null,
+      proofRole,
+      proofAt: order.proof_at ?? null,
     }
   })
 

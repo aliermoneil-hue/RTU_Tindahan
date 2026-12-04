@@ -553,6 +553,24 @@ export function ForumPostPage() {
                       <span>Edit post</span>
                     </button>
                   )}
+                  {!mine && f.authorEmail && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="amenu-item"
+                      onClick={() => {
+                        setOpenMenuKey(null)
+                        const q = new URLSearchParams()
+                        q.set('seller', f.authorEmail!)
+                        if (f.kind === 'listing' && f.pid)
+                          q.set('listing', String(f.pid).replace(/^api:/, ''))
+                        navigate(`messages?${q.toString()}`)
+                      }}
+                    >
+                      <Icon name="msg" size="sm" />
+                      <span>Message seller</span>
+                    </button>
+                  )}
                   {!mine && f.kind !== 'notice' && (
                     <button
                       type="button"

@@ -5,7 +5,7 @@ import type { IconName } from '@/common/components/icons'
 import { playRemove, playSuccess } from '@/common/sounds'
 import { navigate } from '@/common/router/router'
 import { ItemTitleWithVariant } from '@/common/components/ItemTitleWithVariant'
-import { PLACES, OFFICIAL_PICKUP_PLACE, OFFICIAL_PICKUP_WINDOW, getSellerTimeWindows, isSvc, peso, unitPrice } from '../constants'
+import { PLACES, OFFICIAL_PICKUP_PLACE, getSellerTimeWindows, isSvc, peso, unitPrice } from '../constants'
 import { getPickupDates } from '../dateHelper'
 import { useTindahan } from '../context/TindahanContext'
 import { imgsOf, imgSrc, imgSrcAt } from '../imageStore'
@@ -260,6 +260,7 @@ export function CartPage() {
     lastOrderIds,
     myConversations,
     setSelectedConvId,
+    officialPickupWindow,
   } = useTindahan()
 
   const cartStepRef = useRef(cartStep)
@@ -269,6 +270,12 @@ export function CartPage() {
   const [mobileEditOpen, setMobileEditOpen] = useState(false)
   const [mobileEditIdx, setMobileEditIdx] = useState<number | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
+  // UI submission lock: disables the "Send order request!" button while a
+  // request is in flight so rapid double-clicks can't create duplicate orders.
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  // Synchronous same-tick lock: blocks a second click landing in the same event
+  // tick before React has re-rendered with isSubmitting = true.
+  const submitLockRef = useRef(false)
 
   // Close the mobile edit sheet, keeping the item mounted during the 320ms slide-down transition
   const closeMobileEdit = useCallback(() => {
@@ -311,6 +318,16 @@ export function CartPage() {
       setCartStep(1)
     }
   }, [cartStep, cart.length, selectedCount, setCartStep])
+
+  // If the submission failed (cartErr set while we were submitting), unlock
+  // the button so the buyer can correct and retry. On success the cart step
+  // advances to 3 and this screen is replaced, so isSubmitting stays true.
+  useEffect(() => {
+    if (cartErr && isSubmitting) {
+      setIsSubmitting(false)
+      submitLockRef.current = false
+    }
+  }, [cartErr, isSubmitting])
 
   useEffect(() => {
     return () => {
@@ -375,10 +392,13 @@ export function CartPage() {
   ).size
 
   const handleSend = () => {
+    if (submitLockRef.current) return
     if (hasInvalidFulfillment) {
       toast('Please select a valid fulfillment method enabled by the seller before proceeding.')
       return
     }
+    submitLockRef.current = true
+    setIsSubmitting(true)
     playSuccess()
     sendMeetupRequest()
     setSummaryOpen(true)
@@ -689,7 +709,7 @@ export function CartPage() {
               const sellerTimeSlots = getSellerTimeWindows(p)
               // The store keeps its own window; the buyer only chooses the day.
               const activeTime = isOfficial
-                ? OFFICIAL_PICKUP_WINDOW
+                ? officialPickupWindow
                 : sellerTimeSlots.includes(c.time)
                   ? c.time
                   : sellerTimeSlots[0] || c.time
@@ -697,8 +717,14 @@ export function CartPage() {
                 (p.when.split(',')[0] || '').trim() || OFFICIAL_PICKUP_PLACE
 
               const { options: dateOpts, todayStatus, windowEndText } = getPickupDates(p)
+              // `c.date` now holds the ISO id; resolve the display label so the
+              // select shows the right option even across days (stale labels no
+              // longer go blank when dateOpts is regenerated).
+              const activeDateOpt =
+                dateOpts.find((o) => o.id === c.date || o.label === c.date)
               const activeDateLabel =
-                c.date || (dateOpts.length ? dateOpts[0].label : 'Today')
+                activeDateOpt?.label ??
+                (dateOpts.length ? dateOpts[0].label : 'Today')
 
               const isSelected = selectedCartItems.has(idx)
 
@@ -1264,10 +1290,10 @@ export function CartPage() {
                   <button
                     type="button"
                     className="btn yellow block lg summary-btn"
-                    disabled={hasInvalidFulfillment}
+                    disabled={hasInvalidFulfillment || isSubmitting}
                     onClick={handleSend}
                   >
-                    Send order request
+                    {isSubmitting ? 'Sending request…' : 'Send order request'}
                   </button>
                   <button
                     type="button"
@@ -1527,10 +1553,10 @@ export function CartPage() {
                           <button
                             type="button"
                             className="btn yellow block lg summary-btn"
-                            disabled={hasInvalidFulfillment}
+                            disabled={hasInvalidFulfillment || isSubmitting}
                             onClick={handleSend}
                           >
-                            Send order request
+                            {isSubmitting ? 'Sending request…' : 'Send order request'}
                           </button>
                           <button
                             type="button"
