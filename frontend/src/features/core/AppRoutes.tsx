@@ -316,6 +316,10 @@ export function AppRoutes() {
           // if they land on a sell/orders/cart route.
           user.role === 'moderator' && TRADE_PATHS.has(activePage)
           ? 'moderation'
+          : // Administrators never place orders: their My Orders route falls
+            // back to the marketplace (they can still browse everything).
+            user.role === 'administrator' && activePage === 'orders'
+          ? 'marketplace'
           : null
       : !isPublicPath
         ? 'login'

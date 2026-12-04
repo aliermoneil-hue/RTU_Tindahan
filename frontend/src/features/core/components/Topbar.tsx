@@ -320,16 +320,17 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
               <Link to="profile" className="mi" role="menuitem" onClick={() => setOpen('')}>
                 <Icon name="user" /> My profile
               </Link>
-              {/* Orders and shop are buy/sell features: hidden for Moderators. */}
+              {/* Orders and shop are buy/sell features: hidden for Moderators,
+                  and the System Administrator never places orders. */}
+              {canTrade && !isAdminUser && (
+                <Link to="orders" className="mi" role="menuitem" onClick={() => setOpen('')}>
+                  <Icon name="order" /> My orders
+                </Link>
+              )}
               {canTrade && (
-                <>
-                  <Link to="orders" className="mi" role="menuitem" onClick={() => setOpen('')}>
-                    <Icon name="order" /> My orders
-                  </Link>
-                  <Link to="shop" className="mi" role="menuitem" onClick={() => setOpen('')}>
-                    <Icon name="shop" /> {isStaffUser ? 'Admin | RTU Shop' : 'My shop'}
-                  </Link>
-                </>
+                <Link to="shop" className="mi" role="menuitem" onClick={() => setOpen('')}>
+                  <Icon name="shop" /> {isStaffUser ? 'Admin | RTU Shop' : 'My shop'}
+                </Link>
               )}
               <Link to="favorites" className="mi" role="menuitem" onClick={() => setOpen('')}>
                 <Icon name="heart" /> Favorites ({currentAccount?.favs.length || 0})

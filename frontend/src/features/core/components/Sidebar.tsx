@@ -131,8 +131,25 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
   }
 
   const buyerEmail = currentAccount?.email
+  // The My Orders badge counts only in-progress BUYER orders: awaiting the
+  // seller or set for pickup/meet-up. Counting by status (not by the tab
+  // field) keeps stale snapshot rows that predate a tab fix from inflating
+  // the badge — Completed, Claimed (legacy), Cancelled and Declined never
+  // count, and the pill disappears entirely at 0.
+  const ACTIVE_ORDER_STATUSES = new Set([
+    'Awaiting seller',
+    'Meetup set',
+    'Ready for meet-up',
+    'Pending',
+    'Requesting',
+    'For Pickup',
+    'Ready for Pickup',
+    'Confirmed',
+  ])
   const activeOrders = (currentAccount?.orders || []).filter(
-    (o) => o.tab === 'Active' && o.buyerEmail === buyerEmail
+    (o) =>
+      o.buyerEmail === buyerEmail &&
+      ACTIVE_ORDER_STATUSES.has(String(o.status))
   ).length
   // The seller's active/pending incoming orders count. Mirrors My Shop's
   // Incoming orders tab badge (openApi + open local requests not already in
@@ -257,7 +274,10 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
                   {APP_PAGES.filter((p) => {
                   if (p.section !== section) return false
                   if (section !== 'ADMIN') {
-                    if (section === 'BUY' && p.path === 'orders') return canTrade
+                    // The System Administrator never places orders: no My
+                    // Orders entry in BUY for them.
+                    if (section === 'BUY' && p.path === 'orders')
+                      return canTrade && !isAdminUser
                     return true
                   }
                   // Role-based visibility for ADMIN links:
