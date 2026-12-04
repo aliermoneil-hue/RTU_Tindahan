@@ -10,7 +10,6 @@ import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { useAuth } from '../AuthContext'
 
 const RTU_EMAIL = /^[^@\s]+@rtu\.edu\.ph$/i
-const STUDENT_EMAIL = /^\d{4}-\d{6}@rtu\.edu\.ph$/i
 
 const PROGRAM_OPTIONS: { label: string; value: string }[] = [
   { label: 'Staff', value: 'Staff' },
@@ -196,12 +195,13 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
       return
     }
 
-    // Staff/faculty mode: non-numerical @rtu.edu.ph email or "Staff" chosen.
-    // Program is set to RTU Staff / Faculty and year level is Not Applicable (null).
-    const isStaff = prog === 'Staff' || !STUDENT_EMAIL.test(em)
-    const memberType = isStaff ? 'personnel' : 'student'
-    const staffProg = isStaff ? 'RTU Staff / Faculty' : prog
-    const staffYear = isStaff ? null : (year ?? 1)
+    // Staff mode is decided ONLY by the Program dropdown ("Staff" picked, or
+    // the resolved staff label in state): Program becomes RTU Staff / Faculty
+    // and year level is Not Applicable (null). The email never infers the role.
+    const isStaffChoice = prog === 'Staff' || prog === 'RTU Staff / Faculty'
+    const memberType = isStaffChoice ? 'personnel' : 'student'
+    const staffProg = isStaffChoice ? 'RTU Staff / Faculty' : prog
+    const staffYear = isStaffChoice ? null : (year ?? 1)
 
     setIsLoading(true)
     try {
@@ -220,7 +220,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
         ...prev,
         email: em,
         member_type: memberType,
-        prog: isStaff ? 'Staff' : prog,
+        prog: isStaffChoice ? 'Staff' : prog,
         year: staffYear,
       }))
       setStep(2)
@@ -300,13 +300,12 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
 
   const otpEmail = otp?.to ?? step1.email
 
-  // Staff/faculty mode: "Staff" chosen, or a complete non-numerical
-  // @rtu.edu.ph address typed. The Program dropdown ALWAYS stays visible so
-  // the user sees "Staff" selected and can switch back to a degree program
-  // anytime; only the Year-level field hides (submitted as Not Applicable).
-  const draftEmail = step1.email.trim().toLowerCase()
-  const isStaffMode =
-    step1.prog === 'Staff' || (RTU_EMAIL.test(draftEmail) && !STUDENT_EMAIL.test(draftEmail))
+  // Staff mode comes STRICTLY from the Program dropdown state (the dropdown
+  // value "Staff", or the resolved staff label held in state). No email
+  // regex is involved: Year level visibility and the heading react only to
+  // Program changes, never to typing an email.
+  const isStaff =
+    step1.prog === 'Staff' || step1.prog === 'RTU Staff / Faculty'
 
   return (
     <form
@@ -335,7 +334,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
       {step === 1 ? (
         <>
           <h1 className="verify-hero-desktop" style={{ fontSize: 26, letterSpacing: '-0.02em', marginBottom: 4 }}>
-            {isStaffMode ? 'Create your RTU account' : 'Create your student account'}
+            {isStaff ? 'Create your RTU account' : 'Create your student account'}
           </h1>
           <p className="small muted" style={{ marginBottom: 16 }}>
             Your official @rtu.edu.ph email. Next we will send a 6-digit code to that same RTU email.
@@ -381,7 +380,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
             <div className="grid2 prog-row">
               <div
                 className="field"
-                style={isStaffMode ? { gridColumn: '1 / -1' } : undefined}
+                style={isStaff ? { gridColumn: '1 / -1' } : undefined}
               >
                 <label htmlFor="v-prog">Program</label>
                 <SelectDropdown
@@ -406,7 +405,7 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                   aria-label="Program"
                 />
               </div>
-              {!isStaffMode && (
+              {!isStaff && (
                 <div className="field">
                   <label htmlFor="v-year">Year level</label>
                   <SelectDropdown
@@ -435,19 +434,9 @@ export function VerifyForm({ onStep3Complete, onStepChange }: VerifyFormProps) {
                 value={step1.email}
                 placeholder="you@rtu.edu.ph"
                 onChange={(e) => {
-                  const value = e.target.value
-                  setStep1((prev) => {
-                    const em = value.trim().toLowerCase()
-                    let prog = prev.prog
-                    if (em && RTU_EMAIL.test(em) && !STUDENT_EMAIL.test(em)) {
-                      // Non-numerical staff/faculty address — switch to Staff mode.
-                      prog = 'Staff'
-                    } else if (prev.prog === 'Staff' && (!em || STUDENT_EMAIL.test(em))) {
-                      // Cleared or a student-number address — restore student program.
-                      prog = DEFAULT_PROGRAM
-                    }
-                    return { ...prev, email: value, prog }
-                  })
+                  // The email never infers the role: Program stays exactly as
+                  // the user chose it in the dropdown.
+                  setStep1((prev) => ({ ...prev, email: e.target.value }))
                   setEmailErr(null)
                 }}
               />
