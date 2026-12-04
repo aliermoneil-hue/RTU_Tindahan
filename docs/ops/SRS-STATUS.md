@@ -38,7 +38,7 @@ browser or the tests in this repository.
 | AV-08 | The system shall allow any verified account holder to operate seamlessly as both a buyer and a seller. | Built | Implemented | `apps/accounts` |
 | AV-09 | The system shall allow only one account for each RTU email address, and shall not let a suspended user register again with the same email. | Built | Implemented | `apps/accounts` |
 | AV-10 | The system shall give each account one state. Only Active accounts can log in, buy, sell, message, or post. | Partly | Implemented, verified | one status; login refuses suspended/banned |
-| AV-11 | The system shall show visitors only the landing page, registration, login, and the preview of RTU merchandise. Everything else shall need a log-in. | Built | Deliberately not done | the catalogue, a listing, the categories and the forum are readable without a session, by product decision; everything that acts needs one. The deviation, and what it costs, is in docs/GUEST-ACCESS.md |
+| AV-11 | The system shall show visitors only the landing page, registration, login, and the preview of RTU merchandise. Everything else shall need a log-in. | Built | Deliberately not done | the catalogue, a listing, the categories and the forum are readable without a session, by product decision; everything that acts needs one. The deviation, and what it costs, is in docs/setup/GUEST-ACCESS.md |
 
 ## Listings (LS)
 
@@ -167,7 +167,7 @@ browser or the tests in this repository.
 | RR-01 | The system shall let a buyer rate a seller from 1 to 5 stars and write a review after an order is completed. | Built | Implemented | `apps/reviews` |
 | RR-02 | The system shall allow only one review per completed order. | Built | Implemented | `apps/reviews` |
 | RR-03 | The system shall show on each seller profile the average rating, the number of reviews, and the number of completed transactions. | Partly | Implemented, verified | average, count and one-per-order on the seller |
-| RR-04 | The system shall hold review text for AI screening before it is published. | Not yet | Deliberately not done | a first review publishes unscreened by choice; an edit is screened (RR-06): `docs/SCREENING.md` §6 |
+| RR-04 | The system shall hold review text for AI screening before it is published. | Not yet | Deliberately not done | a first review publishes unscreened by choice; an edit is screened (RR-06): `docs/policy/SCREENING.md` §6 |
 | RR-05 | The system shall not let a seller edit or delete a review. A seller may report a review. | Partly | Implemented, verified | only the author edits a review, only staff remove one, and a seller can report it from the product page |
 | RR-06 | The system shall let a buyer edit or delete their own review. An edited review shall be screened again before the change is published. | Partly | Implemented, verified | the buyer edits or deletes their own review, and an edit is screened before it publishes: held, out of the average, released by staff |
 | RR-07 | The system shall count only published reviews in the average and the number of reviews. Reviews that are waiting, rejected, or removed shall not co... | Built | Implemented | `apps/reviews` |
@@ -198,9 +198,9 @@ browser or the tests in this repository.
 
 | ID | Requirement (from the SRS) | SRS v1.3 | State here | Basis |
 | --- | --- | --- | --- | --- |
-| AI-01 | The system shall use an LLM to check the text of each new listing, each edited listing (as set in LS-05), and each new or edited forum post, commen... | Not yet | Implemented, verified | the project's own model (scikit-learn, trained by `ml/train.py`, `LLM_PROVIDER=local`) on create and edit for listings, posts and comments, with the guideline term list as a floor; no vendor call and no key. A photo’s printed words are read with local OCR and screened the same way, and a local CLIP gate judges what the photo shows (`docs/SCREENING.md` §4c-4d); both are first iterations with measured limits |
+| AI-01 | The system shall use an LLM to check the text of each new listing, each edited listing (as set in LS-05), and each new or edited forum post, commen... | Not yet | Implemented, verified | the project's own model (scikit-learn, trained by `ml/train.py`, `LLM_PROVIDER=local`) on create and edit for listings, posts and comments, with the guideline term list as a floor; no vendor call and no key. A photo’s printed words are read with local OCR and screened the same way, and a local CLIP gate judges what the photo shows (`docs/policy/SCREENING.md` §4c-4d); both are first iterations with measured limits |
 | AI-02 | The system shall classify each screened submission into one of three distinct outcomes: Approved, Needs Review, or Rejected. | Not yet | Implemented, verified | three outcomes: clean passes to approval, flagged is held, rejected is blocked and queued |
-| AI-03 | The system shall automatically publish submissions that receive an Approved classification. | Not yet | Deliberately not done | a clean verdict still waits for a human: `docs/SCREENING.md` §6 |
+| AI-03 | The system shall automatically publish submissions that receive an Approved classification. | Not yet | Deliberately not done | a clean verdict still waits for a human: `docs/policy/SCREENING.md` §6 |
 | AI-04 | The system shall hold content marked Needs Review and place it in the moderator queue. A human moderator shall make the final decision. | Partly | Implemented, verified | needs_review queue for listings, posts and comments |
 | AI-05 | The system shall block the publication of submissions classified as Rejected and present the submitting user with the specific reason for rejection. | Partly | Implemented, verified | a rejected item is not published and the seller is told the exact reasons, with an appeal path |
 | AI-06 | The system shall let a user appeal a Rejected decision after a moderator has confirmed it (AI-11). A different moderator, or an Administrator, shal... | Not yet | Implemented, verified | POST /appeals/ + decide; the moderator who confirmed the rejection is refused via original_decider |
@@ -243,7 +243,7 @@ browser or the tests in this repository.
 | AD-02 | The system shall allow an Administrator to assign and revoke Office Staff and Moderator role privileges. | Not yet | Implemented, verified | `/admin/users/<id>/role/`, administrator only |
 | AD-03 | The system shall allow an Administrator to create, edit, and manage marketplace categories and AI screening policy rules. | Partly | Implemented, verified | administrators create, rename, reorder, turn off and delete categories in the panel, and edit the screening rules |
 | AD-04 | The system shall let an Administrator view the audit logs. The audit log shall record role changes, account state changes, screening rule changes,... | Partly | Implemented, verified | Users and audit screen, read-only trail |
-| AD-05 | The system shall have a first Administrator account created by the project team when the system is set up, and shall let an Administrator give the... | Partly | Implemented, verified | `createsuperuser`; docs/TEAM-SETUP.md |
+| AD-05 | The system shall have a first Administrator account created by the project team when the system is set up, and shall let an Administrator give the... | Partly | Implemented, verified | `createsuperuser`; docs/setup/TEAM-SETUP.md |
 
 ## Favorites, profile, staff tools (PX)
 
@@ -283,7 +283,7 @@ browser or the tests in this repository.
 
 | ID | Requirement (from the SRS) | SRS v1.3 | State here | Basis |
 | --- | --- | --- | --- | --- |
-| PR-01 | The system shall follow the Data Privacy Act of 2012 (RA 10173) and collect only the personal data it needs. | Partly | Implemented, verified | the notice is in the app and docs/PRIVACY.md; behaviour traced to tests |
+| PR-01 | The system shall follow the Data Privacy Act of 2012 (RA 10173) and collect only the personal data it needs. | Partly | Implemented, verified | the notice is in the app and docs/policy/PRIVACY.md; behaviour traced to tests |
 | PR-02 | The system shall show a privacy notice and get the user's consent when the user registers. The notice shall say what data is collected and why, tha... | Not yet | Implemented, verified | privacy consent recorded at registration |
 | PR-03 | The system shall let a user view and correct their personal data and request deletion of their account. Deletion follows PR-06. | Partly | Implemented, verified | profile edit and account deletion |
 | PR-04 | The system shall restrict internal access to personal user data based on administrative roles, ensuring moderators can view private content only wh... | Partly | Implemented | admin endpoints are role-gated; personal data is not exposed to members |
@@ -294,7 +294,7 @@ browser or the tests in this repository.
 
 | ID | Requirement (from the SRS) | SRS v1.3 | State here | Basis |
 | --- | --- | --- | --- | --- |
-| UX-01 | Every function shall be usable on phone browsers with screen widths of 360 pixels, with no sideways scrolling of the page. | Partly | Implemented, verified | twenty-five routes measured at 360 px with no page-level sideways scrolling; docs/UX-360.md |
+| UX-01 | Every function shall be usable on phone browsers with screen widths of 360 pixels, with no sideways scrolling of the page. | Partly | Implemented, verified | twenty-five routes measured at 360 px with no page-level sideways scrolling; docs/ux/UX-360.md |
 | UX-02 | In a test with 10 new users, at least 8 shall post a listing within 5 minutes without instructions. | Not yet | Not measured | needs ten people and a stopwatch; not something a script can answer |
 | UX-03 | The interface shall be in plain English. Listings, posts, and messages may be written in English, Filipino, or a mix of both. | Built | Implemented | the interface is in English throughout |
 | UX-04 | The system shall display clear, human-readable error messages whenever an exception occurs and guide the user on corrective next steps. | Built | Implemented, verified | API errors carry a human-readable message that the client shows |
@@ -305,7 +305,7 @@ browser or the tests in this repository.
 | ID | Requirement (from the SRS) | SRS v1.3 | State here | Basis |
 | --- | --- | --- | --- | --- |
 | RL-01 | The system shall be available at least 95% of the time each month, not counting planned maintenance. | Not measured | Implemented | systemd `Restart=always`, nightly verified backups, CI |
-| RL-02 | The system shall perform automated daily backups of the application database. | Partly | Implemented, verified | nightly verified copy of database and uploads, 14 kept: docs/BACKUP.md |
+| RL-02 | The system shall perform automated daily backups of the application database. | Partly | Implemented, verified | nightly verified copy of database and uploads, 14 kept: docs/setup/BACKUP.md |
 | RL-03 | Historical order and transaction records shall remain intact and accessible even if a user deletes associated chat messages, product listings, or f... | Partly | Implemented | orders and audit rows are append-only and survive account changes |
 | RL-04 | The system shall work on the latest versions of Chrome, Edge, Firefox, and Safari, on desktop and mobile. | Partly | Implemented | latest Chrome, Edge and Firefox were used through this session |
 | RL-05 | The stock counts of the Official Store must always agree along with the stock ledger and open tickets. | Built | Implemented | systemd `Restart=always`, nightly verified backups, CI |
@@ -325,9 +325,9 @@ with the reason:
 
 | ID | Requirement | Why it is open |
 | --- | --- | --- |
-| AV-11 | The system shall show visitors only the landing page, registration, login, and the preview of RTU merchandise. Everythin | the catalogue, a listing, the categories and the forum are readable without a session, by product decision; everything that acts needs one. The deviation, and what it costs, is in docs/GUEST-ACCESS.md |
-| RR-04 | The system shall hold review text for AI screening before it is published. | a first review publishes unscreened by choice; an edit is screened (RR-06): `docs/SCREENING.md` §6 |
-| AI-03 | The system shall automatically publish submissions that receive an Approved classification. | a clean verdict still waits for a human: `docs/SCREENING.md` §6 |
+| AV-11 | The system shall show visitors only the landing page, registration, login, and the preview of RTU merchandise. Everythin | the catalogue, a listing, the categories and the forum are readable without a session, by product decision; everything that acts needs one. The deviation, and what it costs, is in docs/setup/GUEST-ACCESS.md |
+| RR-04 | The system shall hold review text for AI screening before it is published. | a first review publishes unscreened by choice; an edit is screened (RR-06): `docs/policy/SCREENING.md` §6 |
+| AI-03 | The system shall automatically publish submissions that receive an Approved classification. | a clean verdict still waits for a human: `docs/policy/SCREENING.md` §6 |
 
 ## Note on identifier drift
 

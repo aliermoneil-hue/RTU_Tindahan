@@ -13,7 +13,7 @@ view — every requirement in the SRS, against what the running system does — 
 code"; use that one for "is it done".
 
 Proof column legend: `test` is an automated test, `live` is a step in
-`docs/DEMO-RUNBOOK.md`.
+`docs/ops/DEMO-RUNBOOK.md`.
 
 ---
 
@@ -75,11 +75,11 @@ Proof column legend: `test` is an automated test, `live` is a step in
 
 ## What is deliberately not claimed
 
-- **Reviews are not screened** (documented in `docs/SCREENING.md` §6). Holding a
+- **Reviews are not screened** (documented in `docs/policy/SCREENING.md` §6). Holding a
   buyer's opinion of a completed order for a word like "fake" would suppress
   legitimate complaints; that needs a narrower rule set and a panel decision.
 - **Per-device sessions and a JWT access/refresh pair are not implemented**
-  (`docs/AUTH-HARDENING.md` §6). The current opaque token expires, rotates and
+  (`docs/setup/AUTH-HARDENING.md` §6). The current opaque token expires, rotates and
   can be ended everywhere; it cannot refresh silently.
 - **Auto-publishing after a clean verdict is absent on purpose.** A clean score
   still waits for a human, which is what keeps LS-05 true.

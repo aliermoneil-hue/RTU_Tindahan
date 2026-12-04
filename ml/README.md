@@ -66,7 +66,7 @@ for the v1 scripts:`
 reloads it when the timestamp changes, so there is no restart and no redeploy:
 the next listing screened uses the new weights. Copy the thresholds it prints
 into `backend/config/settings.py`, and update the numbers in
-`docs/SCREENING.md` §3b if they moved.
+`docs/policy/SCREENING.md` §3b if they moved.
 
 Pin the versions in `ml/requirements.txt` and `backend/requirements.txt` to the
 ones that trained the artifact. A scikit-learn pickle carries its version; a

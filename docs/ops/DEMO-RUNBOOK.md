@@ -162,7 +162,7 @@ Point being made: the gate covers conversations, not only listings.
 
    Expected: a `.sqlite3` file arrives; say that the same copy is taken nightly,
    verified by reading it back, and that the uploads travel with it
-   (`docs/BACKUP.md`).
+   `docs/setup/BACKUP.md`).
 
 ---
 
@@ -179,7 +179,7 @@ Point being made: the gate covers conversations, not only listings.
 
 The honest fallback, if the network or the home machine fails entirely: run the
 suite on the host. `manage.py test` finishes in about five seconds and covers
-374 behaviours, and `docs/REQUIREMENTS-TRACE.md` shows the panel where each
+374 behaviours, and `docs/ops/REQUIREMENTS-TRACE.md` shows the panel where each
 requirement is enforced. A demo that fails over to evidence is stronger than one
 that stalls.
 
@@ -190,8 +190,8 @@ that stalls.
 - Do not sign in as four accounts in one window without a hard reload; the token
   is per browser session and the app re-reads it on load.
 - Do not demonstrate the database **restore** live. The procedure is in
-  `docs/BACKUP.md`, and it stops the service on purpose.
+  `docs/setup/BACKUP.md`, and it stops the service on purpose.
 - Do not promise reviews screening or per-device sessions; both are documented
-  as not done, with reasons (`docs/SCREENING.md` §6, `docs/AUTH-HARDENING.md` §6).
+  as not done, with reasons (`docs/policy/SCREENING.md` §6, `docs/setup/AUTH-HARDENING.md` §6).
 - Do not leave the student's "answer keys" post public after the demo — delete
   it, and check the queue reads `0 0` again.

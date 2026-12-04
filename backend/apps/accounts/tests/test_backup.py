@@ -1,4 +1,4 @@
-"""Nightly database copies: written, read back, pruned (docs/BACKUP.md)."""
+"""Nightly database copies: written, read back, pruned (docs/setup/BACKUP.md)."""
 
 import os
 import shutil

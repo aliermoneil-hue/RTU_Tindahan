@@ -451,7 +451,7 @@ comment or review), the verdict, the reasons, the confidence and the time.
 the author's own display name. A third party's name written into the text ("my
 friend Ana is selling this") is not detectable without a model that finds names,
 and this pass does not have one. So the log proves *the identifiers we can find are
-gone*, not that the text is anonymous. `docs/PRIVACY.md` and the screening notice
+gone*, not that the text is anonymous. `docs/policy/PRIVACY.md` and the screening notice
 members see say the same thing in plainer words.
 
 Proved against the live service with the configured model: a listing

@@ -1,7 +1,7 @@
 /**
  * PR-01: the privacy notice, in the application.
  *
- * The long version is `docs/PRIVACY.md`. This is the same promise in the words
+ * The long version is `docs/policy/PRIVACY.md`. This is the same promise in the words
  * a student actually reads: what we keep, why, who sees it, how long, and how
  * to get out. It is linked from the sign-up checkbox, the sign-in page and the
  * Help Center, so the promise is visible exactly where the data is given.
@@ -61,7 +61,7 @@ export function PrivacyPage() {
         </Section>
 
         <p className="small muted" style={{ margin: 0 }}>
-          The full statement, including what is verified by tests, is in <code>docs/PRIVACY.md</code>.
+          The full statement, including what is verified by tests, is in <code>docs/policy/PRIVACY.md</code>.
         </p>
       </div>
     </div>

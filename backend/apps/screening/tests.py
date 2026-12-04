@@ -986,7 +986,7 @@ class PhotoContentScreeningTests(TestCase):
 class PhotoGateThresholdTests(SimpleTestCase):
     """The photo thresholds pinned to the photographs actually measured.
 
-    Every number below is a real score: docs/SCREENING.md 4d for the ten-photo
+    Every number below is a real score: docs/policy/SCREENING.md 4d for the ten-photo
     calibration, and the batch posted on 2026-12-01 for the vibrator. The first
     thresholds (reject 0.95 / review 0.80) sat above all of them except the
     obvious ones, so a vibrator at 0.888 was only *held for review* instead of

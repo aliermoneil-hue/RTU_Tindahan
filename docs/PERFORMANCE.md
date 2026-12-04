@@ -109,7 +109,7 @@ one pragma.
 | File | What it is |
 | --- | --- |
 | `scripts/load_test.py` | the load and page-timing instrument |
-| `scripts/contrast_audit.py` | the UX-05 colour audit (see `docs/ACCESSIBILITY.md`) |
+| `scripts/contrast_audit.py` | the UX-05 colour audit (see `docs/ux/ACCESSIBILITY.md`) |
 | `docs/performance/*.json` | the raw numbers behind every table here |
 | `~/.config/systemd/user/rtu-tindahan.service` | gunicorn, 3 workers × 4 threads |
 | `backend/config/sqlite_pragmas.py` | WAL, busy timeout, foreign keys |

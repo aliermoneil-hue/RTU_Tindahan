@@ -18,7 +18,7 @@ Names are the honest limit of this approach. Without a model to find them, only
 the names the platform already knows can be removed — the author's own display
 name, which is the one a listing most often carries ("I'm Juan, selling…"). A name
 belonging to a third party, written into the text, is not detectable here, and
-`docs/SCREENING.md` says so rather than implying the text is anonymous.
+`docs/policy/SCREENING.md` says so rather than implying the text is anonymous.
 
 Redaction never touches the stored content: the listing or post keeps the words
 the member wrote. Only the copy sent to the provider is cleaned.

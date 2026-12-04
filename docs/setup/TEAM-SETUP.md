@@ -214,4 +214,4 @@ python manage.py shell                 # interactive shell
 ```
 
 Documentation lives in `docs/`. The Sprint 1 notes are in
-`docs/SPRINT-1-FOUNDATION.md`.
+`docs/setup/SPRINT-1-FOUNDATION.md`.

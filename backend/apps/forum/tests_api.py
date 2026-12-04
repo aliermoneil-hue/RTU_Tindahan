@@ -869,7 +869,7 @@ class ForumApiTests(APITestCase):
 
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)
 class ForumScreeningApiTests(APITestCase):
-    """AI-03 on the forum: a flagged post waits for a moderator (see docs/SCREENING.md)."""
+    """AI-03 on the forum: a flagged post waits for a moderator (see docs/policy/SCREENING.md)."""
 
     def setUp(self):
         self.author = make_user("2024-911111@rtu.edu.ph")

@@ -218,9 +218,9 @@ and you fall back to SQLite. Nothing in the code changes.
 8. Run the test suite and read one test file top to bottom
    (`orders/tests_api.py` is a good one).
 
-Deeper reference docs when you need them: `docs/SCREENING.md`,
-`docs/POSTGRES.md`, `docs/AUTH-HARDENING.md`, `docs/BACKUP.md`,
-`docs/DEMO-RUNBOOK.md`, and `docs/REQUIREMENTS-TRACE.md` (maps every SRS
+Deeper reference docs when you need them: `docs/policy/SCREENING.md`,
+  `docs/setup/POSTGRES.md`, `docs/setup/AUTH-HARDENING.md`, `docs/setup/BACKUP.md`,
+  `docs/ops/DEMO-RUNBOOK.md`, and `docs/ops/REQUIREMENTS-TRACE.md` (maps every SRS
 requirement to where it lives).
 
 ---

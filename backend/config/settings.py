@@ -310,7 +310,7 @@ RTU_STUDENT_EMAIL_REGEX = os.getenv(
 # (`ml/`), served from a local artifact, and the site must screen correctly with
 # the campus network unplugged.
 #
-# Walkthrough: docs/SCREENING.md
+# Walkthrough: docs/policy/SCREENING.md
 # ---------------------------------------------------------------------------
 
 SCREENING_PROVIDER = os.getenv("LLM_PROVIDER", "local").strip().lower()
@@ -328,7 +328,7 @@ if "test" in sys.argv:
 # When the provider cannot answer (missing artifact, wrong scikit-learn, a model
 # with labels this build does not know), fall back to the deterministic rules
 # instead of leaving the listing unscreened. Safe only because screening never
-# publishes: a moderator still approves everything. See docs/SCREENING.md.
+# publishes: a moderator still approves everything. See docs/policy/SCREENING.md.
 SCREENING_FALLBACK = env_bool("LLM_FALLBACK", True)
 
 # ---------------------------------------------------------------------------
@@ -375,7 +375,7 @@ SCREENING_PHOTOS_PROMPTS = os.getenv("SCREENING_PHOTOS_PROMPTS", "").strip()
 # ONNX Runtime threads for the vision encoder. Two leaves the other cores for
 # Django while a listing is being posted.
 SCREENING_PHOTOS_THREADS = int(os.getenv("SCREENING_PHOTOS_THREADS", "2") or 2)
-# Measured on a 10-photograph calibration set (2026-11-30, docs/SCREENING.md 4d):
+# Measured on a 10-photograph calibration set (2026-11-30, docs/policy/SCREENING.md 4d):
 # a bottle of beer scored 0.998 and a holstered handgun 0.967, a vape 0.851; an
 # ordinary backpack and a folded t-shirt (the two hardest clean cases) reached
 # 0.670/0.674, and food, books, shoes and a laptop stayed at 0.01-0.41.
@@ -497,7 +497,7 @@ SCREENING_ML_RULES_FLOOR = env_bool("LLM_RULES_FLOOR", True)
 # EMAIL_HOST_PASSWORD. Leave EMAIL_MODE empty to keep the older behaviour,
 # where EMAIL_BACKEND and the EMAIL_HOST_* keys are read directly.
 #
-# Step-by-step walkthrough: docs/EMAIL-SETUP.md
+# Step-by-step walkthrough: docs/setup/EMAIL-SETUP.md
 # ---------------------------------------------------------------------------
 
 EMAIL_MODE = os.getenv("EMAIL_MODE", "").strip().lower()
@@ -581,7 +581,7 @@ SMALL_SELLER_MAX_LISTINGS = int(os.getenv("SMALL_SELLER_MAX_LISTINGS", "3"))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---------------------------------------------------------------------------
-# Nightly database copies (manage.py backup_database, docs/BACKUP.md)
+# Nightly database copies (manage.py backup_database, docs/setup/BACKUP.md)
 #
 # Outside the repository on purpose: a backup inside the working tree gets
 # committed, copied into the deploy, or wiped by the next `git clean`.

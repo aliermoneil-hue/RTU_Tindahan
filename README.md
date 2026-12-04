@@ -81,7 +81,7 @@ Full rationale: `docs/RTU-Tindahan-Tech-Stack.txt`.
 
 PostgreSQL is the approved database for the deployed build, but local
 development can use SQLite with no database server at all. See
-`docs/TEAM-SETUP.md` for the short version.
+`docs/setup/TEAM-SETUP.md` for the short version.
 
 On Windows, use the installer from python.org and **tick "Add python.exe to
 PATH"** on the first screen. If you skip it, `python` will not be recognised
@@ -217,7 +217,7 @@ Then connect to the `rtu_tindahan` database and run:
 
         GRANT ALL ON SCHEMA public TO rtu_tindahan;
 
-Full details and troubleshooting: `docs/TEAM-SETUP.md`.
+Full details and troubleshooting: `docs/setup/TEAM-SETUP.md`.
 
 ### 4.5 Running the whole system
 
@@ -267,7 +267,7 @@ Email has one setting worth understanding before you fill the file: `EMAIL_MODE`
 selects between `console` (code printed in the terminal), `mailtrap` (a sandbox
 inbox) and `gmail` (real delivery). Local machines use Mailtrap or console; the
 deployed backend uses Gmail. Full walkthrough, including how to obtain each
-credential: `docs/EMAIL-SETUP.md`.
+credential: `docs/setup/EMAIL-SETUP.md`.
 
 Never paste an API key into a file that is not gitignored. If you commit one by
 accident, tell the team and rotate the key — deleting the file in a later commit
@@ -280,7 +280,7 @@ does not remove it from history.
 Sprint 1 is merged into `main`: environment-driven settings, the custom user
 model with five roles, RTU email verification, token auth, server-side
 permissions, 34 tests, and the health endpoint. See
-`docs/SPRINT-1-FOUNDATION.md`.
+`docs/setup/SPRINT-1-FOUNDATION.md`.
 
 Sprint 2 — catalog and listings:
 
@@ -291,7 +291,7 @@ Sprint 2 — catalog and listings:
 - [ ] Frontend: Tailwind, router, auth screens, listing screens
 - [ ] Move the approved documents from the CapStone folder into `docs/`
 
-Team onboarding and database troubleshooting: `docs/TEAM-SETUP.md`.
+Team onboarding and database troubleshooting: `docs/setup/TEAM-SETUP.md`.
 
 ---
 

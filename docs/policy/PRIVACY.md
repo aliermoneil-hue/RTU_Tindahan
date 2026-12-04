@@ -101,7 +101,7 @@ Here is where each one happens:
 | Retention runs and spares live orders | `apps/accounts/tests/test_retention.py` |
 | A reporter's identity is not shown to the reported party | `apps/forum/tests_api.py`, `apps/messaging/tests_api.py` |
 | Deletion scrubs personal data when history must stay | `apps/accounts/tests/test_hardening.py` |
-| No secret reaches the browser | `SE-08` note in `docs/AUTH-HARDENING.md`; the only key lives in `backend/.env` |
+| No secret reaches the browser | `SE-08` note in `docs/setup/AUTH-HARDENING.md`; the only key lives in `backend/.env` |
 | Screening sends text and nothing else | `apps/screening/tests.py`, the payload tests |
 
 What this document cannot claim: a **review by the university's Data Protection

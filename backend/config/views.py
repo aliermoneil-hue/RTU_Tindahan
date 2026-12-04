@@ -37,7 +37,7 @@ def api_root(request):
                 "health": request.build_absolute_uri("/health/"),
                 "admin": request.build_absolute_uri("/admin/"),
             },
-            "documentation": "docs/SPRINT-1-FOUNDATION.md",
+            "documentation": "docs/setup/SPRINT-1-FOUNDATION.md",
         }
     )
 
