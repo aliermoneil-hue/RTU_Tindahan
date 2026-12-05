@@ -373,7 +373,15 @@ export function CartPage() {
 
   const orderIdSet = new Set<string>(lastOrderIds)
   if (lastOrderId) orderIdSet.add(lastOrderId)
-  const batchOrders: OrderRecord[] = currentAccount.orders.filter((o) => orderIdSet.has(o.id))
+  // Step 3 shows each submitted order once. If the snapshot ever carries two
+  // rows with the same reference (a double-commit from an older build), the
+  // raw filter rendered "#ORD-…" twice and the banner read "2 requests sent"
+  // — keep the first row per id.
+  const batchOrdersById = new Map<string, OrderRecord>()
+  for (const o of currentAccount.orders) {
+    if (orderIdSet.has(o.id) && !batchOrdersById.has(o.id)) batchOrdersById.set(o.id, o)
+  }
+  const batchOrders: OrderRecord[] = [...batchOrdersById.values()]
 
   const selectedSellers = new Set(
     cart

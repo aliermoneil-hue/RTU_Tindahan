@@ -1158,6 +1158,24 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             orders = [...additions, ...orders]
             changed = true
           }
+          // Self-heal: an older build could persist two rows with the same
+          // reference in this browser's snapshot. Collapse them (first wins)
+          // so My Orders and the checkout summary count each order once —
+          // the duplicate otherwise survived every poll forever.
+          if (orders.length > 1) {
+            const seenIds = new Set<string>()
+            const collapsed: typeof orders = []
+            for (const order of orders) {
+              if (!seenIds.has(order.id)) {
+                seenIds.add(order.id)
+                collapsed.push(order)
+              }
+            }
+            if (collapsed.length !== orders.length) {
+              orders = collapsed
+              changed = true
+            }
+          }
           if (!changed) return prev
           return {
             ...prev,
@@ -2940,8 +2958,14 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           lines,
         }
 
-        buyer.orders.unshift(o)
-        madeOrders.push(o)
+        // One row per reference, ever: a commit that runs twice (a retried
+        // submission that hit the backend's duplicate guard, or any future
+        // double-commit path) must not append a second record with the same
+        // id, or checkout Step 3 renders "#ORD-…" twice as "2 requests sent".
+        if (!buyer.orders.some((row) => row.id === orderId)) {
+          buyer.orders.unshift(o)
+          madeOrders.push(o)
+        }
 
         // Restock (-1)
         lines.forEach((l) => {
@@ -3385,9 +3409,13 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         // The snapshot update runs inside React's render pass, so the local
         // `firstOrder` may not be set by the time the inner timeout fires. The
         // reference is known here, so open the confirmation screen with it.
+        // One entry per reference: a doubled id here would render the same
+        // order twice on Step 3's receipt.
         const refs = [
-          ...(officialRef ? [officialRef] : []),
-          ...Object.values(bySeller),
+          ...new Set([
+            ...(officialRef ? [officialRef] : []),
+            ...Object.values(bySeller),
+          ]),
         ]
         const firstRef = refs[0]
         if (firstRef) {
