@@ -247,6 +247,23 @@ import type {
 } from '../types'
 
 const DBK = 'rtu_db_v2'
+// "Clear" parks read notification ids here, per account, so the server poll
+// cannot put the same rows straight back: the backend has no delete endpoint,
+// so this browser-side set is what makes the cleared list stay cleared.
+const CLEARED_NOTIFS_KEY = 'rtu_notifs_cleared_'
+const CLEARED_NOTIFS_CAP = 600
+
+function clearedNotifIds(email: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(CLEARED_NOTIFS_KEY + email)
+    const arr: unknown = raw ? JSON.parse(raw) : []
+    return new Set(
+      Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [],
+    )
+  } catch {
+    return new Set()
+  }
+}
 
 interface DatabaseSnapshot {
   v: number
@@ -660,6 +677,9 @@ interface TindahanContextValue {
   /** The signed-in member's own listings, any moderation state. */
   myListings: ApiListing[]
   refreshMyListings: () => Promise<void>
+  /** Re-read the public catalogue: a hide/publish moves a listing on or
+   *  off the storefront shelf, so browse must follow immediately. */
+  refreshListings: () => Promise<void>
   /** Approved or rejected listings a moderator has already decided on. */
   decidedListings: ApiListing[]
   refreshDecidedListings: () => Promise<void>
@@ -810,6 +830,8 @@ interface TindahanContextValue {
     profilePhotoFile?: File | null,
   ) => Promise<boolean>
   markAllNotifsRead: () => void
+  /** Removes the read rows from the inbox view (unread stay; badge updates). */
+  clearReadNotifs: () => void
   openNotification: (index: number) => void
 
   // Messages
@@ -1297,7 +1319,13 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     const email = user.email
     try {
       const list = await fetchNotifications()
-      const mapped = list.slice(0, 40).map(notificationFromApi)
+      // Rows this browser cleared stay hidden across polls; unread rows and
+      // anything new always pass.
+      const cleared = clearedNotifIds(email)
+      const mapped = list
+        .slice(0, 40)
+        .map(notificationFromApi)
+        .filter((n) => !cleared.has(n.id || ''))
       setDb((prev) => ({
         ...prev,
         accounts: prev.accounts.map((a) =>
@@ -5516,6 +5544,32 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         /* offline: the local badge is already clear; the next poll corrects it */
       })
   }, [currentAccount, refreshNotifications])
+
+  // Clear: drop the read rows from the inbox. The server keeps them (no delete
+  // endpoint), so their ids are parked in localStorage and every poll filters
+  // them out for this browser. Unread rows always survive, and the bell badge
+  // updates on the same render because it is derived from this same list.
+  const clearReadNotifs = useCallback(() => {
+    if (!currentAccount) return
+    const email = currentAccount.email
+    const readIds = (currentAccount.notifs || []).filter((n) => n.read).map((n) => n.id)
+    setDb((prev) => ({
+      ...prev,
+      accounts: prev.accounts.map((a) =>
+        a.email === email ? { ...a, notifs: (a.notifs || []).filter((n) => !n.read) } : a,
+      ),
+    }))
+    if (!readIds.length) return
+    try {
+      const key = CLEARED_NOTIFS_KEY + email
+      const merged = [...new Set([...clearedNotifIds(email), ...readIds])].slice(
+        -CLEARED_NOTIFS_CAP,
+      )
+      localStorage.setItem(key, JSON.stringify(merged))
+    } catch {
+      /* private mode: cleared rows may return on the next poll */
+    }
+  }, [currentAccount])
 
   const openNotification = useCallback(
     (index: number) => {
@@ -9879,6 +9933,7 @@ const value = useMemo<TindahanContextValue>(
       pendingListings,
       myListings,
       refreshMyListings,
+      refreshListings,
       decidedListings,
       refreshDecidedListings,
       apiOrders,
@@ -9979,6 +10034,7 @@ const value = useMemo<TindahanContextValue>(
       toggleSellingWindow,
       saveProfile,
       markAllNotifsRead,
+      clearReadNotifs,
       openNotification,
       selectedConvId,
       setSelectedConvId,
@@ -10062,6 +10118,7 @@ const value = useMemo<TindahanContextValue>(
       pendingListings,
       myListings,
       refreshMyListings,
+      refreshListings,
       decidedListings,
       refreshDecidedListings,
       apiOrders,
@@ -10153,6 +10210,7 @@ const value = useMemo<TindahanContextValue>(
       toggleSellingWindow,
       saveProfile,
       markAllNotifsRead,
+      clearReadNotifs,
       openNotification,
       selectedConvId,
       myConversations,
