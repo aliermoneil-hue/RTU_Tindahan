@@ -86,6 +86,54 @@ class PublicFeedsTests(APITestCase):
         titles = [row["title"] for row in self.client.get("/api/v1/top-selling/").json()]
         self.assertEqual(titles, ["Live"])
 
+    def test_an_inactive_or_anonymized_seller_is_hidden_from_all_public_listing_queries(self):
+        inactive = make_user("2024-400004@rtu.edu.ph", is_active=False)
+        deleted_name = make_user("2024-400005@rtu.edu.ph")
+        deleted_name.display_name = "Deleted account"
+        deleted_name.save(update_fields=["display_name"])
+        inactive_listing = self.make_listing(
+            title="Inactive item", seller=inactive
+        )
+        deleted_listing = self.make_listing(
+            title="Anonymized item", seller=deleted_name
+        )
+        live = self.make_listing(title="Live item")
+
+        for path in (
+            "/api/v1/listings/?ordering=newest",
+            "/api/v1/listings/?search=Live&ordering=newest",
+            "/api/v1/listings/?category=school-supplies&ordering=newest",
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            rows = response.json().get("results", response.json())
+            self.assertEqual([row["title"] for row in rows], ["Live item"])
+
+        search = self.client.get("/api/v1/listings/?search=Inactive&ordering=newest")
+        self.assertEqual(search.status_code, status.HTTP_200_OK)
+        self.assertEqual(search.json()["results"], [])
+
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/listings/{inactive_listing.slug}/?ordering=newest"
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/listings/{deleted_listing.slug}/?ordering=newest"
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            [row["title"] for row in self.client.get("/api/v1/top-selling/").json()],
+            ["Live item"],
+        )
+        stats = self.client.get("/api/v1/stats/")
+        self.assertEqual(stats.status_code, status.HTTP_200_OK)
+        self.assertEqual(stats.json()["listings_on_sale"], 1)
+        self.assertEqual(live.availability_status, Listing.AvailabilityStatus.AVAILABLE)
+
     def test_the_carousel_photo_is_a_relative_media_path(self):
         """An absolute URL would freeze one tunnel hostname into the carousel."""
         listing = self.make_listing()

@@ -2060,6 +2060,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
     // the public feed or a seller's public shop profile.
     return [...officialLive, ...studentLive].filter(
       (p) =>
+        p.seller.trim().toLowerCase() !== 'deleted account' &&
         (!p.moderation || p.moderation === 'approved') &&
         p.left > 0 &&
         p.availability_status !== 'sold',

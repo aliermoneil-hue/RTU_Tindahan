@@ -1,8 +1,10 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.db import transaction
 from django.utils import timezone
 
 from .models import College, CollegeAlias, LoginAttempt, User
+from .services import deactivate_user_marketplace_activity, delete_user_account
 
 
 class CollegeAliasInline(admin.TabularInline):
@@ -109,6 +111,20 @@ class UserAdmin(BaseUserAdmin):
     )
 
     readonly_fields = ("date_joined", "last_login", "status_changed_at")
+
+    def save_model(self, request, obj, form, change):
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)
+            if not obj.is_active or obj.status != User.Status.ACTIVE:
+                deactivate_user_marketplace_activity(obj)
+
+    def delete_model(self, request, obj):
+        delete_user_account(obj)
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            for user in queryset:
+                delete_user_account(user)
 
 
 @admin.register(LoginAttempt)

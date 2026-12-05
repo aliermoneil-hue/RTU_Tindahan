@@ -210,7 +210,9 @@ class ListingViewSet(viewsets.ModelViewSet):
                 moderation_status=Listing.ModerationStatus.APPROVED,
                 availability_status=Listing.AvailabilityStatus.AVAILABLE,
                 seller__status="active",
+                seller__is_active=True,
             )
+            .exclude(seller__display_name__iexact="Deleted account")
             .order_by()
             .values("seller")
             .annotate(n=Count("pk"))
@@ -253,7 +255,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             # marketplace without anyone having to delete them by hand.
             seller__status="active",
             seller__is_active=True,
-        )
+        ) & ~Q(seller__display_name__iexact="Deleted account")
         own = Q(seller=user)
         asked_for_own = params.get("seller") == "me" or any(
             params.get(name)
@@ -656,7 +658,9 @@ def top_selling(request):
             availability_status=Listing.AvailabilityStatus.AVAILABLE,
             quantity__gt=0,
             seller__status="active",
+            seller__is_active=True,
         )
+        .exclude(seller__display_name__iexact="Deleted account")
         .order_by("-sold_count", "-view_count", "-created_at")[:5]
     )
 
