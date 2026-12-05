@@ -1,0 +1,36 @@
+/* Privacy notice page. The back row sits above the notice card and aligns
+   with its left edge; the button pill copies the product detail page's
+   `.back-btn` (ProductPage.css) so both pages navigate alike. */
+.privacy-back-row {
+  max-width: 760px;
+  margin: 0 auto 14px;
+}
+
+/* Go back button - compact pill style (matches the product detail page) */
+.privacy-back-row .back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.privacy-back-row .back-btn:hover {
+  background: var(--soft);
+  border-color: var(--navy);
+}
+:root[data-theme='dark'] .privacy-back-row .back-btn {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .privacy-back-row .back-btn:hover {
+  background: var(--soft);
+  border-color: var(--yellow);
+}

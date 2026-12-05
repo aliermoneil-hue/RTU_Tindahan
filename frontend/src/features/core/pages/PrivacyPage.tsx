@@ -1,14 +1,34 @@
+import { Icon } from '@/common/components/Icon'
+import { navigate } from '@/common/router/router'
+import './PrivacyPage.css'
+
 /**
  * PR-01: the privacy notice, in the application.
  *
  * The long version is `docs/policy/PRIVACY.md`. This is the same promise in the words
- * a student actually reads: what we keep, why, who sees it, how long, and how
+ * a member actually reads: what we keep, why, who sees it, how long, and how
  * to get out. It is linked from the sign-up checkbox, the sign-in page and the
  * Help Center, so the promise is visible exactly where the data is given.
  */
 export function PrivacyPage() {
+  // Same behaviour as the product detail page's back button: step back through
+  // the history, or land on the marketplace when the page was opened directly.
+  const handleGoBack = () => {
+    if (window.history.length > 1) {
+      window.history.back()
+    } else {
+      navigate('marketplace')
+    }
+  }
+
   return (
     <div className="section">
+      <div className="privacy-back-row">
+        <button type="button" className="back-btn" onClick={handleGoBack}>
+          <Icon name="triL" /> Back
+        </button>
+      </div>
+
       <div className="card stack" style={{ gap: 14, maxWidth: 760, margin: '0 auto' }}>
         <div className="stack" style={{ gap: 4 }}>
           <span className="tiny muted" style={{ letterSpacing: '.08em' }}>RTU TINDAHAN</span>
@@ -20,10 +40,12 @@ export function PrivacyPage() {
         </div>
 
         <Section title="What we keep, and why">
-          Your RTU email is your account and receives the verification code. Your name is what the
-          other side of a sale sees so you can meet. Program and year level are campus context. A
-          contact number is optional: it exists only so two people can arrange a meet-up, it appears
-          only when an order is accepted, and it disappears again when the order closes.
+          RTU students, faculty, and staff join with their @rtu.edu.ph address: it is your account
+          and receives the verification code. Your name is what the other side of a sale sees so
+          you can meet. Program and year level are campus context — on staff and faculty accounts
+          the program is recorded as RTU staff or Faculty and the year level as Not Applicable. A
+          contact number is optional: it exists only so two people can arrange a meet-up, it
+          appears only when an order is accepted, and it disappears again when the order closes.
         </Section>
 
         <Section title="What we never collect">
@@ -40,9 +62,9 @@ export function PrivacyPage() {
 
         <Section title="Who can see what">
           Approved listings and the forum are public. Office Staff see the Official Store's tickets
-          and stock. Moderators see held and reported content and the reason for a report, but never
-          who reported whom. Every staff action that changes something is written to an audit log
-          with the person's name on it.
+          and stock. Moderators review held and reported content and the Official Store's incoming
+          requests, and see the reason for a report, but never who reported whom. Every staff
+          action that changes something is written to an audit log with the person's name on it.
         </Section>
 
         <Section title="How long we keep it">
@@ -61,7 +83,8 @@ export function PrivacyPage() {
         </Section>
 
         <p className="small muted" style={{ margin: 0 }}>
-          The full statement, including what is verified by tests, is in <code>docs/policy/PRIVACY.md</code>.
+          This is the short version. The full statement is kept on file by the project — including
+          what automated tests verify — and is available on request.
         </p>
       </div>
     </div>
