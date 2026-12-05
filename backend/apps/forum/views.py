@@ -346,6 +346,24 @@ class ForumPostViewSet(
         post = self.get_object()
         if post.author_id != request.user.id and not is_staff(request.user):
             raise PermissionDenied("You can only delete your own posts.")
+        if (
+            is_staff(request.user)
+            and post.moderation_status == ForumPost.ModerationStatus.NEEDS_REVIEW
+            and post.author_id
+            and post.author_id != request.user.id
+        ):
+            summary = excerpt(post.title or post.body, limit=100) or f"Post {post.pk}"
+            notify(
+                post.author,
+                (
+                    f'Forum post removed: Your forum post "{summary}" that was under review was removed '
+                    "by a moderator for violating community guidelines."
+                ),
+                kind="report",
+                link_kind="post",
+                link_id=post.pk,
+                actor=request.user,
+            )
         if is_staff(request.user) and post.author_id != request.user.id:
             record(
                 request.user,

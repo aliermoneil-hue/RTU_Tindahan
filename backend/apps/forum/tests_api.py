@@ -968,6 +968,33 @@ class ForumScreeningApiTests(APITestCase):
         self.assertEqual(notice.link_kind, "post")
         self.assertEqual(notice.link_id, str(post_id))
 
+    def test_deleting_a_held_post_notifies_its_author(self):
+        from apps.notifications.models import Notification
+
+        post_id = self.post(
+            title="Selling answer keys",
+            body="Complete exam answers for the midterm. Message me.",
+        ).json()["id"]
+
+        self.client.force_authenticate(self.moderator)
+        response = self.client.delete(f"/api/v1/forum/posts/{post_id}/")
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(ForumPost.objects.filter(pk=post_id).exists())
+        notice = Notification.objects.get(
+            user=self.author,
+            text__contains="was under review was removed",
+        )
+        self.assertEqual(notice.kind, Notification.Kind.REPORT)
+        self.assertEqual(
+            notice.text,
+            'Forum post removed: Your forum post "Selling answer keys" that was under review was removed '
+            "by a moderator for violating community guidelines.",
+        )
+        self.assertEqual(notice.link_kind, "post")
+        self.assertEqual(notice.link_id, str(post_id))
+        self.assertEqual(notice.actor, self.moderator)
+
     def test_restoring_an_ordinary_post_does_not_invent_an_approval(self):
         from apps.notifications.models import Notification
 

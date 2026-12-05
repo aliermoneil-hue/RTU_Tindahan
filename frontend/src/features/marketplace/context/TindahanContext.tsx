@@ -6456,6 +6456,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       }
       const liveCm = f.comments.filter((c) => !c.deleted && !c.hidden).length
       const extra = `${liveCm ? ` its ${liveCm} comment${liveCm === 1 ? '' : 's'},` : ''}${(f.imgs || []).length ? ' its photos,' : ''} and its reactions`
+      const feedIndex = db.feed.indexOf(f)
       confirmDlg({
         title: 'Delete this post?',
         msg:
@@ -6470,6 +6471,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         run: () => {
           const apiId = apiForumId(postId)
           if (apiId !== null) {
+            if (f.held) {
+              setDb((prev) => ({
+                ...prev,
+                feed: prev.feed.filter((post) => post.id !== postId),
+              }))
+            }
             void deleteForumPostApi(apiId)
               .then(async () => {
                 await refreshForum()
@@ -6479,6 +6486,14 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
                 toast('Post deleted.')
               })
               .catch((err) => {
+                if (f.held) {
+                  setDb((prev) => {
+                    if (prev.feed.some((post) => post.id === postId)) return prev
+                    const feed = [...prev.feed]
+                    feed.splice(Math.min(feedIndex, feed.length), 0, f)
+                    return { ...prev, feed }
+                  })
+                }
                 void refreshForum()
                 toast(
                   err instanceof ApiRequestError
@@ -6552,7 +6567,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         },
       })
     },
-    [currentAccount, db.feed, isStaffUser, confirmDlg, selectedPostId, toast],
+    [currentAccount, db.feed, isStaffUser, confirmDlg, selectedPostId, setDb, refreshForum, toast],
   )
 
   const toggleForumReaction = useCallback(
