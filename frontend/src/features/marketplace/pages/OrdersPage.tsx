@@ -358,7 +358,7 @@ export function OrdersPage() {
           <div className="row between wrap">
             <div>
               <span className="tiny muted">TICKET REFERENCE</span>
-              <div className="tk-id tnum">{sTxn.id}</div>
+              <div className="tk-id tnum">{sTxn.id.replace(/^api:/i, '')}</div>
             </div>
             {sTxn.queue && (
               <div style={{ textAlign: 'right' }}>
@@ -399,9 +399,37 @@ export function OrdersPage() {
               <span className="tiny muted">PICKUP DATE</span>
               <br />
               <b>
-                {sTxn.pickup
-                  ? baoDate(sTxn.pickup)
-                  : 'Not set yet. The BAU will update it.'}
+                {(() => {
+                  const pickupDate =
+                    sTxn.pickup ||
+                    sTxn.pickupDate ||
+                    sTxn.scheduledDate ||
+                    sTxn.meetupDate
+                  const status = baoStatusOf(sTxn)
+                  if (!pickupDate) {
+                    return status === 'Confirmed' || status === 'Ready for Pickup'
+                      ? 'Pickup date pending.'
+                      : 'Not set yet. The BAU will update it.'
+                  }
+                  const date = new Date(
+                    /^\d{4}-\d\d-\d\d$/.test(pickupDate)
+                      ? `${pickupDate}T00:00:00`
+                      : pickupDate,
+                  )
+                  const formattedDate = Number.isNaN(date.getTime())
+                    ? baoDate(pickupDate)
+                    : new Intl.DateTimeFormat('en-US', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      }).format(date)
+                  const timeWindow =
+                    sTxn.pickupWindow ||
+                    sTxn.meetup.match(/^Official RTU Store\s*·\s*(.+)$/)?.[1] ||
+                    OFFICIAL_PICKUP_WINDOW
+                  return `${formattedDate} · ${timeWindow}`
+                })()}
               </b>
             </div>
           </div>

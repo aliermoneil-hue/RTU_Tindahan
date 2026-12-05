@@ -503,6 +503,10 @@ export interface TransactionRecord {
   src?: 'Online' | 'Face to face'
   queue?: string | null
   pickup?: string
+  pickupDate?: string | null
+  scheduledDate?: string | null
+  meetupDate?: string | null
+  pickupWindow?: string
   note?: string
   staff?: string
   staffEmail?: string

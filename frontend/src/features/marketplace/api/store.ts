@@ -371,6 +371,7 @@ export function toTransactionRecord(
     meetup: dto.time_window
       ? `Official RTU Store · ${dto.time_window}`
       : 'Official RTU Store',
+    pickupWindow: dto.time_window,
     summary: lines.map((line) => `${line.qty} × ${line.name}`).join(', '),
     qty,
     total: Number(dto.total_amount),

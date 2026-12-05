@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.db import transaction
@@ -54,6 +56,13 @@ REASON_REQUIRED = {
     OfficialTicket.Status.ON_HOLD,
     OfficialTicket.Status.CANCELLED,
 }
+
+
+def _next_business_pickup_date():
+    pickup_date = timezone.localdate() + timedelta(days=1)
+    while pickup_date.weekday() >= 5:
+        pickup_date += timedelta(days=1)
+    return pickup_date
 
 
 def apply_movement(
@@ -434,11 +443,21 @@ def change_ticket_status(ticket, new_status, *, by=None, note=""):
         ticket.processed_by = by or ticket.processed_by
         if new_status == OfficialTicket.Status.CANCELLED:
             ticket.cancelled_reason = note
+        if new_status in {
+            OfficialTicket.Status.CONFIRMED,
+            OfficialTicket.Status.READY_FOR_PICKUP,
+        }:
+            if ticket.pickup_date is None:
+                ticket.pickup_date = _next_business_pickup_date()
+            if not ticket.time_window:
+                ticket.time_window = setting.pickup_window
         ticket.save(
             update_fields=[
                 "status",
                 "processed_by",
                 "cancelled_reason",
+                "pickup_date",
+                "time_window",
                 "updated_at",
             ]
         )
