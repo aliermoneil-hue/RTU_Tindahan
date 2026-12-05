@@ -616,22 +616,6 @@
   color: var(--ink);
 }
 
-/* Title input - vertical padding, divider below */
-.create-post-title-input {
-  width: 100%;
-  padding: 12px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  font-size: 15px;
-  color: var(--ink);
-  outline: none;
-  box-sizing: border-box;
-}
-.create-post-title-input::placeholder {
-  color: var(--muted);
-}
-
 /* Body textarea - vertical padding, min-height 96px */
 .create-post-body-input {
   width: 100%;
@@ -653,22 +637,7 @@
   outline: none;
 }
 
-/* Add to your post bar - rounded card */
-.create-post-add-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--soft);
-  flex: none;
-}
-.create-post-add-label {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--muted);
-}
+/* Photo toggle: the "Add to your post" bar was removed; the button stands alone */
 .create-post-photo-toggle {
   width: 36px;
   height: 36px;
@@ -894,9 +863,6 @@
     .create-post-author,
     .create-post-footer {
       padding-inline: 14px !important;
-    }
-    .create-post-add-bar {
-      padding-inline: 12px !important;
     }
   }
 

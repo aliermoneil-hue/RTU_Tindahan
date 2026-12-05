@@ -97,7 +97,6 @@ export function ForumPage() {
   const [createPostOpen, setCreatePostOpen] = useState(false)
   const [showPhotos, setShowPhotos] = useState(false)
   const [posting, setPosting] = useState(false)
-  const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [topic, setTopic] = useState<string>(TOPICS[0])
   const [imgs, setImgs] = useState<string[]>([])
@@ -117,7 +116,6 @@ export function ForumPage() {
   const closeCreatePost = useCallback(() => {
     setCreatePostOpen(false)
     setShowPhotos(false)
-    setTitle('')
     setBody('')
     setTopic(TOPICS[0])
     setImgs([])
@@ -201,7 +199,9 @@ export function ForumPage() {
             place: eventPlace.trim(),
           }
         : undefined
-    const ok = createForumPost(title, body, topic, notice, imgs || [], schedule)
+    // The composer has no title field: the backend expects an empty title and
+    // falls back to a body excerpt on the card.
+    const ok = createForumPost('', body, topic, notice, imgs || [], schedule)
     if (ok) {
       closeCreatePost()
       setForumSort('latest')
@@ -209,7 +209,7 @@ export function ForumPage() {
       setPosting(false)
     }
   }, [
-    title, body, topic, imgs, posting, notice, isSellingSchedule,
+    body, topic, imgs, posting, notice, isSellingSchedule,
     eventDate, eventStart, eventEnd, eventPlace,
     closeCreatePost, createForumPost, setForumSort,
   ])
@@ -366,17 +366,6 @@ export function ForumPage() {
                   </div>
                 </div>
 
-                <input
-                  className="create-post-title-input"
-                  id="fp-title"
-                  maxLength={120}
-                  value={title}
-                  placeholder="Title (optional)"
-                  aria-label="Post title"
-                  autoComplete="off"
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-
                 <textarea
                   className="create-post-body-input"
                   id="fp-text"
@@ -391,18 +380,15 @@ export function ForumPage() {
                   }}
                 />
 
-                <div className="create-post-add-bar">
-                  <span className="create-post-add-label">Add to your post</span>
-                  <button
-                    type="button"
-                    className="create-post-photo-toggle"
-                    aria-label="Add photo"
-                    title="Add photo"
-                    onClick={() => setShowPhotos((prev) => !prev)}
-                  >
-                    <Icon name="img" size="sm" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="create-post-photo-toggle"
+                  aria-label="Add photo"
+                  title="Add photo"
+                  onClick={() => setShowPhotos((prev) => !prev)}
+                >
+                  <Icon name="img" size="sm" />
+                </button>
 
                 {showPhotos && (
                   <div className="create-post-photos">
