@@ -13,6 +13,7 @@ from django.test import TestCase
 from apps.accounts.models import College, User
 from apps.catalog.models import Category, Listing
 from apps.forum.models import ForumPost
+from apps.orders.models import Order, OrderLine
 from apps.screening.models import ScreeningRule
 
 
@@ -70,6 +71,30 @@ class ResetSystemDataTests(TestCase):
         self.assertEqual(College.objects.count(), self.colleges_before)
         self.assertEqual(ScreeningRule.objects.count(), self.rules_before)
         self.assertIn("Empty. Configuration intact.", output)
+
+    def test_protected_rows_cleared_on_retry_do_not_report_as_remaining(self):
+        order = Order.objects.create(buyer=self.student, seller=self.admin)
+        OrderLine.objects.create(
+            order=order,
+            listing=self.listing,
+            title=self.listing.title,
+            quantity=1,
+            unit_price=self.listing.price,
+        )
+        Listing.objects.create(
+            seller=self.student,
+            category=self.category,
+            title="Another textbook",
+            description="Used once.",
+            price=100,
+        )
+
+        output = self.run_command("--yes", "--keep-media")
+
+        self.assertIn("Empty. Configuration intact.", output)
+        self.assertNotIn("Some rows resisted deletion", output)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(Listing.objects.count(), 0)
 
     def test_dry_run_changes_nothing(self):
         output = self.run_command("--dry-run")

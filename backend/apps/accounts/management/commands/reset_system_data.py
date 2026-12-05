@@ -141,6 +141,7 @@ class Command(BaseCommand):
             # (cascades), and a ProtectedError on the first pass is often cleared by
             # the second once its referrer is gone.
             for _ in range(2):
+                pass_errors = []
                 for count, label, model in plan:
                     if label == User._meta.label:
                         qs = model.objects.exclude(role="administrator")
@@ -152,7 +153,8 @@ class Command(BaseCommand):
                         deleted, _detail = qs.delete()
                         removed += deleted
                     except ProtectedError as exc:
-                        errors.append(f"{label}: {exc}")
+                        pass_errors.append(f"{label}: {exc}")
+                errors = pass_errors
         self.stdout.write(f"\nDeleted {removed} row(s).")
 
         if not options["keep_media"]:

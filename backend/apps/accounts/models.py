@@ -152,6 +152,19 @@ class User(AbstractBaseUser, PermissionsMixin):
         db_index=True,
         help_text="Official RTU email, for example 0000-000000@rtu.edu.ph.",
     )
+    student_number = models.CharField(
+        max_length=20,
+        null=True,
+        blank=True,
+        unique=True,
+        validators=[
+            RegexValidator(
+                regex=r"^\d{4}-\d{6}$",
+                message="Enter a student number in the format 0000-000000.",
+            )
+        ],
+        help_text="Optional override for accounts whose email does not contain their student number.",
+    )
     display_name = models.CharField(max_length=120)
     role = models.CharField(
         max_length=20,

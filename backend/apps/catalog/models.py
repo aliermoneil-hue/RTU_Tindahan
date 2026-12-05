@@ -365,12 +365,17 @@ def remove_photo_file(sender, instance, **kwargs):
 
 
 class ListingVariant(models.Model):
-    """A size or type of a listing. Stock lives here, not on the listing."""
+    """A listing option with its own stock and option-attribute values."""
 
     listing = models.ForeignKey(
         Listing, on_delete=models.CASCADE, related_name="variants"
     )
     name = models.CharField(max_length=80, help_text="e.g. Small, Medium, A4.")
+    attributes = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Option values such as {"Color": "Black", "Size": "Medium"}.',
+    )
     sku = models.CharField(max_length=64, blank=True)
     price = models.DecimalField(
         max_digits=10,

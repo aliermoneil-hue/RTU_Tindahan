@@ -41,24 +41,37 @@ use the recovery notes at the end rather than improvising in front of the panel.
 Expected: `0 0`. Anything else means a previous attempt left a held item — release
 or delete it first so the queue starts empty and the demo can show a real hold.
 
-**Accounts.** All four demo accounts are verified and active:
+**Capstone defense dataset.** The seed command prints the account/password
+cheat sheet and record counts when it completes. On the backend host, first take
+a database and media backup; `backup_database` supports SQLite, while PostgreSQL
+needs the host's normal `pg_dump` procedure. Then run:
+
+    python manage.py migrate
+    python manage.py reset_system_data --yes
+    python manage.py seed_defense_demo
+    systemctl --user restart rtu-tindahan
+    curl -s http://127.0.0.1:8000/health/
+
+The reset preserves college/reference data, categories, screening rules, store
+settings, and administrator accounts. The seed adds the required categories if
+they are missing. It refuses to run over existing member or marketplace data.
+The default shared demo password is `DemoPass123!`; the command prints it again
+at the end. These credentials are for a controlled defense demo, not a public
+deployment. If `DJANGO_DEBUG=False`, append `--force` to the seed command only
+after verifying that the configured database is the intended demo database.
 
 | Email | Role | Used for |
 | --- | --- | --- |
-| `2024-000001@rtu.edu.ph` | user (student) | browsing, posting, ordering |
-| `2024-000002@rtu.edu.ph` | office_staff | Official Store, inventory, walk-in sale |
-| `2024-000003@rtu.edu.ph` | moderator | moderation queue, forum reports |
-| `admin@rtu.edu.ph` | administrator | users and audit, database download |
+| `admin@rtu.edu.ph` | administrator / staff | users, appeals, moderation, audit |
+| `office.staff@rtu.edu.ph` | office staff | Official Store and inventory |
+| `moderator@rtu.edu.ph` | student moderator (`2024-100001`) | listing, forum, and message moderation |
+| `2024-200401@rtu.edu.ph` | verified student | seller and buyer flows |
+| `2024-200384@rtu.edu.ph` | verified student | seller and buyer flows |
+| `2024-200797@rtu.edu.ph` | verified student | seller and buyer flows |
+| `2024-200999@rtu.edu.ph` | suspended student | pending account appeal |
 
-Passwords are never stored in this repository. Sign in with the one you set; if
-it is forgotten, reset it once from the host (the value stays out of the repo
-and out of the transcript):
-
-    cd ~/RTU_Tindahan/backend && .venv/bin/python manage.py shell -c \
-      "from apps.accounts.models import User; u=User.objects.get(email='2024-000001@rtu.edu.ph'); \
-       u.set_password(input('new password: ')); u.save(update_fields=['password'])"
-
-Do that for each role you will use, before the demo, not during it.
+The suspended student cannot sign in until an administrator changes the account
+status. No Visitor user rows are seeded.
 
 ---
 

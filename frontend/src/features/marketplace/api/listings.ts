@@ -35,6 +35,7 @@ export interface ApiPhoto {
 export interface ApiVariant {
   id: number
   name: string
+  attributes?: Record<string, string>
   sku: string
   price: string | null
   unit_price: string
@@ -182,12 +183,37 @@ export function toPrototypeProduct(dto: ApiListing): PrototypeProduct {
   const variants = (dto.variants ?? []).filter((v) => v.is_active)
   const hasVariants = variants.length > 0
 
+  const variantOptions = variants.map((variant) =>
+    variant.attributes && Object.keys(variant.attributes).length
+      ? variant.attributes
+      : { Size: variant.name },
+  )
+  const attributeOrder = ['Color', 'Size', 'Condition']
+  const attributeNames = [...new Set(variantOptions.flatMap((options) => Object.keys(options)))].sort(
+    (left, right) => {
+      const leftOrder = attributeOrder.indexOf(left)
+      const rightOrder = attributeOrder.indexOf(right)
+      return (
+        (leftOrder < 0 ? Number.MAX_SAFE_INTEGER : leftOrder) -
+        (rightOrder < 0 ? Number.MAX_SAFE_INTEGER : rightOrder)
+      )
+    },
+  )
   const vars = hasVariants
     ? {
-        attrs: [{ name: 'Size', opts: variants.map((v) => v.name) }],
-        rows: variants.map((v) => ({
+        attrs: attributeNames.map((name) => ({
+          name,
+          opts: [
+            ...new Set(
+              variantOptions
+                .map((options) => options[name])
+                .filter((value): value is string => Boolean(value)),
+            ),
+          ],
+        })),
+        rows: variants.map((v, index) => ({
           id: `v${v.id}`,
-          opts: { Size: v.name },
+          opts: variantOptions[index],
           qty: v.available,
           onHand: v.on_hand,
           price: Number(v.unit_price),

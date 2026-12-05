@@ -41,9 +41,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_student_number(self, obj: User) -> str | None:
-        from .validators import student_number_from_email
-
-        return student_number_from_email(obj.email)
+        return obj.student_number or student_number_from_email(obj.email)
 
     def get_college(self, obj: User) -> str | None:
         return obj.college.name if obj.college else None

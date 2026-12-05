@@ -234,6 +234,7 @@ class ListingVariantSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
+            "attributes",
             "sku",
             "price",
             "unit_price",
