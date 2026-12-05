@@ -204,7 +204,7 @@ export function ForumReportsPage() {
         </p>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Report status">
+      <div className="tabs frtabs" role="tablist" aria-label="Report status">
         {tabs.map((t) => (
           <button
             key={t[0]}
@@ -218,10 +218,15 @@ export function ForumReportsPage() {
               (t[0] === 'under_review' && heldCount > 0)) && (
               <span className="tab-alert-dot" aria-hidden="true" />
             )}
-            {t[1]}{' '}
-            <span className="tnum">
-              ({t[0] === 'under_review' ? underReviewCount : cnt(t[0])})
-            </span>
+            {t[1]}
+            {t[0] === 'under_review' ? (
+              // A real count badge (sidebar-badge style), red when work waits.
+              <span className={`fr-count ${underReviewCount > 0 ? 'live' : ''}`.trim()}>
+                {underReviewCount}
+              </span>
+            ) : (
+              <span className="tnum">({cnt(t[0])})</span>
+            )}
           </button>
         ))}
       </div>
