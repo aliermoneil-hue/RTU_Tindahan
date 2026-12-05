@@ -191,6 +191,55 @@ class MessagingApiTests(APITestCase):
             ["I need help with my account.", "How can I assist?"],
         )
 
+    def test_support_open_uses_admin_first_and_reuses_the_existing_thread(self):
+        administrator = make_user(
+            "admin-support@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        make_user("office-support@rtu.edu.ph", role=User.Role.OFFICE_STAFF)
+        self.client.force_authenticate(self.buyer)
+
+        first = self.client.post(
+            "/api/v1/conversations/", {"support": True}, format="json"
+        )
+        second = self.client.post(
+            "/api/v1/conversations/", {"support": True}, format="json"
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.json())
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.json())
+        self.assertEqual(first.json()["seller_email"], administrator.email)
+        self.assertEqual(first.json()["id"], second.json()["id"])
+        self.assertEqual(Conversation.objects.count(), 1)
+
+    def test_support_open_falls_back_to_active_office_staff(self):
+        office_staff = make_user(
+            "office-support@rtu.edu.ph", role=User.Role.OFFICE_STAFF
+        )
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            "/api/v1/conversations/", {"support": True}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["seller_email"], office_staff.email)
+
+    def test_support_open_reports_when_no_active_support_account_exists(self):
+        administrator = make_user(
+            "admin-support@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        administrator.is_active = False
+        administrator.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            "/api/v1/conversations/", {"support": True}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("support", response.json())
+        self.assertEqual(Conversation.objects.count(), 0)
+
     def test_buyer_opens_official_ticket_thread_with_administrator_and_ticket_context(self):
         administrator = make_user(
             "admin-ticket@rtu.edu.ph", role=User.Role.ADMINISTRATOR

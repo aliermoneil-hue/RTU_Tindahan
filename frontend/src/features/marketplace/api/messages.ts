@@ -64,6 +64,7 @@ export async function openConversation(input: {
   buyerEmail?: string
   listingSlug?: string | null
   ticketReference?: string | null
+  support?: boolean
 }): Promise<ApiConversation> {
   return apiFetch<ApiConversation>('/conversations/', {
     method: 'POST',
@@ -72,6 +73,7 @@ export async function openConversation(input: {
       ...(input.buyerEmail ? { buyer_email: input.buyerEmail } : {}),
       ...(input.listingSlug ? { listing: input.listingSlug } : {}),
       ...(input.ticketReference ? { ticket_reference: input.ticketReference } : {}),
+      ...(input.support ? { support: true } : {}),
     },
   })
 }

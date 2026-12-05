@@ -663,6 +663,14 @@ export function HelpCenterPage() {
   const [catMenuOpen, setCatMenuOpen] = useState(false)
   const catDropdownRef = useRef<HTMLDivElement | null>(null)
 
+  const handleContactAdmin = () => {
+    if (!user) {
+      navigate('login')
+      return
+    }
+    navigate('messages?support=admin')
+  }
+
   useEffect(() => {
     const onHashChange = () => {
       const raw = window.location.hash.replace(/^#\/?/, '')
@@ -894,7 +902,7 @@ export function HelpCenterPage() {
               <button
                 type="button"
                 className="btn ghost sm"
-                onClick={() => navigate('messages')}
+                onClick={handleContactAdmin}
               >
                 <Icon name="msg" size="sm" />
                 Open Messages
@@ -1090,13 +1098,7 @@ export function HelpCenterPage() {
                   <button
                     type="button"
                     className="btn ghost sm"
-                    onClick={() => {
-                      if (!user) {
-                        navigate('login')
-                        return
-                      }
-                      navigate('messages')
-                    }}
+                    onClick={handleContactAdmin}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
                     <Icon name="msg" size="sm" />
@@ -1244,7 +1246,7 @@ export function HelpCenterPage() {
               <button
                 type="button"
                 className="btn ghost sm"
-                onClick={() => navigate('messages')}
+                onClick={handleContactAdmin}
               >
                 <Icon name="msg" size="sm" />
                 Open Messages
