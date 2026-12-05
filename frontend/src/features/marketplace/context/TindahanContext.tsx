@@ -6134,6 +6134,30 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         toast('That is your own listing.')
         return
       }
+      const product = productId ? byId(productId) : undefined
+      if (product?.apiListingId) {
+        void (async () => {
+          try {
+            const conversation = await openConversation({
+              sellerEmail,
+              listingSlug: product.id.replace(/^api:/, ''),
+            })
+            setDb((prev) =>
+              mergeApiConversations(prev, [conversation], currentAccount.email),
+            )
+            await refreshConversations()
+            setSelectedConvId(`api:cv-${conversation.id}`)
+            navigate('messages')
+          } catch (err) {
+            toast(
+              err instanceof ApiRequestError
+                ? err.message
+                : 'Could not open that conversation.',
+            )
+          }
+        })()
+        return
+      }
       let targetConvId = ''
       const now = new Date().toISOString()
 
@@ -6170,7 +6194,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         }
       }, 0)
     },
-    [currentAccount, acctByEmail, toast, pairKey],
+    [currentAccount, byId, refreshConversations, toast],
   )
 
   const openSellerRequestChat = useCallback(

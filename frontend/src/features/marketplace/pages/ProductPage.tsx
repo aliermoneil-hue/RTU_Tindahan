@@ -954,7 +954,7 @@ export function ProductPage() {
                       toast('That is your own listing.')
                       return
                     }
-                    openSellerConversation(p.owner ?? null)
+                    openSellerConversation(p.owner ?? null, p.id)
                   }}
                 >
                   <Icon name="msg" size="sm" />
