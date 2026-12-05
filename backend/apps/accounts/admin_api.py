@@ -24,7 +24,7 @@ import os
 import sqlite3
 import tempfile
 
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -188,16 +188,21 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
             target.suspended_until = None
         # A ban is always indefinite: no expiry.
         target.is_active = new_status == User.Status.ACTIVE
-        target.save(
-            update_fields=[
-                "status",
-                "suspended_until",
-                "status_note",
-                "status_changed_at",
-                "status_changed_by",
-                "is_active",
-            ]
-        )
+        with transaction.atomic():
+            target.save(
+                update_fields=[
+                    "status",
+                    "suspended_until",
+                    "status_note",
+                    "status_changed_at",
+                    "status_changed_by",
+                    "is_active",
+                ]
+            )
+            if new_status != User.Status.ACTIVE:
+                from .services import deactivate_user_marketplace_activity
+
+                deactivate_user_marketplace_activity(target)
 
         if new_status in {User.Status.SUSPENDED, User.Status.BANNED}:
             # End the session now, not at the next request.

@@ -84,7 +84,8 @@ def stats(request):
         availability_status=Listing.AvailabilityStatus.AVAILABLE,
         quantity__gt=0,
         seller__status="active",
-    ).count()
+        seller__is_active=True,
+    ).exclude(seller__display_name__iexact="Deleted account").count()
     completed_pickups = OfficialTicket.objects.filter(
         status=OfficialTicket.Status.CLAIMED
     ).count()

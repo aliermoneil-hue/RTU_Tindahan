@@ -770,29 +770,7 @@ class DeleteAccountView(APIView):
         serializer.is_valid(raise_exception=True)
         user = request.user
 
-        # Check whether deleting this user would break listings or tickets.
-        from apps.catalog.models import Listing
-        from apps.store.models import OfficialTicket
-
-        has_listings = Listing.objects.filter(seller=user).exists()
-        has_tickets = OfficialTicket.objects.filter(buyer=user).exists() or (
-            hasattr(OfficialTicket, "processed_by")
-            and OfficialTicket.objects.filter(processed_by=user).exists()
-        )
-
-        if has_listings or has_tickets:
-            # Cannot hard-delete: deactivate and scrub personal data instead.
-            user.is_active = False
-            user.display_name = "Deleted account"
-            user.email = f"deleted_{user.pk}@rtu.edu.ph"
-            user.contact_number = ""
-            user.profile_photo = None
-            user.save()
-            user_pk = user.pk
-        else:
-            user_pk = user.pk
-            user.delete()
-
-        # Remove auth tokens so all sessions are invalidated.
-        Token.objects.filter(user_id=user_pk).delete()
+        from .services import delete_user_account
+        with transaction.atomic():
+            delete_user_account(user)
         return Response(status=status.HTTP_204_NO_CONTENT)

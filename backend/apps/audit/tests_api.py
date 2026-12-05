@@ -6,11 +6,13 @@ import tempfile
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.contrib import admin
+from django.db import connection
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase, APITransactionTestCase
 
-from django.db import connection
+from apps.accounts.admin import UserAdmin
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
@@ -148,7 +150,11 @@ class AdminUsersApiTests(APITestCase):
         self.client.credentials()
 
         # The listing leaves the marketplace.
-        self.assertEqual(rows(self.client.get("/api/v1/listings/")), [])
+        self.assertEqual(rows(self.client.get("/api/v1/listings/?ordering=newest")), [])
+        self.listing.refresh_from_db()
+        self.assertEqual(
+            self.listing.availability_status, Listing.AvailabilityStatus.REMOVED
+        )
 
         entry = AuditLog.objects.get(action="suspend user")
         self.assertEqual(entry.actor, self.admin)
@@ -163,6 +169,17 @@ class AdminUsersApiTests(APITestCase):
         )
         self.assertIn(
             login.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)
+        )
+
+    def test_django_admin_deletion_anonymizes_and_removes_the_users_listing(self):
+        UserAdmin(User, admin.site).delete_model(None, self.target)
+
+        self.target.refresh_from_db()
+        self.listing.refresh_from_db()
+        self.assertFalse(self.target.is_active)
+        self.assertEqual(self.target.display_name, "Deleted account")
+        self.assertEqual(
+            self.listing.availability_status, Listing.AvailabilityStatus.REMOVED
         )
 
     def test_restoring_access_notifies_and_audits(self):

@@ -2,12 +2,15 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import PendingRegistration, User
+from apps.catalog.models import Category, Listing
+from apps.orders.models import Order, OrderLine
 
 STUDENT_PAYLOAD = {
     "email": "2024-123456@rtu.edu.ph",
@@ -427,6 +430,76 @@ class ProfileTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_delete_account_removes_listings_cancels_open_orders_and_keeps_history(self):
+        category = Category.objects.create(name="Account deletion items")
+        listing = Listing.objects.create(
+            seller=self.user,
+            category=category,
+            title="Laptop",
+            description="Used laptop.",
+            listing_type=Listing.Type.PRODUCT,
+            condition=Listing.Condition.USED,
+            price="100.00",
+            quantity=1,
+            meetup_place="Library",
+            moderation_status=Listing.ModerationStatus.APPROVED,
+            availability_status=Listing.AvailabilityStatus.AVAILABLE,
+        )
+        listing.quantity = 0
+        listing.availability_status = Listing.AvailabilityStatus.SOLD
+        listing.save(update_fields=["quantity", "availability_status"])
+        buyer = User.objects.create_user(
+            email="2024-654321@rtu.edu.ph",
+            display_name="Buyer",
+            password="SecurePass123!",
+            member_type=User.MemberType.STUDENT,
+            college="College of ICT",
+            year_level=2,
+        )
+
+        def make_order(reference, order_status):
+            order = Order.objects.create(
+                reference=reference,
+                buyer=buyer,
+                seller=self.user,
+                status=order_status,
+            )
+            OrderLine.objects.create(
+                order=order,
+                listing=listing,
+                title=listing.title,
+                quantity=1,
+                unit_price=listing.price,
+            )
+            return order
+
+        requested = make_order("ORD-DELETE-REQUESTED", Order.Status.REQUESTED)
+        accepted = make_order("ORD-DELETE-ACCEPTED", Order.Status.ACCEPTED)
+        accepted.stock_held_at = timezone.now()
+        accepted.save(update_fields=["stock_held_at"])
+        completed = make_order("ORD-DELETE-COMPLETED", Order.Status.COMPLETED)
+
+        response = self.client.post(
+            "/api/v1/auth/delete-account/",
+            {"password": "SecurePass123!"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        listing.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertEqual(listing.availability_status, Listing.AvailabilityStatus.REMOVED)
+        self.assertEqual(listing.quantity, 1)
+        self.assertEqual(self.user.display_name, "Deleted account")
+        self.assertFalse(self.user.is_active)
+        requested.refresh_from_db()
+        accepted.refresh_from_db()
+        completed.refresh_from_db()
+        self.assertEqual(requested.status, Order.Status.CANCELLED)
+        self.assertEqual(accepted.status, Order.Status.CANCELLED)
+        self.assertEqual(completed.status, Order.Status.COMPLETED)
+        self.assertEqual(Order.objects.count(), 3)
 
     def test_delete_account_wrong_password(self):
         self.client.force_authenticate(self.user)
