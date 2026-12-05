@@ -171,7 +171,9 @@ class StoreSetting(models.Model):
 
         Falls back to the code's default when the admin has not set both times.
         """
-        fmt = lambda t: t and t.strftime('%-I:%M %p')  # noqa: E731
+        def fmt(value):
+            return value.strftime("%I:%M %p").lstrip("0") if value else ""
+
         if self.open_time and self.close_time:
             return f"{fmt(self.open_time)} to {fmt(self.close_time)}"
         return '8:00 AM to 5:00 PM'

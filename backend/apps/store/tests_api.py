@@ -1,8 +1,11 @@
 """API tests for the Official Store: tickets, stock, counts, and settings."""
 
 import json
+from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -343,6 +346,55 @@ class TicketApiTests(StoreApiTestCase):
 
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
         self.assertEqual(allowed.json()["status"], "confirmed")
+
+    def test_confirming_without_a_pickup_date_sets_next_business_day_and_window(self):
+        reference = self.order(1).json()["reference"]
+        self.client.force_authenticate(self.staff)
+
+        with patch("apps.store.services.timezone.localdate", return_value=date(2026, 12, 4)):
+            response = self.client.post(
+                f"/api/v1/store/tickets/{reference}/transition/",
+                {"status": "confirmed"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()["pickup_date"], "2026-12-07")
+        self.assertEqual(response.json()["time_window"], "8:00 AM to 5:00 PM")
+        ticket = OfficialTicket.objects.get(reference=reference)
+        self.assertEqual(ticket.pickup_date, date(2026, 12, 7))
+        self.assertEqual(ticket.time_window, "8:00 AM to 5:00 PM")
+
+    def test_confirming_preserves_the_buyer_selected_pickup_date(self):
+        requested_pickup_date = timezone.localdate() + timedelta(days=5)
+        self.client.force_authenticate(self.student)
+        created = self.client.post(
+            "/api/v1/store/tickets/",
+            {
+                "items": [
+                    {
+                        "listing": self.listing.pk,
+                        "variant": self.variant.pk,
+                        "quantity": 1,
+                    }
+                ],
+                "pickup_date": requested_pickup_date.isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.json())
+        self.assertEqual(created.json()["pickup_date"], requested_pickup_date.isoformat())
+
+        self.client.force_authenticate(self.staff)
+        confirmed = self.client.post(
+            f"/api/v1/store/tickets/{created.json()['reference']}/transition/",
+            {"status": "confirmed"},
+            format="json",
+        )
+
+        self.assertEqual(confirmed.status_code, status.HTTP_200_OK, confirmed.json())
+        self.assertEqual(confirmed.json()["pickup_date"], requested_pickup_date.isoformat())
+        self.assertEqual(confirmed.json()["time_window"], "8:00 AM to 5:00 PM")
 
     def test_a_student_can_cancel_their_own_request_and_stock_returns(self):
         reference = self.order(2).json()["reference"]
