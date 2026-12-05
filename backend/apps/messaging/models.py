@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.catalog.models import Listing
+from apps.store.models import OfficialTicket
 
 
 class Conversation(models.Model):
@@ -9,6 +10,13 @@ class Conversation(models.Model):
 
     listing = models.ForeignKey(
         Listing,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="conversations",
+    )
+    official_ticket = models.ForeignKey(
+        OfficialTicket,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,

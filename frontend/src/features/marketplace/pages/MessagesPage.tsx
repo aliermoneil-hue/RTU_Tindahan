@@ -176,9 +176,13 @@ export function MessagesPage() {
     const seller = route.params.get('seller') || undefined
     const listingSlug = route.params.get('listing') || null
     const orderId = route.params.get('order') || undefined
-    if (!seller || !currentAccount) return
+    const ticketReference = route.params.get('ticket') || undefined
+    if ((!seller && !ticketReference) || !currentAccount) return
 
     const match = myConversations.find((c) => {
+      if (ticketReference) {
+        return c.ref.type === 'order' && c.ref.id === ticketReference
+      }
       if (c.seller !== seller) return false
       if (listingSlug && c.ref.type === 'product')
         return c.ref.id === `api:${listingSlug}`
@@ -189,7 +193,7 @@ export function MessagesPage() {
       if (selectedConvId !== match.id) setSelectedConvId(match.id)
       return
     }
-    void openThreadWith({ sellerEmail: seller, listingSlug })
+    void openThreadWith({ sellerEmail: seller, listingSlug, ticketReference })
   }, [route.params, currentAccount, myConversations, selectedConvId, openThreadWith, setSelectedConvId])
 
   // Focus the composer on a freshly opened, empty thread so the buyer can type

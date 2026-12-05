@@ -8,10 +8,11 @@ from rest_framework.test import APITestCase
 from unittest.mock import patch
 
 from apps.accounts.models import User
-from apps.catalog.models import Category, Listing
+from apps.catalog.models import Category, Listing, ListingVariant
 from apps.audit.models import AuditLog
 from apps.messaging.models import Conversation, Message
 from apps.notifications.models import Notification
+from apps.store.models import OfficialTicket, TicketItem
 
 
 def make_user(email, **extra):
@@ -189,6 +190,69 @@ class MessagingApiTests(APITestCase):
             [message["body"] for message in user_thread["messages"]],
             ["I need help with my account.", "How can I assist?"],
         )
+
+    def test_buyer_opens_official_ticket_thread_with_administrator_and_ticket_context(self):
+        administrator = make_user(
+            "admin-ticket@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        self.listing.title = "Official RTU Sablay"
+        self.listing.is_official = True
+        self.listing.save(update_fields=["title", "is_official"])
+        variant = ListingVariant.objects.create(
+            listing=self.listing,
+            name="Large",
+            on_hand=1,
+            available=1,
+        )
+        ticket = OfficialTicket.objects.create(
+            reference="TXN-261205-012",
+            buyer=self.buyer,
+        )
+        TicketItem.objects.create(
+            ticket=ticket,
+            listing=self.listing,
+            variant=variant,
+            quantity=1,
+            unit_price=self.listing.price,
+        )
+
+        self.client.force_authenticate(self.buyer)
+        opened = self.client.post(
+            "/api/v1/conversations/",
+            {"ticket_reference": ticket.reference},
+            format="json",
+        )
+
+        self.assertEqual(opened.status_code, status.HTTP_201_CREATED, opened.json())
+        body = opened.json()
+        self.assertEqual(body["buyer_email"], self.buyer.email)
+        self.assertEqual(body["seller_email"], administrator.email)
+        self.assertEqual(body["ticket_reference"], ticket.reference)
+        self.assertEqual(
+            body["ticket_item_context"], "Official RTU Sablay (Large)"
+        )
+        self.assertEqual(body["listing_slug"], self.listing.slug)
+        conversation = Conversation.objects.get(pk=body["id"])
+        self.assertEqual(conversation.official_ticket, ticket)
+
+    def test_official_ticket_reference_must_belong_to_current_buyer(self):
+        administrator = make_user(
+            "admin-ticket-owner@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        ticket = OfficialTicket.objects.create(
+            reference="TXN-261205-013",
+            buyer=self.stranger,
+        )
+
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/conversations/",
+            {"ticket_reference": ticket.reference},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Conversation.objects.count(), 0)
 
     def test_administrator_can_initiate_a_message_to_a_user(self):
         administrator = make_user(

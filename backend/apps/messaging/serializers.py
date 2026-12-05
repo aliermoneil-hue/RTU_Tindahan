@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.catalog.models import Listing
+from apps.store.models import OfficialTicket
 
 from .models import Conversation, ConversationReport, Message
 
@@ -48,6 +49,10 @@ class ConversationSerializer(serializers.ModelSerializer):
     seller_role = serializers.CharField(source="seller.role", read_only=True)
     listing_title = serializers.CharField(source="listing.title", read_only=True, default=None)
     listing_slug = serializers.CharField(source="listing.slug", read_only=True, default=None)
+    ticket_reference = serializers.CharField(
+        source="official_ticket.reference", read_only=True, default=None
+    )
+    ticket_item_context = serializers.SerializerMethodField()
     messages = MessageSerializer(many=True, read_only=True)
     unread = serializers.SerializerMethodField()
 
@@ -66,6 +71,8 @@ class ConversationSerializer(serializers.ModelSerializer):
             "listing",
             "listing_title",
             "listing_slug",
+            "ticket_reference",
+            "ticket_item_context",
             "messages",
             "unread",
             "created_at",
@@ -79,12 +86,25 @@ class ConversationSerializer(serializers.ModelSerializer):
             return 0
         return obj.unread_for(request.user)
 
+    def get_ticket_item_context(self, obj):
+        if not obj.official_ticket_id:
+            return None
+        items = obj.official_ticket.items.all()
+        return ", ".join(
+            f"{item.listing.title}"
+            + (f" ({item.variant.name})" if item.variant_id else "")
+            for item in items
+        )
+
 
 class ConversationOpenSerializer(serializers.Serializer):
     """The caller names the other party; the buyer/seller roles come from that."""
 
     seller_email = serializers.EmailField(required=False, allow_blank=True, default="")
     buyer_email = serializers.EmailField(required=False, allow_blank=True, default="")
+    ticket_reference = serializers.CharField(
+        required=False, allow_blank=True, max_length=20, default=""
+    )
     listing = serializers.SlugRelatedField(
         slug_field="slug",
         queryset=Listing.objects.all(),
@@ -97,13 +117,59 @@ class ConversationOpenSerializer(serializers.Serializer):
         me = request.user
         seller_email = (attrs.get("seller_email") or "").strip().lower()
         buyer_email = (attrs.get("buyer_email") or "").strip().lower()
+        ticket_reference = (attrs.get("ticket_reference") or "").strip()
+        named_parties = sum(
+            bool(value) for value in (seller_email, buyer_email, ticket_reference)
+        )
 
-        if bool(seller_email) == bool(buyer_email):
+        if named_parties != 1:
             raise serializers.ValidationError(
-                {"detail": "Name exactly one other person: seller_email or buyer_email."}
+                {
+                    "detail": (
+                        "Name exactly one other person with seller_email, buyer_email, "
+                        "or ticket_reference."
+                    )
+                }
             )
 
-        if seller_email:
+        if ticket_reference:
+            ticket = (
+                OfficialTicket.objects.filter(reference=ticket_reference, buyer=me)
+                .prefetch_related("items__listing", "items__variant")
+                .first()
+            )
+            if ticket is None:
+                raise serializers.ValidationError(
+                    {"ticket_reference": "No ticket with that reference belongs to you."}
+                )
+            seller = (
+                User.objects.filter(
+                    role=User.Role.ADMINISTRATOR,
+                    is_active=True,
+                    status=User.Status.ACTIVE,
+                )
+                .order_by("pk")
+                .first()
+            )
+            if seller is None:
+                seller = (
+                    User.objects.filter(
+                        role=User.Role.OFFICE_STAFF,
+                        is_active=True,
+                        status=User.Status.ACTIVE,
+                    )
+                    .order_by("pk")
+                    .first()
+                )
+            if seller is None:
+                raise serializers.ValidationError(
+                    {"ticket_reference": "The Official Store account is unavailable."}
+                )
+            attrs["official_ticket"] = ticket
+            buyer = me
+            attrs["buyer"] = me
+            attrs["seller"] = seller
+        elif seller_email:
             seller = User.objects.filter(email__iexact=seller_email).first()
             if seller is None:
                 raise serializers.ValidationError({"seller_email": "No member uses that email."})
@@ -122,18 +188,32 @@ class ConversationOpenSerializer(serializers.Serializer):
         return attrs
 
     def create(self, validated_data):
-        listing = validated_data.get("listing")
+        ticket = validated_data.get("official_ticket")
+        ticket_item = (
+            ticket.items.select_related("listing").first() if ticket is not None else None
+        )
+        listing = (
+            ticket_item.listing
+            if ticket_item is not None
+            else validated_data.get("listing")
+        )
         with transaction.atomic():
             conversation, created = Conversation.objects.get_or_create(
                 buyer=validated_data["buyer"],
                 seller=validated_data["seller"],
-                defaults={"listing": listing},
+                defaults={"listing": listing, "official_ticket": ticket},
             )
-            # A later thread about a different item keeps the newer context, so
-            # the header on both sides names something the buyer is asking about.
-            if not created and listing is not None and conversation.listing_id != listing.pk:
-                conversation.listing = listing
-                conversation.save(update_fields=["listing", "updated_at"])
+            if not created:
+                # A later thread about a different item keeps the newer context.
+                update_fields = []
+                if listing is not None and conversation.listing_id != listing.pk:
+                    conversation.listing = listing
+                    update_fields.append("listing")
+                if ticket is not None and conversation.official_ticket_id != ticket.pk:
+                    conversation.official_ticket = ticket
+                    update_fields.append("official_ticket")
+                if update_fields:
+                    conversation.save(update_fields=[*update_fields, "updated_at"])
         return conversation
 
 
