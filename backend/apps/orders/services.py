@@ -193,9 +193,15 @@ def place_order(
 
     # Duplicate guard: a buyer double-clicking "Send order request" can fire the
     # same creation twice within a few seconds. Reject if an identical request
-    # (same buyer, seller, meetup details, still REQUESTED) was already placed
-    # recently — the first one stands, the second is a no-op that returns it.
-    duplicate = (
+    # (same buyer, seller, meetup details, quantities, still REQUESTED) was
+    # already placed recently — the first one stands, the second returns it.
+    requested_quantities = {}
+    for row in lines:
+        listing_id = row["listing"].pk
+        requested_quantities[listing_id] = (
+            requested_quantities.get(listing_id, 0) + int(row["quantity"])
+        )
+    duplicate_candidates = (
         Order.objects.filter(
             buyer=buyer,
             seller_id=seller_id,
@@ -207,8 +213,18 @@ def place_order(
             created_at__gte=timezone.now() - timedelta(seconds=10),
         )
         .select_related("buyer", "seller")
-        .first()
+        .prefetch_related("lines")
     )
+    duplicate = None
+    for candidate in duplicate_candidates:
+        existing_quantities = {}
+        for line in candidate.lines.all():
+            existing_quantities[line.listing_id] = (
+                existing_quantities.get(line.listing_id, 0) + line.quantity
+            )
+        if existing_quantities == requested_quantities:
+            duplicate = candidate
+            break
     if duplicate:
         return duplicate
 

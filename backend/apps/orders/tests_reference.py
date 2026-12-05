@@ -15,7 +15,7 @@ from django.test import TestCase
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Listing
-from apps.orders.models import Order
+from apps.orders.models import Order, OrderLine
 from apps.orders.services import _next_reference, place_order
 
 
@@ -91,6 +91,25 @@ class ReferenceNumberTests(TestCase):
         self.assertEqual(calls["n"], 2, "the collision must be retried once, not raised")
         self.assertEqual(order.reference, "ORD-990101-002")
         self.assertEqual(Order.objects.filter(reference=order.reference).count(), 1)
+
+    def test_a_different_line_request_is_not_treated_as_a_duplicate(self):
+        existing = self.order_with("ORD-990101-001")
+        OrderLine.objects.create(
+            order=existing,
+            listing=self.listing,
+            title=self.listing.title,
+            quantity=1,
+            unit_price=self.listing.price,
+        )
+
+        order = place_order(
+            buyer=self.buyer,
+            lines=[{"listing": self.listing, "quantity": 2}],
+            meetup_place="Main lobby",
+        )
+
+        self.assertNotEqual(order.pk, existing.pk)
+        self.assertEqual(order.lines.get().quantity, 2)
 
     def test_the_number_keeps_widening_past_nine_hundred_and_ninety_nine(self):
         from django.utils import timezone
