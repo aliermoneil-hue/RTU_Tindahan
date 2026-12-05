@@ -180,8 +180,10 @@ const handleStaffRescheduleSave = async () => {
     }
   }, [shopTabDropdownOpen])
 
-// Incoming orders: new / accepted / ready / past filter + overflow menu state
-const [reqFilter, setReqFilter] = useState<'new' | 'reserved' | 'accepted' | 'ready' | 'past'>('new')
+// Incoming orders: reserved / new / accepted / ready / past filter + overflow
+// menu state. Staff (Official RTU Store) default to "For reservation" — the
+// first step of the chronological flow; regular sellers keep "To accept".
+const [reqFilter, setReqFilter] = useState<'new' | 'reserved' | 'accepted' | 'ready' | 'past'>(isStaffUser ? 'reserved' : 'new')
 const [openMenuId, setOpenMenuId] = useState<string | null>(null)
 
 // Mobile: custom dropdown for the admin Incoming orders tab filter
@@ -432,8 +434,8 @@ useEffect(() => {
     label: string
     count: number
   }[] = [
-    { key: 'new', label: 'To accept', count: newStaffTxns.length },
     { key: 'reserved', label: 'For reservation', count: reservedStaffTxns.length },
+    { key: 'new', label: 'To accept', count: newStaffTxns.length },
     { key: 'accepted', label: 'Ready for Pickup', count: acceptedStaffTxns.length },
     { key: 'ready', label: 'Awaiting to be claimed', count: readyStaffTxns.length },
     { key: 'past', label: 'Past', count: pastStaffTxns.length },
@@ -442,20 +444,34 @@ useEffect(() => {
   // of exactly those lists — shared with the sidebar link, so both badges
   // always read the same number.
   const activeIncomingCount = baoActiveTicketCount(db.txn)
+  // The pill the Incoming orders queue opens on: "For reservation" leads the
+  // chronological workflow, falling back to the first pill that actually has
+  // tickets so the queue never opens on an empty one.
+  const landingFilter = () =>
+    reservedStaffTxns.length > 0
+      ? 'reserved'
+      : newStaffTxns.length > 0
+        ? 'new'
+        : acceptedStaffTxns.length > 0
+          ? 'accepted'
+          : 'ready'
   // Opening the queue from the KPI should land on a pill that has something
-  // in it, not on an empty "To accept".
+  // in it, not on an empty "For reservation".
   const openIncomingOrders = () => {
     setShopTab('orders')
-    setReqFilter(
-      newStaffTxns.length > 0
-        ? 'new'
-        : reservedStaffTxns.length > 0
-          ? 'reserved'
-          : acceptedStaffTxns.length > 0
-            ? 'accepted'
-            : 'ready',
-    )
+    setReqFilter(landingFilter())
   }
+  // Every open of the Incoming orders tab (shop tab bar, mobile dropdown or
+  // the dashboard KPI) re-applies that default for staff; re-renders while
+  // already on the tab never clobber a manual pill pick.
+  const prevShopTabRef = useRef<string | null>(null)
+  useEffect(() => {
+    const opened = shopTab === 'orders' && prevShopTabRef.current !== 'orders'
+    prevShopTabRef.current = shopTab
+    if (opened && isStaffUser) setReqFilter(landingFilter())
+    // Land only on the open transition, not on ticket-count changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopTab, isStaffUser])
   const activeStaffTxns =
     reqFilter === 'new'
       ? newStaffTxns
@@ -1496,17 +1512,6 @@ useEffect(() => {
                 <>
                   <button
                     type="button"
-                    className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
-                    aria-pressed={reqFilter === 'new'}
-                    onClick={() => {
-                      setOpenMenuId(null)
-                      setReqFilter('new')
-                    }}
-                  >
-                    To accept · {newStaffTxns.length}
-                  </button>
-                  <button
-                    type="button"
                     className={`shop-req-seg-btn ${reqFilter === 'reserved' ? 'active' : ''}`.trim()}
                     aria-pressed={reqFilter === 'reserved'}
                     onClick={() => {
@@ -1515,6 +1520,17 @@ useEffect(() => {
                     }}
                   >
                     For reservation · {reservedStaffTxns.length}
+                  </button>
+                  <button
+                    type="button"
+                    className={`shop-req-seg-btn ${reqFilter === 'new' ? 'active' : ''}`.trim()}
+                    aria-pressed={reqFilter === 'new'}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReqFilter('new')
+                    }}
+                  >
+                    To accept · {newStaffTxns.length}
                   </button>
                   <button
                     type="button"
