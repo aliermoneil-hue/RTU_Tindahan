@@ -941,16 +941,6 @@ useEffect(() => {
                 >
                   Accept
                 </button>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => {
-                    setOpenMenuId(null)
-                    void actOnOrder(order.reference, 'declined')
-                  }}
-                >
-                  Decline
-                </button>
               </>
             ) : order.status === 'accepted' ? (
               <div className="row wrap" style={{ gap: 6 }}>
@@ -970,22 +960,6 @@ useEffect(() => {
               >
                 {order.status_display}
               </span>
-            )}
-            {(order.status === 'requested' || order.status === 'accepted') && rescheduleOpen !== order.reference && (
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => {
-                  setOpenMenuId(null)
-                  setRescheduleOpen(order.reference)
-                  setRescheduleDate(order.meetup_date || todayIso)
-                  setReschedulePlace(order.meetup_place || '')
-                  setRescheduleTime(order.meetup_time || TIMES[0] || '')
-                  setRescheduleNote('')
-                }}
-              >
-                Reschedule pickup
-              </button>
             )}
             <div className="shop-req-more-wrap">
               <button
@@ -1015,6 +989,40 @@ useEffect(() => {
                     <Icon name="msg" size="sm" />
                     <span className="menu-item-label">Message</span>
                   </button>
+                  {(order.status === 'requested' || order.status === 'accepted') &&
+                    rescheduleOpen !== order.reference && (
+                      <button
+                        type="button"
+                        className="shop-req-menu-item"
+                        onClick={() => {
+                          setOpenMenuId(null)
+                          setRescheduleOpen(order.reference)
+                          setRescheduleDate(order.meetup_date || todayIso)
+                          setReschedulePlace(order.meetup_place || '')
+                          setRescheduleTime(order.meetup_time || TIMES[0] || '')
+                          setRescheduleNote('')
+                        }}
+                      >
+                        <Icon name="clock" size="sm" />
+                        <span className="menu-item-label">Reschedule pickup</span>
+                      </button>
+                    )}
+                  {order.status === 'requested' && (
+                    <>
+                      <hr className="shop-req-menu-hr" />
+                      <button
+                        type="button"
+                        className="shop-req-menu-item shop-req-menu-item-danger"
+                        onClick={() => {
+                          setOpenMenuId(null)
+                          void actOnOrder(order.reference, 'declined')
+                        }}
+                      >
+                        <Icon name="x" size="sm" />
+                        <span className="menu-item-label">Decline</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -2055,7 +2063,7 @@ useEffect(() => {
             ) : (
               <>
                 {rescheduleOpen && (
-                  <div className="card stack shop-req-card" style={{ marginBottom: 10 }}>
+                  <div className="card stack shop-reschedule-panel">
                     <b className="small">Reschedule pickup</b>
                     <div className="grid2">
                       <div className="field">
@@ -2112,7 +2120,7 @@ useEffect(() => {
                         placeholder="e.g. Item restocking, moved pickup to Dec 10"
                       />
                     </div>
-                    <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                    <div className="row reschedule-actions">
                       <button
                         type="button"
                         className="btn ghost sm"
@@ -2121,7 +2129,7 @@ useEffect(() => {
                         Cancel
                       </button>
                       <button type="button" className="btn sm" onClick={handleRescheduleSave}>
-                        Save
+                        Save new schedule
                       </button>
                     </div>
                   </div>

@@ -15,6 +15,65 @@
   to { transform: translateY(0); }
 }
 
+/* Menu divider: was desktop-only, but the seller order-card menu also renders
+   on mobile, so the hr needs its clean base styling there too. */
+.shop-req-menu-hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}
+
+/* ==========================================================================
+   INCOMING ORDERS - INLINE RESCHEDULE FORM (seller cards)
+   Clean bordered card, gap-3 spacing, visible input outlines in both themes.
+   ========================================================================== */
+.shop-reschedule-panel {
+  margin-bottom: 10px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+}
+.shop-reschedule-panel > b.small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.shop-reschedule-panel .field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.shop-reschedule-panel .input,
+.shop-reschedule-panel select.input,
+.shop-reschedule-panel textarea.input {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+}
+/* The reason box reads as a note field, not a one-line input. */
+.shop-reschedule-panel textarea.input {
+  min-height: 72px;
+  padding: 9px 12px;
+  line-height: 1.45;
+}
+.shop-reschedule-panel .input:focus,
+.shop-reschedule-panel textarea.input:focus {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(21, 55, 102, 0.14);
+}
+:root[data-theme='dark'] .shop-reschedule-panel .input:focus,
+:root[data-theme='dark'] .shop-reschedule-panel textarea.input:focus {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(229, 181, 76, 0.16);
+}
+.shop-reschedule-panel .reschedule-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 /* Shared dropdown menus (desktop + mobile) */
 .shop-req-menu,
 .shop-prod-menu {
