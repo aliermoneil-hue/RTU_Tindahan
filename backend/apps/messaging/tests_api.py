@@ -144,6 +144,83 @@ class MessagingApiTests(APITestCase):
         self.assertEqual(thread["messages"][1]["sender_email"], self.seller.email)
         self.assertEqual(thread["unread"], 1)
 
+    def test_user_and_administrator_can_message_each_other_without_an_order(self):
+        administrator = make_user(
+            "admin-222004@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        self.client.force_authenticate(self.buyer)
+        opened = self.client.post(
+            "/api/v1/conversations/",
+            {"seller_email": administrator.email},
+            format="json",
+        )
+        self.assertEqual(opened.status_code, status.HTTP_201_CREATED)
+        conversation_id = opened.json()["id"]
+
+        sent = self.client.post(
+            f"/api/v1/conversations/{conversation_id}/messages/",
+            {"body": "I need help with my account."},
+            format="json",
+        )
+        self.assertEqual(sent.status_code, status.HTTP_201_CREATED)
+
+        self.client.force_authenticate(administrator)
+        admin_inbox = self.client.get("/api/v1/conversations/").json()
+        self.assertEqual(admin_inbox["count"], 1)
+        admin_thread = self.client.get(
+            f"/api/v1/conversations/{conversation_id}/"
+        ).json()
+        self.assertEqual(admin_thread["messages"][0]["body"], "I need help with my account.")
+
+        reply = self.client.post(
+            f"/api/v1/conversations/{conversation_id}/messages/",
+            {"body": "How can I assist?"},
+            format="json",
+        )
+        self.assertEqual(reply.status_code, status.HTTP_201_CREATED)
+
+        self.client.force_authenticate(self.buyer)
+        user_inbox = self.client.get("/api/v1/conversations/").json()
+        self.assertEqual(user_inbox["count"], 1)
+        user_thread = self.client.get(
+            f"/api/v1/conversations/{conversation_id}/"
+        ).json()
+        self.assertEqual(
+            [message["body"] for message in user_thread["messages"]],
+            ["I need help with my account.", "How can I assist?"],
+        )
+
+    def test_administrator_can_initiate_a_message_to_a_user(self):
+        administrator = make_user(
+            "admin-222005@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        self.client.force_authenticate(administrator)
+        opened = self.client.post(
+            "/api/v1/conversations/",
+            {"buyer_email": self.buyer.email},
+            format="json",
+        )
+        self.assertEqual(opened.status_code, status.HTTP_201_CREATED)
+        conversation_id = opened.json()["id"]
+        sent = self.client.post(
+            f"/api/v1/conversations/{conversation_id}/messages/",
+            {"body": "Please review your account details."},
+            format="json",
+        )
+        self.assertEqual(sent.status_code, status.HTTP_201_CREATED)
+
+        self.client.force_authenticate(self.buyer)
+        inbox = self.client.get("/api/v1/conversations/").json()
+        self.assertEqual(inbox["count"], 1)
+        self.assertEqual(inbox["results"][0]["id"], conversation_id)
+        thread = self.client.get(
+            f"/api/v1/conversations/{conversation_id}/"
+        ).json()
+        self.assertEqual(
+            thread["messages"][0]["body"],
+            "Please review your account details.",
+        )
+
     def test_marking_read_clears_the_badge(self):
         conversation_id = self.open_thread().json()["id"]
         self.client.post(
