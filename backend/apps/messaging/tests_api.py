@@ -209,6 +209,11 @@ class MessagingApiTests(APITestCase):
         self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.json())
         self.assertEqual(first.json()["seller_email"], administrator.email)
         self.assertEqual(first.json()["id"], second.json()["id"])
+        self.assertIsNone(first.json()["listing"])
+        self.assertIsNone(first.json()["listing_title"])
+        self.assertIsNone(first.json()["listing_slug"])
+        self.assertIsNone(first.json()["ticket_reference"])
+        self.assertIsNone(first.json()["ticket_item_context"])
         self.assertEqual(Conversation.objects.count(), 1)
 
     def test_support_open_falls_back_to_active_office_staff(self):
@@ -223,6 +228,30 @@ class MessagingApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertEqual(response.json()["seller_email"], office_staff.email)
+
+    def test_support_open_falls_back_to_an_active_django_staff_user(self):
+        staff_user = make_user(
+            "staff-support@rtu.edu.ph", role=User.Role.USER, is_staff=True
+        )
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            "/api/v1/conversations/", {"support": True}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["seller_email"], staff_user.email)
+
+    def test_support_open_finds_an_active_admin_role_account(self):
+        administrator = make_user("admin-role-support@rtu.edu.ph", role="admin")
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.post(
+            "/api/v1/conversations/", {"support": True}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["seller_email"], administrator.email)
 
     def test_support_open_reports_when_no_active_support_account_exists(self):
         administrator = make_user(

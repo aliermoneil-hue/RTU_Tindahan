@@ -16,7 +16,9 @@ def active_support_user(*, exclude=None):
         users = users.exclude(pk=exclude.pk)
     return (
         users.filter(role=User.Role.ADMINISTRATOR).order_by("pk").first()
+        or users.filter(role="admin").order_by("pk").first()
         or users.filter(role=User.Role.OFFICE_STAFF).order_by("pk").first()
+        or users.filter(is_staff=True).order_by("pk").first()
     )
 
 
@@ -200,11 +202,17 @@ class ConversationOpenSerializer(serializers.Serializer):
             else validated_data.get("listing")
         )
         with transaction.atomic():
-            conversation, created = Conversation.objects.get_or_create(
+            conversation = Conversation.objects.filter(
                 buyer=validated_data["buyer"],
                 seller=validated_data["seller"],
-                defaults={"listing": listing, "official_ticket": ticket},
-            )
+            ).order_by("pk").first()
+            created = conversation is None
+            if created:
+                conversation, created = Conversation.objects.get_or_create(
+                    buyer=validated_data["buyer"],
+                    seller=validated_data["seller"],
+                    defaults={"listing": listing, "official_ticket": ticket},
+                )
             if not created:
                 # A later thread about a different item keeps the newer context.
                 update_fields = []
