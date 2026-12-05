@@ -12,6 +12,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.catalog.models import Category, Listing
+from apps.messaging.models import Conversation, Message
 from apps.notifications.models import Notification
 from apps.orders.models import Order, OrderLine
 
@@ -135,6 +136,45 @@ class OrderApiTests(APITestCase):
         self.assertIn("rescheduled the pickup", notice.text)
         self.assertIn("Canteen", notice.text)
         self.assertIn("12:00 to 1:00 PM", notice.text)
+
+    def test_reschedule_chat_message_is_attributed_to_the_requesting_party(self):
+        created = self.request_order().json()
+        reference = created["reference"]
+        conversation = Conversation.objects.create(
+            buyer=self.buyer, seller=self.seller, listing=self.listing
+        )
+        url = f"/api/v1/orders/{reference}/reschedule/"
+
+        buyer_response = self.client.post(
+            url,
+            {"place": "Canteen", "time_window": "12:00 to 1:00 PM"},
+            format="json",
+        )
+        self.assertEqual(buyer_response.status_code, status.HTTP_200_OK)
+        self.client.force_authenticate(self.seller)
+        seller_response = self.client.post(
+            url,
+            {"place": "Library", "time_window": "1:00 to 2:00 PM"},
+            format="json",
+        )
+        self.assertEqual(seller_response.status_code, status.HTTP_200_OK)
+
+        messages = list(
+            Message.objects.filter(conversation=conversation).order_by("id")
+        )
+        self.assertEqual(
+            [message.sender for message in messages], [self.buyer, self.seller]
+        )
+
+        thread = self.client.get(f"/api/v1/conversations/{conversation.pk}/").json()
+        self.assertEqual(
+            [message["sender_email"] for message in thread["messages"]],
+            [self.buyer.email, self.seller.email],
+        )
+        self.assertEqual(
+            [message["sender_name"] for message in thread["messages"]],
+            [self.buyer.display_name, self.seller.display_name],
+        )
 
     def test_a_reschedule_needs_a_place_a_window_and_a_future_day(self):
         reference = self.request_order().json()["reference"]
