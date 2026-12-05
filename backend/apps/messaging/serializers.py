@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -29,7 +30,15 @@ def active_support_account():
         )
         if account is not None:
             return account
-    return None
+    return (
+        User.objects.filter(
+            is_active=True,
+            status=User.Status.ACTIVE,
+        )
+        .filter(Q(is_staff=True) | Q(role="admin"))
+        .order_by("pk")
+        .first()
+    )
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -63,10 +72,17 @@ class ConversationSerializer(serializers.ModelSerializer):
     seller_name = serializers.CharField(source="seller.display_name", read_only=True)
     seller_email = serializers.CharField(source="seller.email", read_only=True)
     seller_role = serializers.CharField(source="seller.role", read_only=True)
-    listing_title = serializers.CharField(source="listing.title", read_only=True, default=None)
-    listing_slug = serializers.CharField(source="listing.slug", read_only=True, default=None)
+    listing_title = serializers.CharField(
+        source="listing.title", read_only=True, allow_null=True, default=None
+    )
+    listing_slug = serializers.CharField(
+        source="listing.slug", read_only=True, allow_null=True, default=None
+    )
     ticket_reference = serializers.CharField(
-        source="official_ticket.reference", read_only=True, default=None
+        source="official_ticket.reference",
+        read_only=True,
+        allow_null=True,
+        default=None,
     )
     ticket_item_context = serializers.SerializerMethodField()
     messages = MessageSerializer(many=True, read_only=True)
@@ -215,11 +231,32 @@ class ConversationOpenSerializer(serializers.Serializer):
             else validated_data.get("listing")
         )
         with transaction.atomic():
-            conversation, created = Conversation.objects.get_or_create(
-                buyer=validated_data["buyer"],
-                seller=validated_data["seller"],
-                defaults={"listing": listing, "official_ticket": ticket},
+            buyer = validated_data["buyer"]
+            seller = validated_data["seller"]
+            conversation = (
+                Conversation.objects.filter(buyer=buyer, seller=seller)
+                .order_by("-updated_at", "-pk")
+                .first()
             )
+            created = conversation is None
+            if created:
+                try:
+                    with transaction.atomic():
+                        conversation = Conversation.objects.create(
+                            buyer=buyer,
+                            seller=seller,
+                            listing=listing,
+                            official_ticket=ticket,
+                        )
+                except IntegrityError:
+                    conversation = (
+                        Conversation.objects.filter(buyer=buyer, seller=seller)
+                        .order_by("-updated_at", "-pk")
+                        .first()
+                    )
+                    if conversation is None:
+                        raise
+                    created = False
             if not created:
                 # A later thread about a different item keeps the newer context.
                 update_fields = []

@@ -141,6 +141,33 @@ class MessagingApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertEqual(response.json()["buyer_email"], self.buyer.email)
         self.assertEqual(response.json()["seller_email"], administrator.email)
+        self.assertIsNone(response.json()["listing"])
+        self.assertIsNone(response.json()["listing_title"])
+        self.assertIsNone(response.json()["ticket_reference"])
+
+        reopened = self.client.post(
+            "/api/v1/conversations/",
+            {"support_admin": True},
+            format="json",
+        )
+        self.assertEqual(reopened.status_code, status.HTTP_201_CREATED, reopened.json())
+        self.assertEqual(reopened.json()["id"], response.json()["id"])
+        self.assertEqual(Conversation.objects.count(), 1)
+
+    def test_support_shortcut_falls_back_to_active_legacy_admin(self):
+        administrator = make_user(
+            "legacy-admin-support@rtu.edu.ph",
+            role="admin",
+        )
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/conversations/",
+            {"support_admin": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["seller_email"], administrator.email)
 
     def test_support_shortcut_cannot_be_combined_with_another_target(self):
         self.client.force_authenticate(self.buyer)
