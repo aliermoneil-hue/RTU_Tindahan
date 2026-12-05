@@ -3,7 +3,6 @@ import { Icon } from '@/common/components/Icon'
 import { Link } from '@/common/router/router'
 import type { Role } from '@/common/types'
 import { baoActiveTicketCount, baoIsOfficialTxn, baoLowUnits, baoStatusOf } from '@/features/marketplace/baoHelpers'
-import { FR_STATUS } from '@/features/marketplace/constants'
 import { fetchAppeals } from '@/features/marketplace/api/appeals'
 import { fetchMessageReports } from '@/features/marketplace/api/messages'
 import { useTindahan } from '@/features/marketplace/context/TindahanContext'
@@ -169,13 +168,16 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
   const openFlags = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
   // Everything awaiting a decision on the Forum Reports page: reports still
   // Received or Under Review, plus the screening-held posts and comments that
-  // are triaged on that page's Under Review tab (AI-03). FR_STATUS has no
-  // 'pending' key, so the old filter compared against undefined and this
-  // badge could never show a count.
+  // are triaged on that page's Under Review tab (AI-03). FR_STATUS is a LABEL
+  // map (FR_STATUS.received === 'Received'), while the data carries the
+  // lowercase key the backend sends ('received'), so comparing against the
+  // labels never matched and the badge stayed at 0. Match on the normalized
+  // lowercase key — the exact logic ForumReportsPage.tsx counts with.
   const openForumReports =
-    db.freports.filter(
-      (r) => r.status === FR_STATUS.received || r.status === FR_STATUS.under_review,
-    ).length +
+    db.freports.filter((r) => {
+      const status = String(r.status || '').toLowerCase()
+      return status === 'received' || status === 'under_review'
+    }).length +
     db.feed.filter((f) => f.held).length +
     db.feed.reduce(
       (n, f) => n + (f.comments || []).filter((c) => c.held && !c.deleted).length,
