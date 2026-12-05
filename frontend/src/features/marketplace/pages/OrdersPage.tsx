@@ -349,6 +349,8 @@ export function OrdersPage() {
     const sIsOfficial = Boolean(
       s && baoIsOfficialOrder(s, db.txn ?? []) && sTxn,
     )
+    const sellerHandoverConfirmed =
+      !/^ORD-\d/.test(s?.id ?? '') || Boolean(s?.sellerConfirmedAt)
 
     return (
     <>
@@ -584,8 +586,8 @@ export function OrdersPage() {
                 <button
                   type="button"
                   className="btn sm"
-                  disabled={!sellerAccepted}
-                  aria-disabled={!sellerAccepted}
+                  disabled={!sellerAccepted || !sellerHandoverConfirmed}
+                  aria-disabled={!sellerAccepted || !sellerHandoverConfirmed}
                   onClick={() => {
                     confirmDlg({
                       title:
@@ -716,6 +718,12 @@ export function OrdersPage() {
               <span>
                 Confirm {s.fulfillment === 'delivery' ? 'delivery' : 'pickup'} unlocks once the seller accepts your request.
               </span>
+            </div>
+          )}
+          {sellerAccepted && !sellerHandoverConfirmed && !sIsOfficial && (
+            <div className="note blue" role="status">
+              <Icon name="info" size="sm" />
+              <span>Awaiting seller handover confirmation.</span>
             </div>
           )}
 

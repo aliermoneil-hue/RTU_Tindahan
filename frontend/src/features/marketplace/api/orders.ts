@@ -267,6 +267,7 @@ export function orderRecordFromApi(row: ApiOrder): OrderRecord {
     sellerEmail: row.seller_email,
     buyerContact: row.buyer_contact,
     sellerContact: row.seller_contact,
+    sellerConfirmedAt: row.seller_confirmed_at,
     // The order's own photo, so the proof card shows what the server has rather
     // than whatever the last browser left in localStorage.
     proofPhoto: row.proof_photo_url,

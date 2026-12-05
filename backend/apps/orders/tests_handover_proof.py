@@ -98,9 +98,11 @@ class HandoverProofTests(APITestCase):
         return self.client.post(f"/api/v1/orders/{self.order.reference}/confirm/", **extra)
 
     def test_a_confirmation_can_carry_a_photo(self):
+        self.confirm(self.seller)
         response = self.confirm(self.buyer, data={"proof_photo": a_photo()}, format="multipart")
 
         self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["status"], "completed")
         self.order.refresh_from_db()
         self.assertTrue(self.order.proof_photo)
         self.assertTrue(self.order.proof_photo.name.startswith("order-proofs/"))
@@ -114,15 +116,18 @@ class HandoverProofTests(APITestCase):
         self.assertEqual(response.json()["proof_uploaded_by_name"], self.buyer.display_name)
 
     def test_a_confirmation_without_a_photo_still_stands(self):
+        seller_response = self.confirm(self.seller)
+        self.assertEqual(seller_response.status_code, 200, seller_response.json())
+        self.assertEqual(seller_response.json()["status"], "accepted")
         response = self.confirm(self.buyer)
 
         self.assertEqual(response.status_code, 200, response.json())
         self.assertIsNone(response.json()["proof_photo_url"])
         self.order.refresh_from_db()
-        self.assertEqual(self.order.status, Order.Status.ACCEPTED)
+        self.assertEqual(self.order.status, Order.Status.COMPLETED)
 
     def test_the_photo_is_readable_by_the_two_parties_and_nobody_else(self):
-        self.confirm(self.buyer, data={"proof_photo": a_photo()}, format="multipart")
+        self.confirm(self.seller, data={"proof_photo": a_photo()}, format="multipart")
         self.order.refresh_from_db()
         url = f"/media/{self.order.proof_photo.name}"
 
@@ -145,7 +150,7 @@ class HandoverProofTests(APITestCase):
         Without this the two parties saw a broken picture and every request for
         it answered 404 — the photo was on the order but nobody could open it.
         """
-        response = self.confirm(self.buyer, data={"proof_photo": a_photo()}, format="multipart")
+        response = self.confirm(self.seller, data={"proof_photo": a_photo()}, format="multipart")
         self.assertEqual(response.status_code, 200, response.json())
         self.order.refresh_from_db()
 
@@ -167,7 +172,7 @@ class HandoverProofTests(APITestCase):
 
     def test_an_unreadable_file_is_refused(self):
         response = self.confirm(
-            self.buyer,
+            self.seller,
             data={"proof_photo": a_photo("notes.png", b"this is not a picture")},
             format="multipart",
         )
@@ -175,31 +180,32 @@ class HandoverProofTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.order.refresh_from_db()
         self.assertFalse(self.order.proof_photo)
-        self.assertIsNone(self.order.buyer_confirmed_at)
+        self.assertIsNone(self.order.seller_confirmed_at)
 
     def test_a_photo_above_the_size_cap_is_refused(self):
         big = png_bytes() + b"\0" * (5 * 1024 * 1024 + 1)
 
         response = self.confirm(
-            self.buyer, data={"proof_photo": a_photo("big.png", big)}, format="multipart"
+            self.seller, data={"proof_photo": a_photo("big.png", big)}, format="multipart"
         )
 
         self.assertEqual(response.status_code, 400)
         self.order.refresh_from_db()
         self.assertFalse(self.order.proof_photo)
+        self.assertIsNone(self.order.seller_confirmed_at)
 
     def test_the_second_confirmation_does_not_erase_the_first_photo(self):
-        self.confirm(self.buyer, data={"proof_photo": a_photo()}, format="multipart")
+        self.confirm(self.seller, data={"proof_photo": a_photo()}, format="multipart")
         self.order.refresh_from_db()
         first = self.order.proof_photo.name
 
-        response = self.confirm(self.seller)
+        response = self.confirm(self.buyer)
 
         self.assertEqual(response.status_code, 200, response.json())
         self.assertEqual(response.json()["status"], "completed")
         self.order.refresh_from_db()
         self.assertEqual(self.order.proof_photo.name, first)
-        self.assertEqual(response.json()["proof_uploaded_by_name"], self.buyer.display_name)
+        self.assertEqual(response.json()["proof_uploaded_by_name"], self.seller.display_name)
 
     def test_a_stranger_cannot_attach_a_photo_to_someone_elses_order(self):
         response = self.confirm(self.stranger, data={"proof_photo": a_photo()}, format="multipart")

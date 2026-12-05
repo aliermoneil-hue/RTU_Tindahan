@@ -1007,15 +1007,16 @@ class TwoSidedCompletionTests(APITestCase):
         self.assertEqual(self.listing.quantity, 2)
         self.assertEqual(self.listing.sold_count, 0)
 
-    def test_the_buyer_alone_leaves_it_accepted(self):
+    def test_buyer_cannot_confirm_before_seller_handover_confirmation(self):
         self.accept()
 
         half = self.confirm(self.buyer)
 
-        self.assertEqual(half.json()["status"], "accepted")
-        self.assertEqual(half.json()["awaiting_confirmation"], "seller")
+        self.assertEqual(half.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("seller to confirm the handover first", str(half.json()))
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.Status.ACCEPTED)
+        self.assertIsNone(self.order.buyer_confirmed_at)
 
     def test_both_sides_complete_it_and_the_stock_moves_once(self):
         self.accept()
@@ -1033,14 +1034,18 @@ class TwoSidedCompletionTests(APITestCase):
         self.assertEqual(self.listing.quantity, 2)
         self.assertEqual(self.listing.sold_count, 1)
 
-    def test_the_other_party_is_told_it_is_their_turn(self):
+    def test_seller_confirmation_does_not_send_a_turn_notification(self):
         self.accept()
+        notifications_before = Notification.objects.filter(
+            user=self.buyer, kind="order"
+        ).count()
         self.confirm(self.seller)
 
-        self.assertTrue(
+        self.assertEqual(
             Notification.objects.filter(
-                user=self.buyer, kind="order", text__icontains="Confirm it on your side"
-            ).exists()
+                user=self.buyer, kind="order"
+            ).count(),
+            notifications_before,
         )
 
     def test_confirming_twice_is_refused_rather_than_counted_twice(self):

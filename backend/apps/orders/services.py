@@ -312,12 +312,10 @@ def set_payment_method(order, method, *, by):
 
 
 def confirm_handover(order, *, by, proof=None):
-    """OT-10: one side says the meet-up happened. It takes both to finish.
+    """OT-10: the seller confirms the handover before the buyer finalizes it.
 
-    Each party stamps its own half and the order stays Accepted until the other
-    half arrives. Completing on one person's word would let either side close a
-    trade the other never agreed to — a seller marking an order done to dodge a
-    complaint, or a buyer doing it to unlock a review.
+    The order stays Accepted after the seller confirms, and completes only when
+    the buyer confirms receipt.
     """
     is_seller = by.pk == order.seller_id
     is_buyer = by.pk == order.buyer_id
@@ -336,6 +334,8 @@ def confirm_handover(order, *, by, proof=None):
 
     with transaction.atomic():
         locked = Order.objects.select_for_update().get(pk=order.pk)
+        if is_buyer and locked.seller_confirmed_at is None:
+            raise ValidationError("Wait for the seller to confirm the handover first.")
         now = timezone.now()
         if proof is not None:
             locked.proof_photo = proof
@@ -397,17 +397,6 @@ def confirm_handover(order, *, by, proof=None):
         )
         return locked
 
-    # Half a handover: tell the other side it is their turn.
-    other = locked.buyer if is_seller else locked.seller
-    notify(
-        other,
-        f"{by.display_name} confirmed the meet-up for {locked.reference}. "
-        "Confirm it on your side to complete the order.",
-        kind="order",
-        link_kind="order" if is_seller else "shop",
-        link_id=locked.reference,
-        actor=by,
-    )
     return locked
 
 

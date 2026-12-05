@@ -1118,6 +1118,8 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               order.proofPhoto !== mapped.proofPhoto ||
               order.proofBy !== mapped.proofBy ||
               order.proofAt !== mapped.proofAt
+            const sellerConfirmationChanged =
+              order.sellerConfirmedAt !== mapped.sellerConfirmedAt
             // The meetup schedule (place, day, window) lives on the server too;
             // without this a reschedule only showed after a fresh login.
             const whenChanged = order.when !== mapped.when
@@ -1127,6 +1129,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               order.stage === stage &&
               !linesChanged &&
               !proofChanged &&
+              !sellerConfirmationChanged &&
               !whenChanged
             )
               return order
@@ -1142,6 +1145,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
               proofBy: mapped.proofBy,
               proofAt: mapped.proofAt,
               proofRole: mapped.proofRole,
+              sellerConfirmedAt: mapped.sellerConfirmedAt,
               buyerContact: mapped.buyerContact,
               sellerContact: mapped.sellerContact,
             }
@@ -9816,7 +9820,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         toast(
           updated.status === 'completed'
             ? `Order ${reference} is completed. Both sides confirmed the meet-up.`
-            : `Thanks, we are waiting for the other side to confirm ${reference}.`,
+            : `Your handover confirmation for ${reference} was saved.`,
         )
         return true
       } catch (err) {
