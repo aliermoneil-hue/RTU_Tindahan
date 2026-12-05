@@ -71,6 +71,15 @@ class OrderApiTests(APITestCase):
         self.assertEqual(body["status"], "requested")
         self.assertEqual(Decimal(body["total_amount"]), Decimal("700.00"))
         self.assertEqual(body["seller_email"], self.seller.email)
+        line = body["lines"][0]
+        self.assertEqual(line["category_name"], self.category.name)
+        self.assertEqual(line["listing_type"], "Product")
+        self.assertEqual(line["product_id"], self.listing.pk)
+        self.assertIsNone(line["variant"])
+        self.assertIsNone(line["variant_name"])
+        self.assertIsNone(line["sku"])
+        self.assertEqual(Decimal(line["unit_price"]), Decimal("350.00"))
+        self.assertEqual(Decimal(line["line_total"]), Decimal("700.00"))
 
         self.client.force_authenticate(self.seller)
         sold = self.client.get("/api/v1/orders/?role=seller")

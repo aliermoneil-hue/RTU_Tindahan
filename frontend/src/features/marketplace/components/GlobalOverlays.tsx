@@ -415,6 +415,11 @@ function TxnDetailDialog({
       qty: line.quantity,
       price: Number(line.unit_price),
       kind: 'product' as ListingKind,
+      categoryName: line.category_name,
+      listingType: line.listing_type,
+      sku: line.sku,
+      productId: line.product_id,
+      lineTotal: Number(line.line_total),
     }))
     let apiProofRole: 'buyer' | 'seller' | undefined
     if (apiOrder.proof_uploaded_by_name) {
@@ -555,12 +560,23 @@ function TxnDetailDialog({
       <div className="card flat stack" style={{ gap: 6, background: 'var(--bg)' }}>
         <b className="small">Items (saved when the request was made)</b>
         {(t.lines || []).map((l, idx) => (
-          <div key={`${l.pid || idx}-${idx}`} className="row between small wrap">
-            <span style={{ overflowWrap: 'anywhere' }}>
-              {l.name} × {l.qty}
-              {l.kind === 'service' ? ' (service)' : ''}
-            </span>
-            <span className="tnum">{peso(l.price * l.qty)}</span>
+          <div
+            key={`${l.pid || idx}-${idx}`}
+            className="row between small wrap"
+            style={{ alignItems: 'flex-start', gap: 8 }}
+          >
+            <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+              <b style={{ overflowWrap: 'anywhere' }}>{l.name}</b>
+              <span className="tiny muted">
+                {[l.categoryName, l.listingType || (l.kind === 'service' ? 'Service' : 'Product')]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <span className="tiny muted">
+                {l.qty} × {peso(l.price)}
+              </span>
+            </div>
+            <b className="tnum">{peso(l.lineTotal ?? l.price * l.qty)}</b>
           </div>
         ))}
       </div>

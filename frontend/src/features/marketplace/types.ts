@@ -133,6 +133,10 @@ export interface OrderLine {
   price: number
   name?: string
   kind?: ListingKind
+  categoryName?: string
+  listingType?: string
+  sku?: string | null
+  lineTotal?: number
   /** Backend listing id, needed to post a review even after the item sells out. */
   apiListingId?: number
 }
@@ -476,6 +480,11 @@ export interface TransactionLine {
   qty: number
   price: number
   kind: ListingKind
+  categoryName?: string
+  listingType?: string
+  sku?: string | null
+  productId?: number
+  lineTotal?: number
 }
 
 export interface TransactionRecord {

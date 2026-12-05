@@ -74,12 +74,24 @@ class StoreApiTestCase(APITestCase):
 
 class TicketApiTests(StoreApiTestCase):
     def test_a_verified_student_places_a_request(self):
+        self.variant.sku = "UNIFORM-M"
+        self.variant.save(update_fields=["sku"])
         response = self.order(3)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertRegex(response.json()["reference"], r"^TXN-\d{6}-\d{3}$")
         self.assertEqual(response.json()["status"], "request_received")
         self.assertEqual(Decimal(response.json()["total_amount"]), Decimal("1500.00"))
+        item = response.json()["items"][0]
+        self.assertEqual(item["listing_title"], self.listing.title)
+        self.assertEqual(item["category_name"], self.listing.category.name)
+        self.assertEqual(item["listing_type"], "Product")
+        self.assertEqual(item["product_id"], self.listing.pk)
+        self.assertEqual(item["variant_name"], self.variant.name)
+        self.assertEqual(item["sku"], "UNIFORM-M")
+        self.assertEqual(item["quantity"], 3)
+        self.assertEqual(Decimal(item["unit_price"]), Decimal("500.00"))
+        self.assertEqual(Decimal(item["line_total"]), Decimal("1500.00"))
 
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.available, 7)

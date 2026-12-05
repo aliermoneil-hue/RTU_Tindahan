@@ -15,13 +15,37 @@ def details(exc: DjangoValidationError) -> dict:
 
 class OrderLineSerializer(serializers.ModelSerializer):
     listing_slug = serializers.CharField(source="listing.slug", read_only=True)
+    product_id = serializers.IntegerField(source="listing_id", read_only=True)
+    category_name = serializers.CharField(
+        source="listing.category.name", read_only=True
+    )
+    listing_type = serializers.CharField(
+        source="listing.get_listing_type_display", read_only=True
+    )
+    variant = serializers.IntegerField(read_only=True, default=None)
+    variant_name = serializers.CharField(read_only=True, default=None)
+    sku = serializers.CharField(read_only=True, default=None)
     line_total = serializers.DecimalField(
         max_digits=12, decimal_places=2, read_only=True
     )
 
     class Meta:
         model = OrderLine
-        fields = ("id", "listing", "listing_slug", "title", "quantity", "unit_price", "line_total")
+        fields = (
+            "id",
+            "listing",
+            "listing_slug",
+            "product_id",
+            "title",
+            "category_name",
+            "listing_type",
+            "variant",
+            "variant_name",
+            "sku",
+            "quantity",
+            "unit_price",
+            "line_total",
+        )
         read_only_fields = fields
 
 

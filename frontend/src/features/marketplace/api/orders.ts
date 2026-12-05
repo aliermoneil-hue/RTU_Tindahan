@@ -16,7 +16,13 @@ export interface ApiOrderLine {
   id: number
   listing: number
   listing_slug: string
+  product_id: number
   title: string
+  category_name: string
+  listing_type: string
+  variant: number | null
+  variant_name: string | null
+  sku: string | null
   quantity: number
   unit_price: string
   line_total: string
@@ -233,6 +239,11 @@ export function orderRecordFromApi(row: ApiOrder): OrderRecord {
     name: line.title,
     kind: 'product',
     apiListingId: line.listing,
+    categoryName: line.category_name,
+    listingType: line.listing_type,
+    sku: line.sku,
+    vlabel: line.variant_name ?? undefined,
+    lineTotal: Number(line.line_total),
   }))
   const method = row.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'
   const place = row.meetup_place || 'Campus meetup'

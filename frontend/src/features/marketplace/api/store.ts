@@ -41,9 +41,13 @@ export const STORE_ID_PREFIX = 'api:'
 export interface ApiTicketLine {
   id: number
   listing: number
+  product_id: number
   listing_title: string
+  category_name: string
+  listing_type: string
   variant: number | null
   variant_name: string | null
+  sku: string | null
   quantity: number
   unit_price: string
   line_total: string
@@ -352,6 +356,11 @@ export function toTransactionRecord(
     qty: item.quantity,
     price: Number(item.unit_price),
     kind: 'product',
+    categoryName: item.category_name,
+    listingType: item.listing_type,
+    sku: item.sku,
+    productId: item.product_id,
+    lineTotal: Number(item.line_total),
   }))
   const qty = dto.items.reduce((total, item) => total + item.quantity, 0)
   const history: TransactionHistoryItem[] = dto.status_history.map((row) => ({

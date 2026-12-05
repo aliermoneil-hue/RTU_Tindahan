@@ -38,9 +38,17 @@ def details(exc: DjangoValidationError) -> dict:
 
 class TicketItemSerializer(serializers.ModelSerializer):
     listing_title = serializers.CharField(source="listing.title", read_only=True)
+    product_id = serializers.IntegerField(source="listing_id", read_only=True)
+    category_name = serializers.CharField(
+        source="listing.category.name", read_only=True
+    )
+    listing_type = serializers.CharField(
+        source="listing.get_listing_type_display", read_only=True
+    )
     variant_name = serializers.CharField(
         source="variant.name", read_only=True, default=None
     )
+    sku = serializers.CharField(source="variant.sku", read_only=True, default=None)
     line_total = serializers.DecimalField(
         max_digits=12, decimal_places=2, read_only=True
     )
@@ -50,9 +58,13 @@ class TicketItemSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "listing",
+            "product_id",
             "listing_title",
+            "category_name",
+            "listing_type",
             "variant",
             "variant_name",
+            "sku",
             "quantity",
             "unit_price",
             "line_total",
