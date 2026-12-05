@@ -651,6 +651,13 @@ export function HelpCenterPage() {
   const { user } = useAuth()
   const { isStaffUser } = useTindahan()
   const { params } = useRoute()
+  const openStaffMessages = () => {
+    if (!user) {
+      navigate('login')
+      return
+    }
+    navigate(isStaffUser ? 'messages' : 'messages?support=admin')
+  }
   const [searchQuery, setSearchQuery] = useState('')
   const [activeSectionId, setActiveSectionId] = useState<string>(
     params.get('section') || 'getting-started'
@@ -894,7 +901,7 @@ export function HelpCenterPage() {
               <button
                 type="button"
                 className="btn ghost sm"
-                onClick={() => navigate('messages')}
+                onClick={openStaffMessages}
               >
                 <Icon name="msg" size="sm" />
                 Open Messages
@@ -1095,7 +1102,7 @@ export function HelpCenterPage() {
                         navigate('login')
                         return
                       }
-                      navigate('messages')
+                      openStaffMessages()
                     }}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
@@ -1244,7 +1251,7 @@ export function HelpCenterPage() {
               <button
                 type="button"
                 className="btn ghost sm"
-                onClick={() => navigate('messages')}
+                onClick={openStaffMessages}
               >
                 <Icon name="msg" size="sm" />
                 Open Messages

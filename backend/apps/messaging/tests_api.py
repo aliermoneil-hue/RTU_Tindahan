@@ -107,6 +107,55 @@ class MessagingApiTests(APITestCase):
         self.assertEqual(both.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Conversation.objects.count(), 0)
 
+    def test_empty_or_null_other_targets_are_ignored(self):
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/conversations/",
+            {
+                "seller_email": self.seller.email,
+                "buyer_email": "",
+                "ticket_reference": None,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["seller_email"], self.seller.email)
+
+    def test_support_shortcut_opens_thread_with_active_administrator(self):
+        administrator = make_user(
+            "admin-support@rtu.edu.ph", role=User.Role.ADMINISTRATOR
+        )
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/conversations/",
+            {
+                "support_admin": True,
+                "seller_email": None,
+                "buyer_email": "",
+                "ticket_reference": None,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["buyer_email"], self.buyer.email)
+        self.assertEqual(response.json()["seller_email"], administrator.email)
+
+    def test_support_shortcut_cannot_be_combined_with_another_target(self):
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(
+            "/api/v1/conversations/",
+            {
+                "support_admin": True,
+                "seller_email": self.seller.email,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Conversation.objects.count(), 0)
+
     def test_you_cannot_message_yourself(self):
         self.client.force_authenticate(self.seller)
         response = self.client.post(

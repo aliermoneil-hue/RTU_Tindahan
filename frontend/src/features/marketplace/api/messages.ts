@@ -64,14 +64,29 @@ export async function openConversation(input: {
   buyerEmail?: string
   listingSlug?: string | null
   ticketReference?: string | null
+  supportAdmin?: boolean
 }): Promise<ApiConversation> {
+  const sellerEmail = input.sellerEmail?.trim()
+  const buyerEmail = input.buyerEmail?.trim()
+  const ticketReference = input.ticketReference?.trim()
+  const targets = [
+    sellerEmail,
+    buyerEmail,
+    ticketReference,
+    input.supportAdmin ? 'support_admin' : '',
+  ].filter(Boolean)
+  if (targets.length !== 1) {
+    throw new Error('Choose exactly one conversation recipient.')
+  }
+
   return apiFetch<ApiConversation>('/conversations/', {
     method: 'POST',
     body: {
-      ...(input.sellerEmail ? { seller_email: input.sellerEmail } : {}),
-      ...(input.buyerEmail ? { buyer_email: input.buyerEmail } : {}),
+      ...(sellerEmail ? { seller_email: sellerEmail } : {}),
+      ...(buyerEmail ? { buyer_email: buyerEmail } : {}),
       ...(input.listingSlug ? { listing: input.listingSlug } : {}),
-      ...(input.ticketReference ? { ticket_reference: input.ticketReference } : {}),
+      ...(ticketReference ? { ticket_reference: ticketReference } : {}),
+      ...(input.supportAdmin ? { support_admin: true } : {}),
     },
   })
 }

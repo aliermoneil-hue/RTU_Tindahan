@@ -16,6 +16,22 @@ def details(exc: DjangoValidationError) -> dict:
     return {"detail": exc.messages}
 
 
+def active_support_account():
+    for role in (User.Role.ADMINISTRATOR, User.Role.OFFICE_STAFF):
+        account = (
+            User.objects.filter(
+                role=role,
+                is_active=True,
+                status=User.Status.ACTIVE,
+            )
+            .order_by("pk")
+            .first()
+        )
+        if account is not None:
+            return account
+    return None
+
+
 class MessageSerializer(serializers.ModelSerializer):
     sender_email = serializers.CharField(source="sender.email", read_only=True, default=None)
     sender_name = serializers.CharField(
@@ -100,11 +116,16 @@ class ConversationSerializer(serializers.ModelSerializer):
 class ConversationOpenSerializer(serializers.Serializer):
     """The caller names the other party; the buyer/seller roles come from that."""
 
-    seller_email = serializers.EmailField(required=False, allow_blank=True, default="")
-    buyer_email = serializers.EmailField(required=False, allow_blank=True, default="")
-    ticket_reference = serializers.CharField(
-        required=False, allow_blank=True, max_length=20, default=""
+    seller_email = serializers.EmailField(
+        required=False, allow_null=True, allow_blank=True, default=""
     )
+    buyer_email = serializers.EmailField(
+        required=False, allow_null=True, allow_blank=True, default=""
+    )
+    ticket_reference = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True, max_length=20, default=""
+    )
+    support_admin = serializers.BooleanField(required=False, default=False)
     listing = serializers.SlugRelatedField(
         slug_field="slug",
         queryset=Listing.objects.all(),
@@ -118,8 +139,15 @@ class ConversationOpenSerializer(serializers.Serializer):
         seller_email = (attrs.get("seller_email") or "").strip().lower()
         buyer_email = (attrs.get("buyer_email") or "").strip().lower()
         ticket_reference = (attrs.get("ticket_reference") or "").strip()
+        support_admin = attrs.get("support_admin", False)
         named_parties = sum(
-            bool(value) for value in (seller_email, buyer_email, ticket_reference)
+            bool(value)
+            for value in (
+                seller_email,
+                buyer_email,
+                ticket_reference,
+                support_admin,
+            )
         )
 
         if named_parties != 1:
@@ -127,12 +155,19 @@ class ConversationOpenSerializer(serializers.Serializer):
                 {
                     "detail": (
                         "Name exactly one other person with seller_email, buyer_email, "
-                        "or ticket_reference."
+                        "ticket_reference, or support_admin."
                     )
                 }
             )
 
-        if ticket_reference:
+        if support_admin:
+            seller = active_support_account()
+            if seller is None:
+                raise serializers.ValidationError(
+                    {"support_admin": "The RTU support account is unavailable."}
+                )
+            buyer = me
+        elif ticket_reference:
             ticket = (
                 OfficialTicket.objects.filter(reference=ticket_reference, buyer=me)
                 .prefetch_related("items__listing", "items__variant")
@@ -142,25 +177,7 @@ class ConversationOpenSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"ticket_reference": "No ticket with that reference belongs to you."}
                 )
-            seller = (
-                User.objects.filter(
-                    role=User.Role.ADMINISTRATOR,
-                    is_active=True,
-                    status=User.Status.ACTIVE,
-                )
-                .order_by("pk")
-                .first()
-            )
-            if seller is None:
-                seller = (
-                    User.objects.filter(
-                        role=User.Role.OFFICE_STAFF,
-                        is_active=True,
-                        status=User.Status.ACTIVE,
-                    )
-                    .order_by("pk")
-                    .first()
-                )
+            seller = active_support_account()
             if seller is None:
                 raise serializers.ValidationError(
                     {"ticket_reference": "The Official Store account is unavailable."}

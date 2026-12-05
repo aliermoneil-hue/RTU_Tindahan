@@ -45,6 +45,7 @@ export function MessagesPage() {
   // The id of the conversation whose composer was last auto-focused, so we
   // focus once per freshly opened thread instead of on every re-render.
   const focusedConvRef = useRef<string | null>(null)
+  const supportOpenRequestedRef = useRef(false)
   const route = useRoute()
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   // MS-04: reporting a message, or the whole thread, from inside the thread.
@@ -173,10 +174,17 @@ export function MessagesPage() {
   // "Message seller" on an order. If no thread exists with that recipient yet,
   // open one and select it so the chat is never an empty screen.
   useEffect(() => {
+    const supportAdmin = route.params.get('support') === 'admin'
     const seller = route.params.get('seller') || undefined
     const listingSlug = route.params.get('listing') || null
     const orderId = route.params.get('order') || undefined
     const ticketReference = route.params.get('ticket') || undefined
+    if (supportAdmin) {
+      if (!currentAccount || supportOpenRequestedRef.current) return
+      supportOpenRequestedRef.current = true
+      void openThreadWith({ supportAdmin: true })
+      return
+    }
     if ((!seller && !ticketReference) || !currentAccount) return
 
     const match = myConversations.find((c) => {
