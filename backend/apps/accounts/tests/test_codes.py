@@ -11,7 +11,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import User, VerificationCode
+from apps.accounts.models import PendingRegistration, User
+from apps.accounts.verification import issue_code
 
 STUDENT = {
     "email": "2024-123456@rtu.edu.ph",
@@ -69,7 +70,7 @@ class CodeFlowTests(APITestCase):
         self.register()
         code = code_from_last_email()
 
-        record = VerificationCode.objects.get()
+        record = PendingRegistration.objects.get(email=STUDENT["email"])
         # Assert the property, not the hasher's prefix: the suite runs on a fast
         # hasher and production does not, and either way the code must be
         # unreadable in the row while still being checkable against it.
@@ -77,6 +78,7 @@ class CodeFlowTests(APITestCase):
         self.assertNotIn(code, record.code_hash)
         self.assertTrue(check_password(code, record.code_hash))
         self.assertEqual(record.attempts, 0)
+        self.assertIsNotNone(record.otp_expires_at)
 
     def test_the_email_carries_the_same_code_that_was_stored(self):
         self.register()
@@ -89,7 +91,9 @@ class CodeFlowTests(APITestCase):
     # -- verifying ---------------------------------------------------------
 
     def test_correct_code_activates_the_account_and_signs_in(self):
+        # Until the code lands there is no account at all.
         self.register()
+        self.assertFalse(User.objects.exists())
         code = code_from_last_email()
 
         response = self.verify(STUDENT["email"], code)
@@ -97,9 +101,12 @@ class CodeFlowTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("token", response.data)
         self.assertEqual(response.data["user"]["role"], User.Role.USER)
+        # The code is the moment the account is created — verified, and the
+        # only user row for this address.
         user = User.objects.get(email=STUDENT["email"])
         self.assertTrue(user.is_verified)
-        self.assertFalse(VerificationCode.objects.exists())
+        self.assertEqual(User.objects.filter(email=STUDENT["email"]).count(), 1)
+        self.assertFalse(PendingRegistration.objects.exists())
 
     def test_a_used_code_cannot_be_replayed(self):
         self.register()
@@ -122,7 +129,11 @@ class CodeFlowTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("4 tries left", response.data["detail"])
-        self.assertEqual(VerificationCode.objects.get().attempts, 1)
+        # A wrong code still must not create the account.
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(
+            PendingRegistration.objects.get(email=STUDENT["email"]).attempts, 1
+        )
 
     def test_five_wrong_tries_burn_the_code(self):
         self.register()
@@ -132,7 +143,11 @@ class CodeFlowTests(APITestCase):
         for _ in range(5):
             self.verify(STUDENT["email"], wrong)
 
-        self.assertFalse(VerificationCode.objects.exists())
+        # The code is burned (no live hash) but the sign-up details stay, so a
+        # resend can re-issue a code without typing everything again.
+        pending = PendingRegistration.objects.get(email=STUDENT["email"])
+        self.assertEqual(pending.code_hash, "")
+        self.assertFalse(User.objects.exists())
         # Even the real code is useless now.
         response = self.verify(STUDENT["email"], code)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -141,14 +156,15 @@ class CodeFlowTests(APITestCase):
     def test_expired_code_is_refused(self):
         self.register()
         code = code_from_last_email()
-        record = VerificationCode.objects.get()
-        record.expires_at = timezone.now() - timedelta(seconds=1)
-        record.save(update_fields=["expires_at"])
+        record = PendingRegistration.objects.get(email=STUDENT["email"])
+        record.otp_expires_at = timezone.now() - timedelta(seconds=1)
+        record.save(update_fields=["otp_expires_at"])
 
         response = self.verify(STUDENT["email"], code)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("expired", response.data["detail"])
+        self.assertFalse(User.objects.exists())
 
     def test_unknown_email_gets_the_same_answer_as_a_wrong_code(self):
         response = self.verify("2024-999999@rtu.edu.ph", "123456")
@@ -161,21 +177,36 @@ class CodeFlowTests(APITestCase):
         code = code_from_last_email()
         other = self.register(email="2024-111111@rtu.edu.ph")
         self.assertEqual(other.status_code, status.HTTP_201_CREATED)
+        other_code = code_from_last_email()  # the second mail is the other's
 
         response = self.verify("2024-111111@rtu.edu.ph", code)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertFalse(User.objects.get(email="2024-111111@rtu.edu.ph").is_verified)
+        # The wrong code created nothing; the pending sign-up keeps its own
+        # code and can still finish with it.
+        self.assertFalse(User.objects.filter(email="2024-111111@rtu.edu.ph").exists())
+        ok = self.verify("2024-111111@rtu.edu.ph", other_code)
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
 
     def test_a_suspended_account_cannot_verify(self):
-        self.register()
-        code = code_from_last_email()
+        """A suspended row from the earlier flow cannot be activated by code."""
+        user = User.objects.create_user(
+            email=STUDENT["email"],
+            display_name=STUDENT["display_name"],
+            password=STUDENT["password"],
+            member_type=User.MemberType.STUDENT,
+            college=STUDENT["college"],
+            year_level=STUDENT["year_level"],
+        )
+        code = issue_code(user)
         User.objects.filter(email=STUDENT["email"]).update(status=User.Status.SUSPENDED)
 
         response = self.verify(STUDENT["email"], code)
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(response.data["code"], "account_suspended")
+        user.refresh_from_db()
+        self.assertFalse(user.is_verified)
 
     def test_malformed_code_is_a_field_error(self):
         self.register()

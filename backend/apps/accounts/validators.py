@@ -40,6 +40,9 @@ def validate_rtu_email(email: str, member_type: str | None = None) -> str:
                 "0000-000000@rtu.edu.ph.",
                 code="invalid_student_email",
             )
+    # Faculty and personnel may use any RTU address: a non-numerical one
+    # (Saldick@rtu.edu.ph) or a student-number-form one if they were issued
+    # it. The domain check above is the institutional rule that applies.
 
     return email
 

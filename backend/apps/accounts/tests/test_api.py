@@ -7,7 +7,7 @@ from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import User
+from apps.accounts.models import PendingRegistration, User
 
 STUDENT_PAYLOAD = {
     "email": "2024-123456@rtu.edu.ph",
@@ -56,13 +56,18 @@ class RegistrationTests(APITestCase):
         mail.outbox = []
         cache.clear()
 
-    def test_register_creates_visitor_and_sends_verification_email(self):
+    def test_register_defers_account_creation_and_sends_verification_email(self):
         response = self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        user = User.objects.get(email="2024-123456@rtu.edu.ph")
-        self.assertEqual(user.role, User.Role.VISITOR)
-        self.assertFalse(user.is_verified)
+        # AV-03, deferred creation: the sign-up waits in PendingRegistration
+        # and no User row exists until the emailed code is used.
+        self.assertFalse(User.objects.exists())
+        pending = PendingRegistration.objects.get(email="2024-123456@rtu.edu.ph")
+        self.assertEqual(pending.member_type, User.MemberType.STUDENT)
+        self.assertEqual(pending.student_number, "2024-123456")
+        self.assertNotEqual(pending.password_hash, STUDENT_PAYLOAD["password"])
+        self.assertTrue(pending.check_password(STUDENT_PAYLOAD["password"]))
         self.assertEqual(len(mail.outbox), 1)
         # The sign-up screens use a 6-digit code, not a link.
         self.assertRegex(mail.outbox[0].body, r"code is:\s*\d{6}")
@@ -76,6 +81,7 @@ class RegistrationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
         self.assertFalse(User.objects.exists())
+        self.assertFalse(PendingRegistration.objects.exists())
 
     def test_register_rejects_student_without_student_number_form(self):
         payload = STUDENT_PAYLOAD | {"email": "juan.delacruz@rtu.edu.ph"}
@@ -84,6 +90,7 @@ class RegistrationTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
+        self.assertFalse(PendingRegistration.objects.exists())
 
     def test_register_accepts_staff_with_non_numerical_rtu_email(self):
         """Non-numerical @rtu.edu.ph addresses may register as staff/faculty."""
@@ -100,11 +107,11 @@ class RegistrationTests(APITestCase):
         response = self.client.post("/api/v1/auth/register/", payload, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        user = User.objects.get(email="saldick@rtu.edu.ph")
-        self.assertEqual(user.member_type, User.MemberType.PERSONNEL)
-        self.assertEqual(user.college.name, "RTU Staff / Faculty")
-        self.assertIsNone(user.year_level)
-        self.assertFalse(user.is_verified)
+        pending = PendingRegistration.objects.get(email="saldick@rtu.edu.ph")
+        self.assertEqual(pending.member_type, User.MemberType.PERSONNEL)
+        self.assertEqual(pending.college.name, "RTU Staff / Faculty")
+        self.assertIsNone(pending.year_level)
+        self.assertFalse(User.objects.exists())
         self.assertEqual(len(mail.outbox), 1)
 
     def test_register_accepts_staff_with_student_number_email(self):
@@ -137,14 +144,21 @@ class RegistrationTests(APITestCase):
         self.assertIn("privacy_consent", response.data)
 
     def test_register_rejects_duplicate_email(self):
-        """An unverified email can be re-registered; a verified email cannot."""
+        """An email waiting for its code can be re-registered; a verified email cannot."""
         self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")
-        # Same unverified email: second call succeeds (updates the pending account).
+        # Same pending email: second call succeeds (updates the pending row).
         response = self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(User.objects.filter(email="2024-123456@rtu.edu.ph").count(), 1)
-        # Now verify it: a third call must be rejected.
-        user = User.objects.get(email="2024-123456@rtu.edu.ph")
+        self.assertEqual(PendingRegistration.objects.filter(email="2024-123456@rtu.edu.ph").count(), 1)
+        # A verified account cannot be re-registered at all.
+        user = User.objects.create_user(
+            email="2024-123456@rtu.edu.ph",
+            display_name=STUDENT_PAYLOAD["display_name"],
+            password=STUDENT_PAYLOAD["password"],
+            member_type=User.MemberType.STUDENT,
+            college=STUDENT_PAYLOAD["college"],
+            year_level=STUDENT_PAYLOAD["year_level"],
+        )
         user.verify()
         response = self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -159,7 +173,7 @@ class RegistrationTests(APITestCase):
         self.assertIn("password_confirm", response.data)
 
     def test_register_unverified_email_twice_returns_201_and_updates(self):
-        """An unverified account can be re-registered; only one user row exists."""
+        """Re-registering updates the one pending row; still zero user rows."""
         self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")
 
         payload = STUDENT_PAYLOAD | {
@@ -171,18 +185,24 @@ class RegistrationTests(APITestCase):
         response = self.client.post("/api/v1/auth/register/", payload, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(User.objects.filter(email="2024-123456@rtu.edu.ph").count(), 1)
-        user = User.objects.get(email="2024-123456@rtu.edu.ph")
-        self.assertEqual(user.display_name, "Maria Clara")
-        self.assertEqual(user.year_level, 3)
-        self.assertFalse(user.is_verified)
-        self.assertTrue(user.check_password("NewSecurePass123!"))
-        self.assertFalse(user.check_password("SecurePass123!"))
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(PendingRegistration.objects.filter(email="2024-123456@rtu.edu.ph").count(), 1)
+        pending = PendingRegistration.objects.get(email="2024-123456@rtu.edu.ph")
+        self.assertEqual(pending.full_name, "Maria Clara")
+        self.assertEqual(pending.year_level, 3)
+        self.assertTrue(pending.check_password("NewSecurePass123!"))
+        self.assertFalse(pending.check_password("SecurePass123!"))
 
     def test_register_verified_email_returns_400(self):
         """A verified account cannot be re-registered with the same email."""
-        self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")
-        user = User.objects.get(email="2024-123456@rtu.edu.ph")
+        user = User.objects.create_user(
+            email="2024-123456@rtu.edu.ph",
+            display_name=STUDENT_PAYLOAD["display_name"],
+            password=STUDENT_PAYLOAD["password"],
+            member_type=User.MemberType.STUDENT,
+            college=STUDENT_PAYLOAD["college"],
+            year_level=STUDENT_PAYLOAD["year_level"],
+        )
         user.verify()
 
         response = self.client.post("/api/v1/auth/register/", STUDENT_PAYLOAD, format="json")

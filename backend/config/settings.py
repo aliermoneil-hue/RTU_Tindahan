@@ -250,6 +250,13 @@ AUTH_IDLE_MINUTES = int(os.getenv("AUTH_IDLE_MINUTES", "30") or 0)
 # window is honest, large enough that a polling screen writes once a minute.
 AUTH_IDLE_TOUCH_SECONDS = int(os.getenv("AUTH_IDLE_TOUCH_SECONDS", "60") or 0)
 
+# DEFENSE FALLBACK ONLY. When the mail transport cannot deliver (a sender
+# account blocked upstream, for example), this echoes the 6-digit code in the
+# register/resend responses so the sign-up demo can still complete on stage.
+# It is OFF by default and must stay off in normal operation — a response
+# carrying the live code is a complete account-takeover of any pending e-mail.
+AUTH_OTP_DEMO = env_bool("AUTH_OTP_DEMO", False)
+
 # PR-05: how long a finished record is kept. Two years is the working default;
 # the SRS (Appendix B.2) leaves the number to the University, so it is a setting
 # and not a constant. 0 disables the purge entirely.
@@ -543,6 +550,11 @@ else:
 
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+
+# An SMTP server that accepts the connection and then goes quiet must not pin
+# a gunicorn worker until its 30s timeout: the request would die with a 502
+# instead of the honest 503 "email_send_failed" the register screen shows.
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 
 # Gmail rejects a From address that is not the authenticated account, so the
 # SMTP modes default the display address to that account. A team member who

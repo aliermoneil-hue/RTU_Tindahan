@@ -10,7 +10,7 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import College, CollegeAlias, User
+from apps.accounts.models import College, CollegeAlias, PendingRegistration, User
 
 
 def cict():
@@ -153,8 +153,11 @@ class CollegeApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        user = User.objects.get(email="2024-910001@rtu.edu.ph")
-        self.assertEqual(user.college_id, cict().pk)
+        # The account is not created yet; the alias resolves onto the pending
+        # sign-up and no new College row appears for the synonym.
+        pending = PendingRegistration.objects.get(email="2024-910001@rtu.edu.ph")
+        self.assertEqual(pending.college_id, cict().pk)
+        self.assertFalse(User.objects.exists())
         self.assertEqual(College.objects.count(), before)
 
     def test_registration_rejects_an_unknown_college(self):
@@ -163,4 +166,6 @@ class CollegeApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("Unknown college", str(response.data["college"]))
-        self.assertFalse(User.objects.filter(email="2024-910001@rtu.edu.ph").exists())
+        self.assertFalse(
+            PendingRegistration.objects.filter(email="2024-910001@rtu.edu.ph").exists()
+        )
