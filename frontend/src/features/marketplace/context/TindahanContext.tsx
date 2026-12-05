@@ -2712,12 +2712,26 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
           return
         }
       }
+      // The cart line stores the ISO date id (YYYY-MM-DD), never the display
+      // label: meetup_date on the wire is a Django DateField. A dropdown or a
+      // legacy snapshot handing over a label ("Fri, Dec 11") is resolved back
+      // to the option's ISO id here; an unresolvable, non-ISO value is ignored
+      // rather than written onto the line.
+      let nextValue = value
+      if (field === 'date') {
+        const opts = p ? getPickupDates(p).options : []
+        const iso =
+          opts.find((o) => o.id === value)?.id ??
+          opts.find((o) => o.label === value || o.fullLabel === value)?.id
+        if (iso) nextValue = iso
+        else if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return
+      }
       setDb((prev) => ({
         ...prev,
         accounts: prev.accounts.map((a) => {
           if (a.email !== currentAccount.email) return a
           const nextCart = a.cart.map((item, i) =>
-            i === idx ? { ...item, [field]: value } : item,
+            i === idx ? { ...item, [field]: nextValue } : item,
           )
           return { ...a, cart: nextCart }
         }),
@@ -3323,6 +3337,19 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         }
 
         for (const [owner, items] of sellerGroups) {
+          // meetup_date is a Django DateField: resolve the stored cart date to
+          // a strict YYYY-MM-DD id against the seller's real date options. A
+          // legacy label resolves through its label; a raw ISO day passes
+          // through; anything else is sent as null instead of a format error.
+          const head = items[0]
+          const rawDate = head.c.date || ''
+          const headDateOpts = getPickupDates(head.p).options
+          const headDateOpt = headDateOpts.find(
+            (o) => o.id === rawDate || o.label === rawDate,
+          )
+          const meetupDate =
+            headDateOpt?.id ??
+            (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null)
           const order = await createApiOrder({
             lines: items.map((x) => ({
               listing: x.p.apiListingId as number,
@@ -3330,7 +3357,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
             })),
             fulfillment: items[0].p.fulfillment ?? 'pickup',
             meetupPlace: items[0].c.place || items[0].p.when,
-            meetupDate: items[0].c.date || null,
+            meetupDate,
             meetupTime: items[0].c.time || '',
             note: (cartMsg || '').trim(),
             // No method is chosen at checkout: the record says the two sides

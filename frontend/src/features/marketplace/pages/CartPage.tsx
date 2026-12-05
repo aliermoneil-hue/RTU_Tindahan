@@ -57,7 +57,7 @@ function EditMeetupForm({
   isOfficial,
   sellerTimeSlots,
   dateOpts,
-  activeDateLabel,
+  activeDateId,
   activeTime,
   officialPlace,
   othersCartIdx,
@@ -76,7 +76,7 @@ function EditMeetupForm({
   isOfficial: boolean
   sellerTimeSlots: string[]
   dateOpts: { id: string; label: string }[]
-  activeDateLabel: string
+  activeDateId: string
   activeTime: string
   officialPlace: string
   othersCartIdx: Record<number, boolean>
@@ -113,11 +113,11 @@ function EditMeetupForm({
             <select
               className="input"
               id={`cd-${idx}`}
-              value={activeDateLabel}
+              value={activeDateId}
               onChange={(e) => updateCartMeetup(idx, 'date', e.target.value)}
             >
               {dateOpts.map((opt) => (
-                <option key={opt.id} value={opt.label}>
+                <option key={opt.id} value={opt.id}>
                   {opt.label}
                 </option>
               ))}
@@ -145,11 +145,11 @@ function EditMeetupForm({
               <select
                 className="input"
                 id={`cd-${idx}`}
-                value={activeDateLabel}
+                value={activeDateId}
                 onChange={(e) => updateCartMeetup(idx, 'date', e.target.value)}
               >
                 {dateOpts.map((opt) => (
-                  <option key={opt.id} value={opt.label}>
+                  <option key={opt.id} value={opt.id}>
                     {opt.label}
                   </option>
                 ))}
@@ -755,14 +755,17 @@ export function CartPage() {
                 (p.when.split(',')[0] || '').trim() || OFFICIAL_PICKUP_PLACE
 
               const { options: dateOpts, todayStatus, windowEndText } = getPickupDates(p)
-              // `c.date` now holds the ISO id; resolve the display label so the
-              // select shows the right option even across days (stale labels no
-              // longer go blank when dateOpts is regenerated).
+              // `c.date` holds the ISO id; resolve the display label for the
+              // summary line (stale labels no longer go blank when dateOpts is
+              // regenerated). The <select> itself keys on the ISO id — Django's
+              // meetup_date rejects display labels like "Fri, Dec 11".
               const activeDateOpt =
                 dateOpts.find((o) => o.id === c.date || o.label === c.date)
               const activeDateLabel =
                 activeDateOpt?.label ??
                 (dateOpts.length ? dateOpts[0].label : 'Today')
+              const activeDateId =
+                activeDateOpt?.id ?? (dateOpts.length ? dateOpts[0].id : '')
 
               const isSelected = selectedCartItems.has(idx)
 
@@ -904,7 +907,7 @@ export function CartPage() {
                               isOfficial={isOfficial}
                               sellerTimeSlots={sellerTimeSlots}
                               dateOpts={dateOpts}
-                              activeDateLabel={activeDateLabel}
+                              activeDateId={activeDateId}
                               activeTime={activeTime}
                               officialPlace={officialPlace}
                               othersCartIdx={othersCartIdx}
@@ -1045,13 +1048,13 @@ export function CartPage() {
                                   <select
                                     className="input"
                                     id={`cd-${idx}`}
-                                    value={activeDateLabel}
+                                    value={activeDateId}
                                     onChange={(e) => {
                                       updateCartMeetup(idx, 'date', e.target.value)
                                     }}
                                   >
                                     {dateOpts.map((opt) => (
-                                      <option key={opt.id} value={opt.label}>
+                                      <option key={opt.id} value={opt.id}>
                                         {opt.label}
                                       </option>
                                     ))}
@@ -1093,13 +1096,13 @@ export function CartPage() {
                                     <select
                                       className="input"
                                       id={`cd-${idx}`}
-                                      value={activeDateLabel}
+                                      value={activeDateId}
                                       onChange={(e) => {
                                         updateCartMeetup(idx, 'date', e.target.value)
                                       }}
                                     >
                                       {dateOpts.map((opt) => (
-                                        <option key={opt.id} value={opt.label}>
+                                        <option key={opt.id} value={opt.id}>
                                           {opt.label}
                                         </option>
                                       ))}

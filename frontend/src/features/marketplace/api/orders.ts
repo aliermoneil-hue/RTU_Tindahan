@@ -91,11 +91,31 @@ export async function fetchOrders(role?: 'buyer' | 'seller'): Promise<ApiOrder[]
   return collected
 }
 
+/**
+ * `meetup_date` is a Django DateField: it accepts only strict `YYYY-MM-DD`.
+ * A Date is converted in the VIEWER'S LOCAL timezone — never with
+ * `toISOString()`, whose UTC day lands one day early between 00:00 and 08:00
+ * PHT. Anything that is not an ISO day (a display label like "Fri, Dec 11")
+ * is rejected to null rather than handed to the serializer as garbage.
+ */
+export function toIsoDay(value: Date | string | null | undefined): string | null {
+  if (!value) return null
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null
+    const y = value.getFullYear()
+    const m = String(value.getMonth() + 1).padStart(2, '0')
+    const d = String(value.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  const s = String(value).trim()
+  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null
+}
+
 export async function createOrder(input: {
   lines: Array<{ listing: number; quantity: number }>
   fulfillment?: 'pickup' | 'delivery' | 'both'
   meetupPlace?: string
-  meetupDate?: string | null
+  meetupDate?: Date | string | null
   meetupTime?: string
   note?: string
   /** Off-platform settlement: `direct` unless someone deliberately set cash/p2p. */
@@ -107,7 +127,7 @@ export async function createOrder(input: {
       lines: input.lines,
       fulfillment: input.fulfillment ?? 'pickup',
       meetup_place: input.meetupPlace ?? '',
-      meetup_date: input.meetupDate || null,
+      meetup_date: toIsoDay(input.meetupDate),
       meetup_time: input.meetupTime ?? '',
       note: input.note ?? '',
       // Left to the server's default (`direct`): the buyer no longer picks a
