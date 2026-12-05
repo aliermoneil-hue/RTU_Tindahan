@@ -48,7 +48,7 @@ DEMO_ACCOUNTS = [
         # Ready-to-use credentials, printed in the summary below. Moderation
         # only: approving/rejecting listings, reports, and appeals — never
         # selling or ordering.
-        "password": "Moderator123!",
+        "password": "Tindahana2026!",
     },
     {
         "email": "2024-000001@rtu.edu.ph",
