@@ -780,6 +780,58 @@
   -webkit-overflow-scrolling: touch;
   margin: 8px 0;
 }
+
+/* ── Tickets table scroll wrapper: horizontal scrolling stays discoverable
+   and never looks broken. Visible custom scrollbar (Firefox + WebKit) instead
+   of an auto-hiding overlay bar; smooth programmatic scrolling; and CSS
+   scroll-edge fades — the fixed layers draw a soft navy shade at the card
+   edge only while content hides past that edge, and the `local` cover layers
+   (painted in the card colour, riding the content) erase the shade once you
+   reach the end, so a fully-visible table shows no fade at all. ── */
+.bao-scroll {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(26, 47, 87, 0.35) transparent;
+  background:
+    /* covers (scroll with the content): hide the fades at a settled edge */
+    linear-gradient(to right, var(--card) 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
+    /* edge fades (fixed to the scrollport): show while content hides past an edge */
+    linear-gradient(to right, rgba(20, 36, 68, 0.12), rgba(20, 36, 68, 0)) right center / 32px 100% no-repeat,
+    linear-gradient(to left, rgba(20, 36, 68, 0.12), rgba(20, 36, 68, 0)) left center / 32px 100% no-repeat;
+}
+:root[data-theme='dark'] .bao-scroll {
+  scrollbar-color: rgba(229, 181, 76, 0.45) transparent;
+  background:
+    linear-gradient(to right, var(--card) 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
+    linear-gradient(to right, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)) right center / 32px 100% no-repeat,
+    linear-gradient(to left, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)) left center / 32px 100% no-repeat;
+}
+.bao-scroll::-webkit-scrollbar {
+  height: 10px;
+}
+.bao-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+.bao-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bao-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(26, 47, 87, 0.32);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+.bao-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(26, 47, 87, 0.5);
+}
+:root[data-theme='dark'] .bao-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(229, 181, 76, 0.4);
+}
+:root[data-theme='dark'] .bao-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(229, 181, 76, 0.6);
+}
 .tbl {
   width: 100%;
   border-collapse: collapse;
@@ -1521,72 +1573,82 @@
   }
 }
 
-/* ── Admin | RTU Shop > Incoming orders: ITEMS column (full details, no truncation) ── */
+/* ── Store orders > Tickets: ITEMS column — concise Incoming-orders format:
+   qty × title (variation) on one flex-wrap line, category beneath, no
+   description. Page-unique `boi-` names: `bao-item-title`/`bao-item-body`
+   are bare globals owned by the BAO item settings modal. ── */
 .bao-items {
   display: flex;
   flex-direction: column;
   gap: 5px;
   line-height: 1.4;
 }
-.bao-item-line {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  overflow-wrap: break-word;
+.boi {
+  min-width: 0;
 }
-.bao-item-qty {
+/* Inline paragraph flow: `1 × Title (variation)` starts on ONE line — flex-wrap
+   here used to push `1 ×` onto its own line whenever the bold title outran the
+   column. Long titles now wrap naturally inside the same line of text. */
+.boi-main {
+  display: block;
+  min-width: 0;
+}
+.boi-qty {
   color: var(--muted);
   font-weight: 800;
   white-space: nowrap;
 }
-.bao-item-title {
-  overflow-wrap: break-word;
-}
-.bao-item-var {
-  font-size: 0.82em;
-  color: var(--muted);
-  overflow-wrap: break-word;
-}
-.bao-item-cat {
-  font-size: 0.78em;
-  color: var(--ink);
-  opacity: 0.8;
-  overflow-wrap: break-word;
-}
-.bao-item-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  overflow-wrap: break-word;
-}
-.bao-item-title {
+.boi-title {
   font-weight: 700;
   overflow-wrap: break-word;
 }
-.bao-item-desc {
-  font-size: 0.85em;
+.boi-var {
+  font-size: 0.82em;
   color: var(--muted);
   overflow-wrap: break-word;
-  white-space: pre-wrap;
 }
-.bao-item-desc--collapsed {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.bao-item-desc-toggle {
-  font-size: 0.82em;
-  color: var(--blue);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  margin-top: 2px;
-  align-self: flex-start;
+.boi-cat {
+  font-size: 0.78em;
+  color: var(--muted);
+  margin-top: 1px;
   overflow-wrap: break-word;
-  white-space: normal;
 }
-.bao-item-desc-toggle:hover {
-  text-decoration: underline;
+
+/* ── Tickets table column floors. `.tbl th`/`.tbl td` carry
+   `overflow-wrap: anywhere` (prototype.css), which collapses every column's
+   min-content width to a single character — narrow columns then stack their
+   text vertically (TI/CK/ET, De/mo/St/ud/en/t). Nowrap the fixed columns and
+   floor the two flexing ones; the `.scroll-x` wrapper scrolls horizontally
+   whenever the floors exceed the card width. ── */
+#bao-table {
+  /* Own floor (was inline `minWidth: 940` on the <table>): narrow screens
+     scroll instead of crushing, while the per-column floors below decide the
+     real width so the table can compress toward them on mid-size screens. */
+  min-width: 720px;
+}
+#bao-table .col-txn,
+#bao-table .col-date,
+#bao-table .col-qty,
+#bao-table .col-src,
+#bao-table .col-pickup,
+#bao-table .col-status,
+#bao-table .col-actions {
+  white-space: nowrap;
+}
+#bao-table .col-student {
+  min-width: 130px;
+}
+#bao-table .col-items {
+  /* Inline item lines wrap naturally, so 220px is no longer needed. */
+  min-width: 160px;
+}
+/* Slightly tighter cells so every column fits a standard desktop card. */
+#bao-table th,
+#bao-table td {
+  padding: 9px 10px;
+}
+/* Inner padding past the last column (pr-4): the quick-action button keeps a
+   16px breathing room from the card edge instead of ending flush against it. */
+#bao-table .col-actions {
+  padding-right: 16px;
 }

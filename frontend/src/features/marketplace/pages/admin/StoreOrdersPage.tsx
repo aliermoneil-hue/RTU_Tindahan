@@ -64,17 +64,6 @@ export function StoreOrdersPage() {
   const [toFilter, setToFilter] = useState('')
   const [pickFilter, setPickFilter] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  // Description toggle state per line item (key = `${pid}-${vid}`); empty =
-  // description shown in full by default. Long descriptions offer "Show less" /
-  // "Show description" while defaulting to the full text.
-  const [collapsedDesc, setCollapsedDesc] = useState<Set<string>>(new Set())
-  const toggleDesc = (key: string) =>
-    setCollapsedDesc((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
   const [rescheduleTxnId, setRescheduleTxnId] = useState<string | null>(null)
   const [rescheduleDate, setRescheduleDate] = useState('')
   const [rescheduleNote, setRescheduleNote] = useState('')
@@ -859,19 +848,19 @@ export function StoreOrdersPage() {
           )}
           {filteredRows.length ? (
             <div className="card" style={{ padding: 0 }}>
-              <div className="scroll-x">
-                <table className="tbl" style={{ minWidth: 940 }} id="bao-table">
+              <div className="scroll-x bao-scroll">
+                <table className="tbl" id="bao-table">
                   <thead>
                     <tr>
-                      <th>Ticket</th>
-                      <th>Requested</th>
-                      <th>Student</th>
-                      <th>Items</th>
-                      <th>Qty</th>
-                      <th>Source</th>
-                      <th>Pickup</th>
-                      <th>Status</th>
-                      <th className="no-print" style={{ textAlign: 'right' }}>
+                      <th className="col-txn">Ticket</th>
+                      <th className="col-date">Requested</th>
+                      <th className="col-student">Student</th>
+                      <th className="col-items">Items</th>
+                      <th className="col-qty">Qty</th>
+                      <th className="col-src">Source</th>
+                      <th className="col-pickup">Pickup</th>
+                      <th className="col-status">Status</th>
+                      <th className="no-print col-actions" style={{ textAlign: 'right' }}>
                         Actions
                       </th>
                     </tr>
@@ -888,72 +877,46 @@ export function StoreOrdersPage() {
                       )
                       return (
                         <tr key={t.id}>
-                          <td className="tnum">
+                          <td className="tnum col-txn">
                             <b>{ticketRef(t)}</b>
                             {t.queue && <div className="tiny muted">Queue {t.queue}</div>}
                           </td>
-                          <td className="tnum" style={{ whiteSpace: 'nowrap' }}>
-                            {stamp(t.created)}
-                          </td>
-                          <td>
+                          <td className="tnum col-date">{stamp(t.created)}</td>
+                          <td className="col-student">
                             {t.buyerName}
                             <div className="tiny muted">{t.buyerSid || ''}</div>
                           </td>
-                          <td className="bao-items">
+                          <td className="bao-items col-items">
                             {t.lines.map((l, i) => {
                               const p = byId(l.pid)
                               const title = p ? p.name : String(l.name).replace(/ \(.*\)$/, '')
                               const variation = p && l.vid ? varLabel(p, findVar(p, l.vid)) : ''
                               const category = p ? normCat(p) : ''
-                              const desc = p ? p.desc : ''
-                              const itemKey = `${l.pid}-${l.vid ?? ''}`
-                              const isCollapsed = collapsedDesc.has(itemKey)
-                              const showFull = desc.length <= 140 || !isCollapsed
-                              const visibleDesc = showFull ? desc : `${desc.slice(0, 120)}…`
                               return (
-                                <div key={`${itemKey}-${i}`} className="bao-item-line">
-                                  <span className="bao-item-qty">{l.qty} &times;</span>
-                                  <div className="bao-item-body">
-                                    <span className="bao-item-title">{title}</span>
-                                    {variation && <span className="bao-item-var">{variation}</span>}
-                                    {category && <span className="bao-item-cat">{category}</span>}
-                                    {desc && (
-                                      <>
-                                        <span
-                                          className={`bao-item-desc ${isCollapsed ? 'bao-item-desc--collapsed' : ''}`}
-                                          title={desc}
-                                        >
-                                          {visibleDesc}
-                                        </span>
-                                        {desc.length > 140 && (
-                                          <button
-                                            type="button"
-                                            className="bao-item-desc-toggle"
-                                            onClick={() => toggleDesc(itemKey)}
-                                          >
-                                            {isCollapsed ? 'Show description' : 'Show less'}
-                                          </button>
-                                        )}
-                                      </>
-                                    )}
+                                <div key={`${l.pid}-${l.vid ?? ''}-${i}`} className="boi">
+                                  <div className="boi-main">
+                                    <span className="boi-qty">{l.qty} &times;</span>{' '}
+                                    <b className="boi-title">{title}</b>
+                                    {variation && <span className="boi-var"> ({variation})</span>}
                                   </div>
+                                  {category && <div className="boi-cat">{category}</div>}
                                 </div>
                               )
                             })}
                           </td>
-                          <td className="tnum">{t.qty}</td>
-                          <td>{t.src || 'Online'}</td>
-                          <td className="tnum" style={{ whiteSpace: 'nowrap' }}>
+                          <td className="tnum col-qty">{t.qty}</td>
+                          <td className="col-src">{t.src || 'Online'}</td>
+                          <td className="tnum col-pickup">
                             {t.pickup ? (
                               baoDate(t.pickup)
                             ) : (
                               <span className="muted">Not set</span>
                             )}
                           </td>
-                          <td>
+                          <td className="col-status">
                             <span className={`pill ${BAO_PILL[st] || ''}`}>{st}</span>
                           </td>
-                          <td className="no-print">
+                          <td className="no-print col-actions">
                             <div
                               style={{
                                 display: 'flex',
