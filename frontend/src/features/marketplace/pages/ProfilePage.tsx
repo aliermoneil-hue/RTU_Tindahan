@@ -64,7 +64,7 @@ export function ProfilePage() {
         {ann.length ? (
           <>
             <div
-              className="card flat"
+              className="card flat ann-featured"
               style={{
                 background: 'var(--navy)',
                 color: '#fff',
@@ -76,12 +76,12 @@ export function ProfilePage() {
                 justifyContent: 'space-between',
               }}
             >
-              <div style={{ maxWidth: 640 }}>
-                <span className="tiny" style={{ opacity: 0.75 }}>
+              <div style={{ maxWidth: 640, minWidth: 0 }}>
+                <span className="ann-meta" style={{ opacity: 0.75 }}>
                   FEATURED · {ann[0].d}
                 </span>
-                <h3 style={{ marginTop: 2 }}>{ann[0].t}</h3>
-                <p className="small whitespace-pre-line break-words" style={{ opacity: 0.85, marginTop: 4 }}>
+                <h3 className="ann-title" style={{ marginTop: 6 }}>{ann[0].t}</h3>
+                <p className="ann-body ann-clamp-3" style={{ opacity: 0.85, marginTop: 8 }}>
                   {ann[0].b}
                 </p>
               </div>
@@ -100,13 +100,12 @@ export function ProfilePage() {
                   <button
                     key={a.id || idx}
                     type="button"
-                    className="card flat stack"
-                    style={{ textAlign: 'left', gap: 4 }}
+                    className="card flat stack ann-card"
                     onClick={() => openModal({ kind: 'announcement', title: a.t })}
                   >
-                    <span className="tiny muted">Office of Student Affairs · {a.d}</span>
-                    <b>{a.t}</b>
-                    <span className="small muted whitespace-pre-line break-words">{a.b}</span>
+                    <span className="ann-meta muted">Office of Student Affairs · {a.d}</span>
+                    <b className="ann-title">{a.t}</b>
+                    <span className="small muted ann-body ann-clamp-3">{a.b}</span>
                   </button>
                 ))}
               </div>
@@ -137,23 +136,17 @@ export function ProfilePage() {
           </div>
 
           <div className="grid2">
-            <div className="card flat" style={{ background: 'var(--bg)' }}>
+            <div className="card flat stat-tile" style={{ background: 'var(--bg)' }}>
               <span className="tiny muted">ORDERS PICKED UP</span>
-              <br />
-              <b className="tnum" style={{ fontSize: 20 }}>
-                {pickedOrders}
-              </b>
+              <b className="tnum stat-num">{pickedOrders}</b>
             </div>
-            <div className="card flat" style={{ background: 'var(--bg)' }}>
+            <div className="card flat stat-tile" style={{ background: 'var(--bg)' }}>
               <span className="tiny muted">PICKUPS COMPLETED</span>
-              <br />
-              <b className="tnum" style={{ fontSize: 20 }}>
-                {completedPickups}
-              </b>
+              <b className="tnum stat-num">{completedPickups}</b>
             </div>
           </div>
 
-          <div className="tiny muted">
+          <div className="tiny muted profile-meta">
             Member since {monthYear(currentAccount.since)} · Student no.{' '}
             <b className="tnum">{currentAccount.sid}</b>
           </div>
@@ -172,8 +165,8 @@ export function ProfilePage() {
           <div className="card stack">
             <b>Verification status</b>
             {verifRows.map((x) => (
-              <div key={x[0]} className="row between small wrap">
-                <span>{x[0]}</span>
+              <div key={x[0]} className="row between small wrap verif-row">
+                <span className="muted">{x[0]}</span>
                 <span className="pill green">
                   <Icon name="check" size="sm" />
                   {x[1]}
