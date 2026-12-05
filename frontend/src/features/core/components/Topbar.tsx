@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { Link, navigate } from '@/common/router/router'
 import { ThemeToggle } from '@/common/components/ThemeToggle'
-import { useTheme } from '@/common/hooks/useTheme'
 import { useAuth } from '@/features/authentication'
 import type { User } from '@/common/types'
 import { ago, initialsOf } from '@/features/marketplace/constants'
@@ -29,7 +28,6 @@ interface TopbarProps {
  */
 export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
   const { logout } = useAuth()
-  const { preference, setPreference } = useTheme()
   const {
     currentAccount,
     isStaffUser,
@@ -359,62 +357,6 @@ export function Topbar({ user, onMenuClick, onCloseMobileMenu }: TopbarProps) {
                   </Link>
                 </>
               )}
-              <hr />
-              <div className="profile-appearance-row">
-                <span className="profile-appearance-label">Appearance</span>
-                <div
-                  className="profile-theme-segmented"
-                  role="radiogroup"
-                  aria-label="Appearance"
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={preference === 'system'}
-                    aria-label="System theme"
-                    title="System theme"
-                    className={`profile-theme-btn ${preference === 'system' ? 'active' : ''}`.trim()}
-                    onClick={() => setPreference('system')}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect x={2} y={7} width={20} height={12} rx={1} />
-                      <path d="M12 19v3" />
-                      <path d="M10 22h4" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={preference === 'light'}
-                    aria-label="Light theme"
-                    title="Light theme"
-                    className={`profile-theme-btn ${preference === 'light' ? 'active' : ''}`.trim()}
-                    onClick={() => setPreference('light')}
-                  >
-                    <Icon name="sun" size="sm" />
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={preference === 'dark'}
-                    aria-label="Dark theme"
-                    title="Dark theme"
-                    className={`profile-theme-btn ${preference === 'dark' ? 'active' : ''}`.trim()}
-                    onClick={() => setPreference('dark')}
-                  >
-                    <Icon name="moon" size="sm" />
-                  </button>
-                </div>
-              </div>
               <hr />
               <button
                 type="button"
