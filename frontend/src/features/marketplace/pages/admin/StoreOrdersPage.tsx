@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { SelectDropdown } from '@/common/components/SelectDropdown'
 import { DatePicker } from '@/common/components/DatePicker'
@@ -64,10 +64,55 @@ export function StoreOrdersPage() {
   const [toFilter, setToFilter] = useState('')
   const [pickFilter, setPickFilter] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filtersPopoverPosition, setFiltersPopoverPosition] = useState<{
+    top: number
+    left: number
+    maxHeight: number
+  } | null>(null)
   const [rescheduleTxnId, setRescheduleTxnId] = useState<string | null>(null)
   const [rescheduleDate, setRescheduleDate] = useState('')
   const [rescheduleNote, setRescheduleNote] = useState('')
   const filtersAnchorRef = useRef<HTMLDivElement>(null)
+  const filtersPopoverRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (!filtersOpen) return
+
+    const updatePosition = () => {
+      const anchor = filtersAnchorRef.current
+      const popover = filtersPopoverRef.current
+      if (!anchor || !popover) return
+
+      const rect = anchor.getBoundingClientRect()
+      const viewportMargin = 12
+      const gap = 8
+      const popoverWidth = Math.min(400, window.innerWidth - viewportMargin * 2)
+      const left = Math.max(
+        viewportMargin,
+        Math.min(rect.right - popoverWidth, window.innerWidth - popoverWidth - viewportMargin),
+      )
+      const maxViewportHeight = window.innerHeight - viewportMargin * 2
+      const popoverHeight = Math.min(popover.scrollHeight, maxViewportHeight)
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - gap - viewportMargin)
+      const spaceAbove = Math.max(0, rect.top - gap - viewportMargin)
+      const openAbove = popoverHeight > spaceBelow && spaceAbove > spaceBelow
+      const maxHeight = Math.min(maxViewportHeight, openAbove ? spaceAbove : spaceBelow)
+
+      setFiltersPopoverPosition({
+        top: openAbove ? rect.top - gap - Math.min(popoverHeight, maxHeight) : rect.bottom + gap,
+        left,
+        maxHeight,
+      })
+    }
+
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [filtersOpen])
 
   const handleRescheduleSave = async () => {
     const t = officialTxns.find((x) => x.id === rescheduleTxnId)
@@ -149,8 +194,9 @@ export function StoreOrdersPage() {
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node
       if (
-        filtersAnchorRef.current &&
-        !filtersAnchorRef.current.contains(target) &&
+        !filtersAnchorRef.current?.contains(target) &&
+        !filtersPopoverRef.current?.contains(target) &&
+        !(target as Element)?.closest('.select-dropdown-menu--portal') &&
         !(target as Element)?.closest('.sales-cal-popover')
       ) {
         setFiltersOpen(false)
@@ -584,7 +630,12 @@ export function StoreOrdersPage() {
                   aria-expanded={filtersOpen}
                   onClick={(e) => {
                     e.stopPropagation()
-                    setFiltersOpen((p) => !p)
+                    if (filtersOpen) {
+                      setFiltersOpen(false)
+                    } else {
+                      setFiltersPopoverPosition(null)
+                      setFiltersOpen(true)
+                    }
                   }}
                 >
                   Filters
@@ -593,8 +644,17 @@ export function StoreOrdersPage() {
                   )}
                   <Icon name="chev" size="sm" />
                 </button>
-                {filtersOpen && (
-                  <div className="filters-popover">
+                {filtersOpen && createPortal((
+                  <div
+                    ref={filtersPopoverRef}
+                    className="filters-popover"
+                    style={{
+                      top: filtersPopoverPosition?.top ?? 0,
+                      left: filtersPopoverPosition?.left ?? 0,
+                      maxHeight: filtersPopoverPosition?.maxHeight,
+                      visibility: filtersPopoverPosition ? 'visible' : 'hidden',
+                    }}
+                  >
                     <div className="popover-grid">
                       <div className="popover-col">
                         <label className="popover-label">Status</label>
@@ -604,6 +664,7 @@ export function StoreOrdersPage() {
                           options={[{ value: '', label: 'All' }, ...BAO_STATUSES.map((s) => ({ value: s, label: s }))]}
                           onChange={(v) => setBaoStatusFilter(v)}
                           aria-label="Ticket status filter"
+                          portal
                         />
                       </div>
                       <div className="popover-col">
@@ -614,6 +675,7 @@ export function StoreOrdersPage() {
                           options={[{ value: '', label: 'All' }, ...BAO_SOURCES.map((s) => ({ value: s, label: s }))]}
                           onChange={(v) => setSrcFilter(v)}
                           aria-label="Source filter"
+                          portal
                         />
                       </div>
                       <div className="popover-col-full">
@@ -624,6 +686,7 @@ export function StoreOrdersPage() {
                           options={[{ value: '', label: 'All' }, ...itemOptions.map(([id, name]) => ({ value: id, label: name }))]}
                           onChange={(v) => setItemFilter(v)}
                           aria-label="Item filter"
+                          portal
                         />
                       </div>
                       <div className="popover-col">
@@ -675,7 +738,7 @@ export function StoreOrdersPage() {
                       </button>
                     </div>
                   </div>
-                )}
+                ), document.body)}
               </div>
               <div className="toolbar-actions row wrap no-print" style={{ gap: 8 }}>
                 <button type="button" className="btn ghost sm" onClick={exportTicketsCsv}>
