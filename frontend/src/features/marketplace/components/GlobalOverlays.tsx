@@ -2040,7 +2040,7 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
   }
 
   return (
-    <DialogShell title="Manage account" onClose={props.closeModal}>
+    <DialogShell title="Manage account" onClose={props.closeModal} className="dlg-manage-acct">
       <div className="stack" style={{ gap: 12 }}>
         <div className="row between wrap">
           <b style={{ fontSize: 16 }}>{t.name}</b>
@@ -2077,6 +2077,7 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
             <label htmlFor="adm-role-change">Role</label>
             <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
               <SelectDropdown
+                portal
                 id="adm-role-change"
                 value={chosenRole}
                 options={[
@@ -2115,6 +2116,7 @@ function AdminUserDialog(props: ModalContentProps & { email: string }) {
                 Suspension duration
               </label>
               <SelectDropdown
+                portal
                 id="adm-suspend-duration"
                 value={suspendDuration}
                 options={[

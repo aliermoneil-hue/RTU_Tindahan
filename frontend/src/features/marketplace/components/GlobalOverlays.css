@@ -38,6 +38,15 @@
   z-index: 112;
   width: min(440px, calc(100vw - 32px));
 }
+/* Manage account dialog (Admin > Users and audit): its SelectDropdown menus
+   portal to document.body (position: fixed, z-index 1200) so the Suspension
+   duration options extend cleanly past this scroll container instead of
+   clipping at its bottom edge, and the extra bottom padding keeps the
+   Close/Suspend/Ban action row fully clear of the scroll edge on short
+   viewports. */
+.dlg.dlg-manage-acct {
+  padding-bottom: 32px;
+}
 .dlg-actions {
   justify-content: flex-end;
   flex-wrap: wrap;
