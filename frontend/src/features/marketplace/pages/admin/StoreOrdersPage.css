@@ -781,32 +781,17 @@
   margin: 8px 0;
 }
 
-/* ── Tickets table scroll wrapper: horizontal scrolling stays discoverable
-   and never looks broken. Visible custom scrollbar (Firefox + WebKit) instead
-   of an auto-hiding overlay bar; smooth programmatic scrolling; and CSS
-   scroll-edge fades — the fixed layers draw a soft navy shade at the card
-   edge only while content hides past that edge, and the `local` cover layers
-   (painted in the card colour, riding the content) erase the shade once you
-   reach the end, so a fully-visible table shows no fade at all. ── */
+/* ── Tickets table scroll wrapper: background stays completely clean (no
+   edge fades or shadows — removed after they read as a rendering artifact);
+   the visible custom scrollbar only appears when the columns genuinely
+   overflow a narrow viewport, and programmatic scrolling is smooth. ── */
 .bao-scroll {
   scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: rgba(26, 47, 87, 0.35) transparent;
-  background:
-    /* covers (scroll with the content): hide the fades at a settled edge */
-    linear-gradient(to right, var(--card) 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--card) 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
-    /* edge fades (fixed to the scrollport): show while content hides past an edge */
-    linear-gradient(to right, rgba(20, 36, 68, 0.12), rgba(20, 36, 68, 0)) right center / 32px 100% no-repeat,
-    linear-gradient(to left, rgba(20, 36, 68, 0.12), rgba(20, 36, 68, 0)) left center / 32px 100% no-repeat;
 }
 :root[data-theme='dark'] .bao-scroll {
   scrollbar-color: rgba(229, 181, 76, 0.45) transparent;
-  background:
-    linear-gradient(to right, var(--card) 30%, rgba(255, 255, 255, 0)) left center / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--card) 30%, rgba(255, 255, 255, 0)) right center / 32px 100% no-repeat local,
-    linear-gradient(to right, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)) right center / 32px 100% no-repeat,
-    linear-gradient(to left, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0)) left center / 32px 100% no-repeat;
 }
 .bao-scroll::-webkit-scrollbar {
   height: 10px;
@@ -1636,19 +1621,41 @@
   white-space: nowrap;
 }
 #bao-table .col-student {
-  min-width: 130px;
+  min-width: 120px;
 }
 #bao-table .col-items {
-  /* Inline item lines wrap naturally, so 220px is no longer needed. */
-  min-width: 160px;
+  /* Flexible: 170px floor keeps inline item lines readable, 230px cap stops
+     the column from ballooning on wide screens and starving the others. */
+  min-width: 170px;
+  max-width: 230px;
 }
-/* Slightly tighter cells so every column fits a standard desktop card. */
+/* Slightly tighter cells + compact typography so all nine columns fit the
+   desktop card with zero horizontal scrolling (the .scroll-x wrapper stays
+   as the narrow-viewport fallback). */
 #bao-table th,
 #bao-table td {
-  padding: 9px 10px;
+  padding: 9px 8px;
 }
-/* Inner padding past the last column (pr-4): the quick-action button keeps a
-   16px breathing room from the card edge instead of ending flush against it. */
+#bao-table td {
+  font-size: 12.5px;
+}
+/* Inner padding past the last column: the overflow trigger keeps breathing
+   room from the card edge instead of ending flush against it. */
 #bao-table .col-actions {
-  padding-right: 16px;
+  padding-right: 12px;
+}
+/* Compact action cell: smaller quick button, tighter overflow trigger and
+   status pill — the widest column, and the one that decides whether the
+   table overflows the card. */
+#bao-table .col-actions .btn.sm {
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+#bao-table .col-actions .bao-row-more {
+  width: 28px;
+  height: 28px;
+}
+#bao-table .col-status .pill {
+  padding: 3px 6px;
+  font-size: 10.5px;
 }

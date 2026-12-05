@@ -922,7 +922,7 @@ export function StoreOrdersPage() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'flex-end',
-                                gap: 6,
+                                gap: 4,
                                 whiteSpace: 'nowrap',
                               }}
                             >
