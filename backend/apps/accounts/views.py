@@ -3,6 +3,7 @@ import logging
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
@@ -56,6 +57,11 @@ from .verification import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def otp_demo_enabled() -> bool:
+    """Allow the code-in-response fallback only in local DEBUG mode."""
+    return bool(settings.DEBUG and settings.AUTH_OTP_DEMO)
 
 
 def auth_payload(user: User) -> dict:
@@ -121,7 +127,7 @@ class RegisterView(APIView):
                 "Verification email failed for %s: %s", pending.email, exc
             )
             mark_smtp_outage()
-            if not settings.AUTH_OTP_DEMO:
+            if not otp_demo_enabled():
                 return Response(
                     {
                         "detail": (
@@ -135,7 +141,7 @@ class RegisterView(APIView):
             # Demo mode: the dead transport is exactly what the fallback is
             # for — fall through and hand back the code with the response.
 
-        if not settings.AUTH_OTP_DEMO:
+        if not otp_demo_enabled():
             detail = (
                 "We emailed a 6-digit code to your RTU address. Enter it "
                 "to finish creating your account."
@@ -155,8 +161,8 @@ class RegisterView(APIView):
             "email": pending.email,
             "code_expires_in_minutes": CODE_TTL_MINUTES,
         }
-        if settings.AUTH_OTP_DEMO:
-            # Defense fallback only (see settings.AUTH_OTP_DEMO): the live
+        if otp_demo_enabled():
+            # Defense fallback only (see otp_demo_enabled()): the live
             # code rides in the response so the demo never dies on a dead
             # mail transport.
             payload["demo_code"] = code
@@ -206,36 +212,41 @@ class VerifyCodeView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        pending = PendingRegistration.objects.filter(email=email).first()
-        if pending is not None:
-            try:
-                check_pending_code(pending, submitted)
-            except CodeError as exc:
-                return Response(
-                    {"detail": exc.message, "code": "code_invalid"},
-                    status=exc.status,
-                )
-
-            # The RTU email rules are enforced again at creation time, so a
-            # pending row can never become an account registration would have
-            # refused (settings may have changed since it was queued).
-            try:
-                validate_rtu_email(pending.email, pending.member_type)
-            except DjangoValidationError as exc:
-                return Response(
-                    {
-                        "detail": "; ".join(exc.messages),
-                        "code": "email_invalid",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            account = pending.promote_to_user()
-            payload = auth_payload(account)
-            payload["detail"] = (
-                "Your RTU email is confirmed. Your account is ready."
+        with transaction.atomic():
+            pending = (
+                PendingRegistration.objects.select_for_update()
+                .filter(email=email)
+                .first()
             )
-            return Response(payload)
+            if pending is not None:
+                try:
+                    check_pending_code(pending, submitted)
+                except CodeError as exc:
+                    return Response(
+                        {"detail": exc.message, "code": "code_invalid"},
+                        status=exc.status,
+                    )
+
+                # The RTU email rules are enforced again at creation time, so a
+                # pending row can never become an account registration would have
+                # refused (settings may have changed since it was queued).
+                try:
+                    validate_rtu_email(pending.email, pending.member_type)
+                except DjangoValidationError as exc:
+                    return Response(
+                        {
+                            "detail": "; ".join(exc.messages),
+                            "code": "email_invalid",
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                account = pending.promote_to_user()
+                payload = auth_payload(account)
+                payload["detail"] = (
+                    "Your RTU email is confirmed. Your account is ready."
+                )
+                return Response(payload)
 
         if user is not None:
             # A User row from the earlier create-first flow: it may still hold
@@ -281,7 +292,7 @@ class ResendCodeView(APIView):
         # check comes before the cooldown so the honest answer is not masked
         # by "wait 30 seconds". Demo mode skips the gate: every resend issues
         # a code and echoes it, whatever the transport is doing.
-        if smtp_outage_active() and not settings.AUTH_OTP_DEMO:
+        if smtp_outage_active() and not otp_demo_enabled():
             return Response(
                 {
                     "detail": (
@@ -316,7 +327,7 @@ class ResendCodeView(APIView):
                     "Verification email failed for %s: %s", pending.email, exc
                 )
                 mark_smtp_outage()
-                if not settings.AUTH_OTP_DEMO:
+                if not otp_demo_enabled():
                     return Response(
                         {
                             "detail": (
@@ -340,7 +351,7 @@ class ResendCodeView(APIView):
                         "Verification email failed for %s: %s", user.email, exc
                     )
                     mark_smtp_outage()
-                    if not settings.AUTH_OTP_DEMO:
+                    if not otp_demo_enabled():
                         return Response(
                             {
                                 "detail": (
@@ -359,8 +370,8 @@ class ResendCodeView(APIView):
                 "has been sent."
             )
         }
-        if settings.AUTH_OTP_DEMO and code is not None:
-            # Defense fallback only (see settings.AUTH_OTP_DEMO).
+        if otp_demo_enabled() and code is not None:
+            # Defense fallback only (see otp_demo_enabled()).
             payload["demo_code"] = code
         return Response(payload)
 

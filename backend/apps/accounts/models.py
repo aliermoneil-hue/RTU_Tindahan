@@ -454,6 +454,7 @@ class PendingRegistration(models.Model):
                 user.year_level = self.year_level
                 user.contact_number = self.contact_number
                 user.password = self.password_hash
+                user.verified_at = timezone.now()
                 user.save()
                 # Any code row from the earlier flow is dead now.
                 VerificationCode.objects.filter(user=user).delete()

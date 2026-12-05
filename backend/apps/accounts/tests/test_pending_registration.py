@@ -147,6 +147,29 @@ class DeferredCreationTests(APITestCase):
         self.assertNotIn(junk.email, emails)
         self.assertIn(moderator.email, emails)
 
+    def test_verifying_a_legacy_unverified_user_marks_it_verified(self):
+        """Pending verification must not return a token for an unverified row."""
+        legacy = User.objects.create_user(
+            email=STUDENT["email"],
+            display_name="Legacy Visitor",
+            password="OldPass123!",
+            member_type=User.MemberType.STUDENT,
+            college=STUDENT["college"],
+            year_level=1,
+        )
+        self.assertFalse(legacy.is_verified)
+
+        self.register()
+        code = code_from_last_email()
+        response = self.client.post(
+            VERIFY_CODE, {"email": STUDENT["email"], "code": code}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        legacy.refresh_from_db()
+        self.assertTrue(legacy.is_verified)
+        self.assertEqual(legacy.role, User.Role.USER)
+
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class VerifyEndpointEmailRulesTests(APITestCase):
@@ -284,7 +307,10 @@ class OtpDispatchRegressionTests(APITestCase):
         self.assertEqual(unknown.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEBUG=True,
+)
 class OtpDemoModeTests(APITestCase):
     """AUTH_OTP_DEMO echoes the live code in the response (defense fallback).
 
@@ -298,6 +324,13 @@ class OtpDemoModeTests(APITestCase):
 
     def test_demo_mode_is_off_by_default(self):
         with override_settings(AUTH_OTP_DEMO=False):
+            response = self.client.post(REGISTER, STUDENT, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("demo_code", response.data)
+
+    def test_demo_mode_never_exposes_code_when_debug_is_off(self):
+        with override_settings(AUTH_OTP_DEMO=True, DEBUG=False):
             response = self.client.post(REGISTER, STUDENT, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
