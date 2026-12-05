@@ -10,38 +10,16 @@
 /* ==========================================================================
    TAB BAR (page-scoped via .frtabs)
    The shared `.tab` is a plain button with no flex layout, so the
-   `.tab-alert-dot` sat flush against the label's first letter and the count
-   was plain "(n)" text. Scoped here so no other page's tabs change.
+   `.tab-alert-dot` sat flush against the label's first letter. Scoped here
+   so no other page's tabs change.
    ========================================================================== */
 
-/* Real gap between dot, label and count inside each tab button */
+/* Real gap between the alert dot, the label and the "(n)" count inside each
+   tab button — the shared `.tab` has no flex layout of its own */
 .frtabs .tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-/* Count badge on the Under Review tab, in the sidebar badge's language
-   (small rounded bubble, 10px/800). Muted at 0, red when work waits. */
-.frtabs .fr-count {
-  min-width: 18px;
-  padding: 1px 7px;
-  border-radius: 99px;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.5;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.frtabs .fr-count.live {
-  background: #a63f3f;
-  color: #fff;
-}
-:root[data-theme='dark'] .frtabs .fr-count.live {
-  background: var(--red-bg);
-  color: var(--red);
 }
 .frquote {
   background: var(--soft);

@@ -167,7 +167,20 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
       ).length
     : 0
   const openFlags = pendingListings.length + db.flags.filter((f) => f.state === 'open').length
-  const openForumReports = db.freports.filter((r) => r.status === FR_STATUS.pending).length
+  // Everything awaiting a decision on the Forum Reports page: reports still
+  // Received or Under Review, plus the screening-held posts and comments that
+  // are triaged on that page's Under Review tab (AI-03). FR_STATUS has no
+  // 'pending' key, so the old filter compared against undefined and this
+  // badge could never show a count.
+  const openForumReports =
+    db.freports.filter(
+      (r) => r.status === FR_STATUS.received || r.status === FR_STATUS.under_review,
+    ).length +
+    db.feed.filter((f) => f.held).length +
+    db.feed.reduce(
+      (n, f) => n + (f.comments || []).filter((c) => c.held && !c.deleted).length,
+      0,
+    )
   const baoWaitingCount = db.txn
     .filter(baoIsOfficialTxn)
     .filter((t) => baoStatusOf(t) === 'Request Received').length

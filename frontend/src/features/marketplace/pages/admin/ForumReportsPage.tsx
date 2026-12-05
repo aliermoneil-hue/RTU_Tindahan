@@ -219,14 +219,9 @@ export function ForumReportsPage() {
               <span className="tab-alert-dot" aria-hidden="true" />
             )}
             {t[1]}
-            {t[0] === 'under_review' ? (
-              // A real count badge (sidebar-badge style), red when work waits.
-              <span className={`fr-count ${underReviewCount > 0 ? 'live' : ''}`.trim()}>
-                {underReviewCount}
-              </span>
-            ) : (
-              <span className="tnum">({cnt(t[0])})</span>
-            )}
+            <span className="tnum">
+              ({t[0] === 'under_review' ? underReviewCount : cnt(t[0])})
+            </span>
           </button>
         ))}
       </div>
