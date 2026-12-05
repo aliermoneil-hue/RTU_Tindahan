@@ -263,7 +263,7 @@ class OrderViewSet(
         other = order.seller if request.user.id == order.buyer_id else order.buyer
         when = f"{place}, {window}"
         if meetup_date:
-            when = f"{place}, {meetup_date.strftime('%b %-d')} {window}"
+            when = f"{place}, {meetup_date.strftime('%b')} {meetup_date.day} {window}"
         actor_name = request.user.display_name or request.user.email
         notify(
             other,
@@ -288,7 +288,9 @@ class OrderViewSet(
                         f"{actor_name} rescheduled the pickup for {order.reference} "
                         f"to {when}." + (f" Reason: {note}" if note else "")
                     )
-                    Message.objects.create(conversation=conv, sender=None, body=body)
+                    Message.objects.create(
+                        conversation=conv, sender=request.user, body=body
+                    )
                     conv.save(update_fields=["updated_at"])
         except Exception:
             # A chat thread may not exist yet; the in-app notification still goes out.
