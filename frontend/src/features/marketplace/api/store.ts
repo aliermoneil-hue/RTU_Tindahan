@@ -242,6 +242,21 @@ export async function transitionTicket(
   )
 }
 
+/**
+ * Staff: move when the buyer should claim a store request. The request IS the
+ * ticket (a TXN reference has no Order row behind it), so a reschedule is a
+ * pickup-date write here, not an order-level meetup edit.
+ */
+export async function rescheduleTicket(
+  reference: string,
+  pickupDate: string | null,
+): Promise<ApiTicket> {
+  return apiFetch<ApiTicket>(
+    `/store/tickets/${encodeURIComponent(reference)}/`,
+    { method: 'PATCH', body: { pickup_date: pickupDate } },
+  )
+}
+
 /** Staff: add stock to one variant. */
 export async function stockIn(
   variant: number,

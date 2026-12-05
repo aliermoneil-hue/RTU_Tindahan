@@ -319,7 +319,10 @@ export function AppRoutes() {
     path === 'privacy' ||
     path === 'appeal'
 
-  const TRADE_PATHS = new Set(['create', 'list', 'shop', 'seller', 'orders', 'confirm', 'cart'])
+  // Selling and ordering routes a Moderator may not open. `shop` / `seller`
+  // (Admin | RTU Shop) are deliberately NOT here: the Moderator triages the
+  // Official Store's incoming requests on that page.
+  const TRADE_PATHS = new Set(['create', 'list', 'orders', 'confirm', 'cart'])
 
   const redirectTo =
     !authLoading &&
@@ -328,6 +331,8 @@ export function AppRoutes() {
         ? peekAfterLogin() ?? 'marketplace'
         : // Moderators cannot buy, sell, or run the store/system screens: send
           // them to the moderation queue if they land on any of those routes.
+          // `shop` (Admin | RTU Shop) is deliberately reachable: that is where
+          // the Moderator triages the store's incoming requests.
           user.role === 'moderator' &&
           (TRADE_PATHS.has(activePage) ||
             MODERATOR_BLOCKED_PATHS.has(activePage))

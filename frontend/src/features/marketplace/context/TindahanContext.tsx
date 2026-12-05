@@ -666,6 +666,8 @@ interface TindahanContextValue {
   /** Server-side requests: what I bought and what I sold. */
   apiOrders: ApiOrder[],
   refreshOrders: () => Promise<void>,
+  /** Staff: re-read the Official Store's tickets, ledger and settings. */
+  refreshStore: () => Promise<void>,
   officialPickupWindow: string,
   setOrderPaymentMethod: (reference: string, method: 'cash' | 'p2p') => Promise<void>
   /** Open the server thread with another member and hop to Messages. */
@@ -9930,6 +9932,7 @@ const value = useMemo<TindahanContextValue>(
       adminResumeListing,
       adminActTransaction,
       exportTransactionsCsv,
+      refreshStore,
       saveOfficialProduct,
       toggleHideOfficialProduct,
       deleteOfficialProduct,
@@ -10099,6 +10102,7 @@ const value = useMemo<TindahanContextValue>(
       adminResumeListing,
       adminActTransaction,
       exportTransactionsCsv,
+      refreshStore,
       saveOfficialProduct,
       toggleHideOfficialProduct,
       deleteOfficialProduct,

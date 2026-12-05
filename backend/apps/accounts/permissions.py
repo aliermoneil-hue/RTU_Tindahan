@@ -97,3 +97,19 @@ class IsAdministrator(IsActiveAccount):
             and user.can_sign_in
             and (user.role == User.Role.ADMINISTRATOR or user.is_superuser)
         )
+
+
+class IsStoreStaff(IsActiveAccount):
+    """Official Store read/queue work: Office Staff run the counter, and the
+    Moderator triages the incoming requests from Admin | RTU Shop."""
+
+    message = "Only Office Staff or a Moderator may do that."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.can_sign_in
+            and (user.is_office_staff or user.is_moderator)
+        )

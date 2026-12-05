@@ -28,7 +28,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import CanPlaceOrders, IsOfficeStaff
+from apps.accounts.permissions import (
+    CanPlaceOrders,
+    IsModerator,
+    IsOfficeStaff,
+    IsStoreStaff,
+)
 from apps.catalog.serializers import ListingVariantSerializer
 
 from .models import (
@@ -47,6 +52,7 @@ from .serializers import (
     StockInSerializer,
     StockMovementSerializer,
     StoreSettingSerializer,
+    TicketRescheduleSerializer,
     WalkInSaleSerializer,
     TicketTransitionSerializer,
     details,
@@ -64,6 +70,7 @@ class OfficialTicketViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
     lookup_field = "reference"
@@ -75,7 +82,10 @@ class OfficialTicketViewSet(
             "items__listing", "items__variant", "status_history__changed_by"
         )
         user = self.request.user
-        if user.is_office_staff:
+        # Staff rows are for the people who work the requests: Office Staff run
+        # the counter, and the Moderator triages the incoming queue from
+        # Admin | RTU Shop (they still cannot place or create orders).
+        if user.is_office_staff or user.is_moderator:
             queryset = queryset.all()
         else:
             queryset = queryset.filter(buyer=user)
@@ -87,6 +97,8 @@ class OfficialTicketViewSet(
     def get_serializer_class(self):
         if self.action == "create":
             return OfficialTicketCreateSerializer
+        if self.action in {"update", "partial_update"}:
+            return TicketRescheduleSerializer
         return OfficialTicketSerializer
 
     def get_permissions(self):
@@ -95,6 +107,10 @@ class OfficialTicketViewSet(
             # not place orders — the same rule as the campus marketplace, and
             # answered with the same 403 before the service layer runs.
             return [CanPlaceOrders()]
+        if self.action in {"update", "partial_update"}:
+            # Reschedule (the claim date) is a staff action: Office Staff run
+            # the counter, the Moderator triages the incoming queue.
+            return [IsStoreStaff()]
         return [IsAuthenticated()]
 
     def create(self, request, *args, **kwargs):
@@ -120,7 +136,9 @@ class OfficialTicketViewSet(
         new_status = serializer.validated_data["status"]
         note = serializer.validated_data["note"]
 
-        if not request.user.is_office_staff:
+        # Office Staff and Moderators move tickets along the graph; a student
+        # may only cancel their own request, and only while the store allows.
+        if not (request.user.is_office_staff or request.user.is_moderator):
             if new_status != OfficialTicket.Status.CANCELLED:
                 raise PermissionDenied("Only Office Staff may change this status.")
             if not self._may_cancel(ticket):
@@ -141,7 +159,10 @@ class OfficialTicketViewSet(
 
 class StockLedgerViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     serializer_class = StockMovementSerializer
-    permission_classes = [IsOfficeStaff]
+    # Read-only ledger: the staff store refresh folds reserved counts into the
+    # product rows, and the Moderator triaging Admin | RTU Shop needs them.
+    # Writing stock stays Office Staff only (StockInView below).
+    permission_classes = [IsStoreStaff]
 
     def get_queryset(self):
         queryset = StockMovement.objects.select_related(

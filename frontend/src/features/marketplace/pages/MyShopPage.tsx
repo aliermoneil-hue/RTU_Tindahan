@@ -10,6 +10,7 @@ import { useTindahan } from '../context/TindahanContext'
 import { imgAdd, imgSrc, imgSrcAt } from '../imageStore'
 import { API_ID_PREFIX, type ApiListing, deleteListing, updateListing } from '../api/listings'
 import { rescheduleOrder, type ApiOrder } from '../api/orders'
+import { rescheduleTicket } from '../api/store'
 import type { SellerRequestItem, BaoStatus } from '../types'
 import { AvatarBadge } from '../components/AvatarBadge'
 import { RatingText, StarsDisplay } from '../components/StarRating'
@@ -59,6 +60,7 @@ export function MyShopPage() {
     db,
     currentAccount,
     isStaffUser,
+    isStoreManager,
     shopTab,
     setShopTab,
     byId,
@@ -85,6 +87,7 @@ export function MyShopPage() {
     confirmDlg,
     toast,
     refreshOrders,
+    refreshStore,
     baoTransitionTicket,
   } = useTindahan()
 
@@ -95,6 +98,10 @@ const [proofMeta, setProofMeta] = useState<Record<string, { name: string; sizeBy
 const [claimProofPhotos, setClaimProofPhotos] = useState<Record<string, string[]>>({})
 const [claimProofMeta, setClaimProofMeta] = useState<Record<string, { name: string; sizeBytes: number }>>({})
 const [rescheduleOpen, setRescheduleOpen] = useState<string | null>(null)
+// Staff (store triage) reschedule of an Official RTU Store ticket: the date
+// the buyer should claim. The counter window and location are store settings.
+const [staffRescheduleId, setStaffRescheduleId] = useState<string | null>(null)
+const [staffRescheduleDate, setStaffRescheduleDate] = useState('')
 const [rescheduleDate, setRescheduleDate] = useState('')
 const [rescheduleNote, setRescheduleNote] = useState('')
 const [reschedulePlace, setReschedulePlace] = useState('')
@@ -122,6 +129,24 @@ const handleRescheduleSave = async () => {
     })
     setRescheduleOpen(null)
     await refreshOrders()
+    toast('Pickup date updated.')
+  } catch (err) {
+    toast(err instanceof Error ? err.message : 'Could not reschedule pickup.')
+  }
+}
+
+// Staff triage: move an Official RTU Store request's claim date. The request
+// IS the ticket, so the pickup date is written on the ticket itself.
+const handleStaffRescheduleSave = async () => {
+  const t = db.txn.find((x) => x.id === staffRescheduleId)
+  if (!t) {
+    setStaffRescheduleId(null)
+    return
+  }
+  try {
+    await rescheduleTicket(t.id.replace(/^api:/, ''), staffRescheduleDate || null)
+    setStaffRescheduleId(null)
+    await refreshStore()
     toast('Pickup date updated.')
   } catch (err) {
     toast(err instanceof Error ? err.message : 'Could not reschedule pickup.')
@@ -1119,9 +1144,11 @@ useEffect(() => {
           <span className="eyebrow">{isStaffUser ? 'ADMIN | RTU SHOP' : 'MY SHOP'}</span>
           <h1>{isStaffUser ? 'Admin | RTU Shop' : 'Seller dashboard'}</h1>
           <p className="muted small">
-            {isStaffUser
+            {isStoreManager
               ? 'Manage Official RTU Store products, publish new official items via Admin | Sell an Item, and review incoming requests.'
-              : 'Track your listings, answer incoming meetup requests and see how your shop is doing.'}
+              : isStaffUser
+                ? 'Review and manage the Official RTU Store\u2019s incoming requests. Publishing store items stays with Office Staff.'
+                : 'Track your listings, answer incoming meetup requests and see how your shop is doing.'}
           </p>
           <div className="small" style={{ marginTop: 4 }}>
             {isStaffUser ? 'Official RTU Store rating: ' : 'Your seller rating: '}
@@ -1440,7 +1467,9 @@ useEffect(() => {
               </p>
             </div>
             <div className="shop-req-bar-actions">
-              {isStaffUser && (
+              {/* Store orders (the counter view) stays Office Staff /
+                  Administrator only; a Moderator works this tab. */}
+              {isStoreManager && (
                 <button
                   type="button"
                   className="btn ghost sm"
@@ -1788,6 +1817,22 @@ useEffect(() => {
                                     <Icon name="msg" size="sm" />
                                     <span className="menu-item-label">Message buyer</span>
                                   </button>
+                                  {(st === 'Request Received' ||
+                                    st === 'Confirmed' ||
+                                    st === 'Ready for Pickup') && (
+                                    <button
+                                      type="button"
+                                      className="shop-req-menu-item"
+                                      onClick={() => {
+                                        setOpenMenuId(null)
+                                        setStaffRescheduleId(t.id)
+                                        setStaffRescheduleDate(todayIso)
+                                      }}
+                                    >
+                                      <Icon name="clock" size="sm" />
+                                      <span className="menu-item-label">Reschedule pickup</span>
+                                    </button>
+                                  )}
                                   {st === 'Request Received' && (
                                     <>
                                       <hr className="shop-req-menu-hr" />
@@ -1836,6 +1881,38 @@ useEffect(() => {
                             </div>
                           </div>
                         </div>
+
+                        {staffRescheduleId === t.id && (
+                          <div className="shop-proof-panel">
+                            <div className="shop-proof-header">
+                              <b>Reschedule pickup</b>
+                              <p className="tiny muted">
+                                Keep the counter window; choose the day this buyer
+                                should claim the request.
+                              </p>
+                            </div>
+                            <div className="shop-proof-bar">
+                              <input
+                                type="date"
+                                className="input"
+                                style={{ maxWidth: 180 }}
+                                min={todayIso}
+                                value={staffRescheduleDate}
+                                onChange={(e) => setStaffRescheduleDate(e.target.value)}
+                                aria-label="Pickup date"
+                              />
+                              <button
+                                type="button"
+                                className="shop-proof-submit"
+                                onClick={() => {
+                                  void handleStaffRescheduleSave()
+                                }}
+                              >
+                                Save pickup date
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         {st === 'Ready for Pickup' && (
                           <div className="shop-proof-panel">
@@ -2343,22 +2420,29 @@ useEffect(() => {
                   </div>
                 ) : (
                   <p className="small muted">
-                    No official products yet. Use “Admin | Sell an Item” to post an official
-                    product.
+                    {isStoreManager
+                      ? 'No official products yet. Use “Admin | Sell an Item” to post an official product.'
+                      : 'No official products yet. Office Staff publish them via Admin | Sell an Item.'}
                   </p>
                 )}
-                <button
-                  type="button"
-                  className="btn shop-prod-bottom-cta shop-prod-hide-desktop"
-                  onClick={() => {
-                    setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
-                    setListStep(1)
-                    navigate('create')
-                  }}
-                >
-                  <Icon name="plus" size="sm" />
-                  Add product
-                </button>
+                {/* Publishing a new official item is a store-manager action:
+                    Office Staff / Administrator only. A Moderator works the
+                    incoming requests; the backend refuses their product
+                    writes with the same rule. */}
+                {isStoreManager && (
+                  <button
+                    type="button"
+                    className="btn shop-prod-bottom-cta shop-prod-hide-desktop"
+                    onClick={() => {
+                      setDraft((prev) => (prev.editLid ? prev : { ...prev, type: 'product' }))
+                      setListStep(1)
+                      navigate('create')
+                    }}
+                  >
+                    <Icon name="plus" size="sm" />
+                    Add product
+                  </button>
+                )}
               </div>
             </>
           )}

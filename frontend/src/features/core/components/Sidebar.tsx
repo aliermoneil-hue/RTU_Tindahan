@@ -245,9 +245,11 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
           <div className="sidebar-scroll">
             {NAV_SECTIONS.filter((s) => {
               if (s === 'ADMIN') return showAdmin
-              // Moderators may not buy or sell, so the SELL section is hidden
-              // entirely and My Orders is removed from BUY.
-              if (s === 'SELL') return canTrade
+              // Moderators do not sell, but they triage the Official RTU
+              // Store's incoming requests from Admin | RTU Shop, so the SELL
+              // section stays — with only that one link (see the filter
+              // below). My Orders is removed from BUY for administrators.
+              if (s === 'SELL') return canTrade || role === 'moderator'
               return true
             }).map((section, i, arr) => (
               <div key={section} className="side-group">
@@ -278,6 +280,11 @@ export function Sidebar({ activePath, role, open, isOpen, onClose, onToggle }: S
                     // Orders entry in BUY for them.
                     if (section === 'BUY' && p.path === 'orders')
                       return canTrade && !isAdminUser
+                    // Moderators may not sell: under SELL they see only
+                    // Admin | RTU Shop (the incoming-request queue), never
+                    // Sell an Item.
+                    if (section === 'SELL' && p.path === 'create')
+                      return role !== 'moderator'
                     return true
                   }
                   // Role-based visibility for ADMIN links:

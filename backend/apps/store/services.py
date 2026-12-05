@@ -327,10 +327,16 @@ def place_official_order(
             note="Ticket created",
         )
 
-    # Office staff work the counter queue; the request has to reach them even
-    # when it was placed from a student's phone.
+    # Office staff work the counter queue, and the Moderator triages the
+    # incoming requests from Admin | RTU Shop; the request has to reach them
+    # even when it was placed from a student's phone.
     for staff in User.objects.filter(
-        role__in=[User.Role.OFFICE_STAFF, User.Role.ADMINISTRATOR], is_active=True
+        role__in=[
+            User.Role.OFFICE_STAFF,
+            User.Role.MODERATOR,
+            User.Role.ADMINISTRATOR,
+        ],
+        is_active=True,
     ):
         notify(
             staff,

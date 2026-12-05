@@ -6,6 +6,7 @@ The serializers only translate JSON into model objects and turn Django's
 """
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -363,6 +364,33 @@ class OfficialTicketCreateSerializer(serializers.Serializer):
 class TicketTransitionSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=OfficialTicket.Status.choices)
     note = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class TicketRescheduleSerializer(serializers.ModelSerializer):
+    """Staff moves when the buyer should claim (PATCH a ticket's pickup date).
+
+    The Official RTU Store request is the ticket itself — there is no separate
+    Order row behind a TXN reference — so a reschedule is a field write here,
+    not an order-level meetup edit. Only still-open tickets move; the counter
+    window and the location are store settings, not per-ticket choices.
+    """
+
+    class Meta:
+        model = OfficialTicket
+        fields = ("pickup_date",)
+
+    def validate_pickup_date(self, value):
+        if value is not None and value < timezone.localdate():
+            raise serializers.ValidationError("A pickup date cannot be in the past.")
+        return value
+
+    def validate(self, attrs):
+        ticket = self.instance
+        if ticket is not None and not ticket.is_open:
+            raise serializers.ValidationError(
+                {"status": "This request is closed and cannot be rescheduled."}
+            )
+        return attrs
 
 
 class StockInSerializer(serializers.Serializer):
