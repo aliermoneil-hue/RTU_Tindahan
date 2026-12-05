@@ -962,32 +962,23 @@
   color: var(--yellow-ink);
 }
 
-/* Filters popover - floating panel anchored under the Filters button */
+/* Filters popover is portaled and positioned against the button in the viewport. */
 .filters-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  left: auto;
-  width: min(400px, calc(100vw - 32px));
+  position: fixed;
+  width: min(400px, calc(100vw - 24px));
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 12px 30px rgba(20, 36, 68, 0.16);
   background: var(--card);
-  z-index: 50;
+  z-index: 1100;
   padding: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 :root[data-theme='dark'] .filters-popover {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-}
-
-/* Mobile: full-width popover within the card/viewport */
-@media (max-width: 640px) {
-  .filters-popover {
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: calc(100vw - 24px);
-  }
 }
 
 .popover-grid {
