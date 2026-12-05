@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from django.core.cache import cache
 from django.utils import timezone
 
 from rest_framework import status
@@ -37,6 +38,7 @@ def rows(response):
 
 class AppealTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.seller = make_user("2024-700001@rtu.edu.ph")
         self.bystander = make_user("2024-700002@rtu.edu.ph")
         self.moderator = make_user("2024-700003@rtu.edu.ph", role=User.Role.MODERATOR)
@@ -288,6 +290,63 @@ class AppealTests(APITestCase):
         suspended.refresh_from_db()
         self.assertEqual(suspended.status, User.Status.ACTIVE)
         self.assertTrue(suspended.is_active)
+
+    def test_a_suspension_with_an_open_appeal_cannot_be_appealed_again(self):
+        suspended = make_user(
+            "2024-700009@rtu.edu.ph", status=User.Status.SUSPENDED, is_active=False
+        )
+        self.client.force_authenticate(None)
+        payload = {
+            "email": suspended.email,
+            "password": "SecurePass123!",
+            "reason": "I never posted anything that broke a rule.",
+        }
+        self.client.post("/api/v1/appeals/suspension/", payload, format="json")
+
+        duplicate = self.client.post(
+            "/api/v1/appeals/suspension/", payload, format="json"
+        )
+
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn(
+            "You already have an appeal about this. Wait for the decision before filing another.",
+            str(duplicate.json()),
+        )
+        self.assertEqual(
+            Appeal.objects.filter(appellant=suspended, kind=Appeal.Kind.ACCOUNT).count(), 1
+        )
+
+    def test_a_granted_appeal_does_not_block_an_appeal_after_a_new_suspension(self):
+        suspended = make_user(
+            "2024-700010@rtu.edu.ph", status=User.Status.SUSPENDED, is_active=False
+        )
+        self.client.force_authenticate(None)
+        payload = {
+            "email": suspended.email,
+            "password": "SecurePass123!",
+            "reason": "I never posted anything that broke a rule.",
+        }
+        first = self.client.post("/api/v1/appeals/suspension/", payload, format="json")
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.json())
+
+        self.client.force_authenticate(self.other_moderator)
+        decided = self.client.post(
+            f"/api/v1/appeals/{first.json()['id']}/decide/",
+            {"grant": True, "note": "The report named a different account."},
+            format="json",
+        )
+        self.assertEqual(decided.status_code, status.HTTP_200_OK, decided.json())
+        self.assertEqual(decided.json()["status"], Appeal.Status.GRANTED)
+
+        suspended.status = User.Status.SUSPENDED
+        suspended.is_active = False
+        suspended.save(update_fields=["status", "is_active"])
+        self.client.force_authenticate(None)
+
+        second = self.client.post("/api/v1/appeals/suspension/", payload, format="json")
+
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.json())
+        self.assertEqual(Appeal.objects.filter(appellant=suspended).count(), 2)
 
     def test_an_active_account_has_no_suspension_to_appeal(self):
         self.client.force_authenticate(None)

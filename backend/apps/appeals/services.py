@@ -73,7 +73,7 @@ def open_appeal(*, appellant, kind, reason, listing=None, post=None, comment=Non
     else:
         raise ValidationError("Choose what you are appealing.")
 
-    open_states = (Appeal.Status.PENDING, Appeal.Status.GRANTED)
+    open_states = (Appeal.Status.PENDING, "open", "under_review")
     duplicate = Appeal.objects.filter(
         appellant=appellant, kind=kind, status__in=open_states
     ).filter(
