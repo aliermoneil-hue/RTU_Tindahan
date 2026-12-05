@@ -10,6 +10,16 @@ from apps.store.models import OfficialTicket
 from .models import Conversation, ConversationReport, Message
 
 
+def active_support_user(*, exclude=None):
+    users = User.objects.filter(is_active=True, status=User.Status.ACTIVE)
+    if exclude is not None:
+        users = users.exclude(pk=exclude.pk)
+    return (
+        users.filter(role=User.Role.ADMINISTRATOR).order_by("pk").first()
+        or users.filter(role=User.Role.OFFICE_STAFF).order_by("pk").first()
+    )
+
+
 def details(exc: DjangoValidationError) -> dict:
     if hasattr(exc, "message_dict"):
         return exc.message_dict
@@ -102,6 +112,7 @@ class ConversationOpenSerializer(serializers.Serializer):
 
     seller_email = serializers.EmailField(required=False, allow_blank=True, default="")
     buyer_email = serializers.EmailField(required=False, allow_blank=True, default="")
+    support = serializers.BooleanField(required=False, default=False)
     ticket_reference = serializers.CharField(
         required=False, allow_blank=True, max_length=20, default=""
     )
@@ -118,8 +129,10 @@ class ConversationOpenSerializer(serializers.Serializer):
         seller_email = (attrs.get("seller_email") or "").strip().lower()
         buyer_email = (attrs.get("buyer_email") or "").strip().lower()
         ticket_reference = (attrs.get("ticket_reference") or "").strip()
+        support = attrs.get("support", False)
         named_parties = sum(
-            bool(value) for value in (seller_email, buyer_email, ticket_reference)
+            bool(value)
+            for value in (seller_email, buyer_email, ticket_reference, support)
         )
 
         if named_parties != 1:
@@ -127,12 +140,19 @@ class ConversationOpenSerializer(serializers.Serializer):
                 {
                     "detail": (
                         "Name exactly one other person with seller_email, buyer_email, "
-                        "or ticket_reference."
+                        "ticket_reference, or support."
                     )
                 }
             )
 
-        if ticket_reference:
+        if support:
+            seller = active_support_user(exclude=me)
+            if seller is None:
+                raise serializers.ValidationError(
+                    {"support": "The RTU support account is unavailable."}
+                )
+            buyer = me
+        elif ticket_reference:
             ticket = (
                 OfficialTicket.objects.filter(reference=ticket_reference, buyer=me)
                 .prefetch_related("items__listing", "items__variant")
@@ -142,25 +162,7 @@ class ConversationOpenSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"ticket_reference": "No ticket with that reference belongs to you."}
                 )
-            seller = (
-                User.objects.filter(
-                    role=User.Role.ADMINISTRATOR,
-                    is_active=True,
-                    status=User.Status.ACTIVE,
-                )
-                .order_by("pk")
-                .first()
-            )
-            if seller is None:
-                seller = (
-                    User.objects.filter(
-                        role=User.Role.OFFICE_STAFF,
-                        is_active=True,
-                        status=User.Status.ACTIVE,
-                    )
-                    .order_by("pk")
-                    .first()
-                )
+            seller = active_support_user()
             if seller is None:
                 raise serializers.ValidationError(
                     {"ticket_reference": "The Official Store account is unavailable."}

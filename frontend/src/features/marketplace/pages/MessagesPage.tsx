@@ -45,6 +45,8 @@ export function MessagesPage() {
   // The id of the conversation whose composer was last auto-focused, so we
   // focus once per freshly opened thread instead of on every re-render.
   const focusedConvRef = useRef<string | null>(null)
+  const supportRouteHandledRef = useRef(false)
+  const focusSupportComposerRef = useRef(false)
   const route = useRoute()
   const [pickerIndex, setPickerIndex] = useState<number | null>(null)
   // MS-04: reporting a message, or the whole thread, from inside the thread.
@@ -173,6 +175,16 @@ export function MessagesPage() {
   // "Message seller" on an order. If no thread exists with that recipient yet,
   // open one and select it so the chat is never an empty screen.
   useEffect(() => {
+    if (!currentAccount) return
+    if (route.params.get('support') === 'admin') {
+      if (supportRouteHandledRef.current) return
+      supportRouteHandledRef.current = true
+      focusSupportComposerRef.current = true
+      focusedConvRef.current = null
+      void openThreadWith({ support: true })
+      return
+    }
+    supportRouteHandledRef.current = false
     const seller = route.params.get('seller') || undefined
     const listingSlug = route.params.get('listing') || null
     const orderId = route.params.get('order') || undefined
@@ -196,10 +208,11 @@ export function MessagesPage() {
     void openThreadWith({ sellerEmail: seller, listingSlug, ticketReference })
   }, [route.params, currentAccount, myConversations, selectedConvId, openThreadWith, setSelectedConvId])
 
-  // Focus the composer on a freshly opened, empty thread so the buyer can type
-  // and send right away instead of staring at an empty chat.
+  // Focus new empty threads, and support threads even when they already have
+  // messages, so the member can start typing as soon as the thread opens.
   useEffect(() => {
-    if (!cur || cur.msgs.length !== 0) return
+    if (!cur || (cur.msgs.length !== 0 && !focusSupportComposerRef.current)) return
+    focusSupportComposerRef.current = false
     if (cur.id === focusedConvRef.current) return
     focusedConvRef.current = cur.id
     requestAnimationFrame(() => {
