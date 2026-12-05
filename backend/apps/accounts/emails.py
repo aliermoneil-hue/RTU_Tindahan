@@ -39,11 +39,16 @@ def send_verification_email(user: User) -> None:
     )
 
 
-def send_verification_code_email(user: User, code: str) -> None:
-    """Email the 6-digit sign-up code (AV-03, code-based flow)."""
+def send_verification_code_email(recipient, code: str) -> None:
+    """Email the 6-digit sign-up code (AV-03, code-based flow).
+
+    `recipient` is a PendingRegistration during sign-up — there is no User row
+    until the code is used (AV-03) — or a User for the older unverified flow.
+    It needs only what both already carry: `.display_name` and `.email`.
+    """
     subject = "Your RTU Tindahan verification code"
     message = (
-        f"Hello {user.display_name},\n\n"
+        f"Hello {recipient.display_name},\n\n"
         f"Your verification code is: {code}\n\n"
         f"Enter it on the sign-up screen. The code expires in "
         f"{CODE_TTL_MINUTES} minutes.\n\n"
@@ -55,7 +60,7 @@ def send_verification_code_email(user: User, code: str) -> None:
         subject=subject,
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
+        recipient_list=[recipient.email],
         fail_silently=False,
     )
 

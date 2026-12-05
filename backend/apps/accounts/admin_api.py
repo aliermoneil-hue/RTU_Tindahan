@@ -9,6 +9,11 @@
     POST /api/v1/admin/backup/import/        administrators only; confirm "IMPORT"
     POST /api/v1/admin/backup/reset/         administrators only; confirm "RESET"
 
+The list shows verified accounts only (students, faculty, personnel,
+moderators, administrators). A sign-up that has not completed its emailed
+code is a PendingRegistration, not a User row, so an unverified or fake
+account can no longer appear here at all.
+
 Suspending or banning deletes the account's token, so the session ends now
 rather than at the next request, and their listings stop appearing in the
 catalogue (the catalogue filters inactive sellers). Restoring access notifies
@@ -114,10 +119,17 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
         return [IsModerator()]
 
     def get_queryset(self):
-        queryset = User.objects.select_related("college", "status_changed_by").annotate(
-            listing_count=Count("listings", distinct=True),
-            order_count=Count("orders_placed", distinct=True),
-            forum_post_count=Count("forum_posts", distinct=True),
+        # Verified accounts only: an unverified sign-up is a PendingRegistration
+        # (no User row since the deferred-creation flow), and a stray unverified
+        # Visitor row from the earlier flow must not surface here either.
+        queryset = (
+            User.objects.filter(verified_at__isnull=False)
+            .select_related("college", "status_changed_by")
+            .annotate(
+                listing_count=Count("listings", distinct=True),
+                order_count=Count("orders_placed", distinct=True),
+                forum_post_count=Count("forum_posts", distinct=True),
+            )
         )
         params = self.request.query_params
         if params.get("q"):

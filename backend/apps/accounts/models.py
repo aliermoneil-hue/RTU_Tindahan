@@ -352,6 +352,134 @@ class VerificationCode(models.Model):
         return f"Code for {self.user.email}"
 
 
+class PendingRegistration(models.Model):
+    """A sign-up waiting for its emailed code (AV-03).
+
+    No User row exists while an account is unverified: an abandoned or fake
+    sign-up leaves nothing behind in Users and audit. The submitted details,
+    the hashed password and the hashed 6-digit code wait on this row — one per
+    email — until the code is used, which is the only moment a real User is
+    created. Re-registering the same email updates this row instead of piling
+    up duplicates.
+    """
+
+    email = models.EmailField(
+        "RTU email address",
+        unique=True,
+        db_index=True,
+        help_text="Official RTU email, for example 0000-000000@rtu.edu.ph.",
+    )
+    full_name = models.CharField(max_length=120)
+    student_number = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="0000-000000, derived from a student email; blank otherwise.",
+    )
+    member_type = models.CharField(
+        max_length=20,
+        choices=User.MemberType.choices,
+        default=User.MemberType.STUDENT,
+    )
+    college = models.ForeignKey(
+        College,
+        verbose_name="College / Institute / Office",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="pending_registrations",
+    )
+    year_level = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(6)],
+    )
+    contact_number = models.CharField(max_length=20, blank=True)
+    password_hash = models.CharField(
+        max_length=128, help_text="Django password hash — never the plain text."
+    )
+
+    # The 6-digit code, stored the same way VerificationCode stores it: hashed,
+    # replaced on every resend, burned after too many wrong tries. An empty
+    # code_hash means "no live code" (used, expired or burned) while the
+    # sign-up details stay available for a resend or a re-register.
+    code_hash = models.CharField(max_length=128, blank=True)
+    otp_expires_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "pending registration"
+        verbose_name_plural = "pending registrations"
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"Pending sign-up for {self.email}"
+
+    @property
+    def display_name(self) -> str:
+        """The name the verification email opens with, like User's field."""
+        return self.full_name
+
+    def set_password(self, raw_password: str) -> None:
+        from django.contrib.auth.hashers import make_password
+
+        self.password_hash = make_password(raw_password)
+
+    def check_password(self, raw_password: str) -> bool:
+        from django.contrib.auth.hashers import check_password
+
+        return check_password(raw_password, self.password_hash)
+
+    def promote_to_user(self) -> User:
+        """Create the real account, or adopt a stray unverified row, and verify it.
+
+        Called only after the emailed code checked out. The account is born
+        verified — there is no Visitor phase in the database any more. A User
+        row left behind by the earlier create-first flow (or by a hand-made
+        account) is refreshed with the just-verified details instead of
+        colliding with the unique email.
+        """
+        from django.db import transaction
+
+        with transaction.atomic():
+            user = User.objects.filter(
+                email=self.email, verified_at__isnull=True
+            ).first()
+            if user is not None:
+                user.display_name = self.full_name
+                user.member_type = self.member_type
+                user.college = self.college
+                user.year_level = self.year_level
+                user.contact_number = self.contact_number
+                user.password = self.password_hash
+                user.save()
+                # Any code row from the earlier flow is dead now.
+                VerificationCode.objects.filter(user=user).delete()
+            else:
+                user = User.objects.create_user(
+                    email=self.email,
+                    display_name=self.full_name,
+                    password=None,  # the hash arrives on the next line
+                    member_type=self.member_type,
+                    college=self.college,
+                    year_level=self.year_level,
+                    contact_number=self.contact_number,
+                    role=User.Role.USER,
+                    verified_at=timezone.now(),
+                )
+            if user.role == User.Role.VISITOR:
+                user.role = User.Role.USER
+                user.save(update_fields=["role"])
+            user.password = self.password_hash
+            user.save(update_fields=["password"])
+
+            row_pk = user.pk
+            self.delete()
+        return User.objects.get(pk=row_pk)
+
+
 class PasswordResetCode(models.Model):
     """The 6-digit code emailed when a password is forgotten (AV-06).
 

@@ -35,6 +35,15 @@ RESET_RESEND_SECONDS = 60
 COOLDOWN_KEY = "verify-code-cooldown:{email}"
 RESET_COOLDOWN_KEY = "password-reset-cooldown:{email}"
 
+# A send that just failed raises (the email helpers never run with
+# fail_silently), but a rejection that happens AFTER the SMTP transaction
+# (a bounce) cannot be caught at dispatch time. When a send does raise, this
+# short-lived flag lets the resend endpoint answer "email is down" to EVERY
+# address for a minute instead of failing only for the address that exists —
+# a per-address failure answer would be a directory probe with extra steps.
+SMTP_OUTAGE_KEY = "email-send-outage"
+SMTP_OUTAGE_SECONDS = 60
+
 
 class CodeError(Exception):
     """A reason a code cannot be issued or accepted. Safe to show the user."""
@@ -57,6 +66,15 @@ def start_cooldown(email: str, *, key: str = COOLDOWN_KEY, seconds: int = RESEND
 
 def cooldown_active(email: str, *, key: str = COOLDOWN_KEY) -> bool:
     return cache.get(key.format(email=email.lower())) is not None
+
+
+def mark_smtp_outage() -> None:
+    """Record that a send just raised, for SMTP_OUTAGE_SECONDS."""
+    cache.set(SMTP_OUTAGE_KEY, True, SMTP_OUTAGE_SECONDS)
+
+
+def smtp_outage_active() -> bool:
+    return cache.get(SMTP_OUTAGE_KEY) is not None
 
 
 def issue_code(
@@ -83,6 +101,62 @@ def issue_code(
 
 def clear_code(user, *, model=VerificationCode) -> None:
     model.objects.filter(user=user).delete()
+
+
+# ---------------------------------------------------------------------------
+# The pending sign-up's code (deferred account creation)
+# ---------------------------------------------------------------------------
+#
+# The pending row carries its own code fields (code_hash / otp_expires_at /
+# attempts) because there is no User row to hang a VerificationCode on yet.
+# The clocks and the attempt limit are the same as the sign-up code above. An
+# empty code_hash means "no live code" — used, expired or burned — while the
+# sign-up details stay available for a resend or a re-register.
+
+
+def issue_pending_code(pending) -> str:
+    """Create (or replace) the pending sign-up's code and return the plain text."""
+    code = generate_code()
+    pending.code_hash = make_password(code)
+    pending.otp_expires_at = timezone.now() + timedelta(minutes=CODE_TTL_MINUTES)
+    pending.attempts = 0
+    pending.save(update_fields=["code_hash", "otp_expires_at", "attempts", "updated_at"])
+    cache.set(COOLDOWN_KEY.format(email=pending.email.lower()), True, RESEND_SECONDS)
+    return code
+
+
+def check_pending_code(pending, submitted: str) -> None:
+    """Raise CodeError unless `submitted` is the live code for this sign-up."""
+    if not pending.code_hash:
+        raise CodeError("That code is not right. Ask for a new code.") from None
+
+    if timezone.now() > pending.otp_expires_at:
+        pending.code_hash = ""
+        pending.save(update_fields=["code_hash", "updated_at"])
+        raise CodeError("That code has expired. Ask for a new code.")
+
+    if pending.attempts >= MAX_ATTEMPTS:
+        pending.code_hash = ""
+        pending.save(update_fields=["code_hash", "updated_at"])
+        raise CodeError("Too many wrong tries. Ask for a new code.")
+
+    if not check_password(submitted, pending.code_hash):
+        pending.attempts += 1
+        if pending.attempts >= MAX_ATTEMPTS:
+            pending.code_hash = ""
+            pending.attempts = 0
+            pending.save(update_fields=["code_hash", "attempts", "updated_at"])
+            raise CodeError("Too many wrong tries. Ask for a new code.")
+        pending.save(update_fields=["attempts", "updated_at"])
+        left = MAX_ATTEMPTS - pending.attempts
+        raise CodeError(
+            f"That code is not right. {left} {'try' if left == 1 else 'tries'} left."
+        )
+
+    # Success: the code is spent. The sign-up details survive until the view
+    # promotes them (or the caller decides otherwise).
+    pending.code_hash = ""
+    pending.save(update_fields=["code_hash", "updated_at"])
 
 
 def check_code(user, submitted: str, *, model=VerificationCode) -> None:

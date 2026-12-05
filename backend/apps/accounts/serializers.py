@@ -1,10 +1,13 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
 from rest_framework import serializers
 
-from .models import College, CollegeAlias, User
-from .validators import normalize_email, validate_rtu_email
+from .models import College, CollegeAlias, PendingRegistration, User
+from .validators import (
+    normalize_email,
+    student_number_from_email,
+    validate_rtu_email,
+)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -50,7 +53,12 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.Serializer):
-    """AV-01 to AV-04: create an account and start email verification."""
+    """AV-01 to AV-04: validate a sign-up and queue it for email verification.
+
+    No User row is written here (AV-03): the details wait in PendingRegistration
+    until the emailed code is used, so an abandoned or fake sign-up never
+    reaches the Users and audit screen.
+    """
 
     email = serializers.EmailField()
     display_name = serializers.CharField(max_length=120)
@@ -142,41 +150,49 @@ class RegisterSerializer(serializers.Serializer):
 
         email = validated_data["email"]
 
-        # Allow re-registering while the email is still unverified: update the
-        # existing pending account instead of creating a duplicate.
-        existing = User.objects.filter(email=email, verified_at__isnull=True).first()
-        if existing:
-            existing.display_name = validated_data["display_name"]
-            existing.member_type = validated_data["member_type"]
-            existing.college = validated_data["college"]
-            existing.year_level = validated_data.get("year_level")
-            existing.contact_number = validated_data.get("contact_number", "").strip()
-            existing.set_password(validated_data["password"])
-            existing.save()
-            return existing
-
-        with transaction.atomic():
-            user = User.objects.create_user(
-                email=email,
-                display_name=validated_data["display_name"],
-                password=validated_data["password"],
-                member_type=validated_data["member_type"],
-                college=validated_data["college"],
-                year_level=validated_data.get("year_level"),
-                contact_number=validated_data.get("contact_number", "").strip(),
-                role=User.Role.VISITOR,
-            )
+        # The account itself is only created once the emailed code is used.
+        # Until then the sign-up waits here: re-registering the same email
+        # updates this row instead of piling up duplicates, and an abandoned
+        # sign-up leaves nothing in the users table.
+        pending, _created = PendingRegistration.objects.update_or_create(
+            email=email,
+            defaults={
+                "full_name": validated_data["display_name"],
+                "student_number": student_number_from_email(email) or "",
+                "member_type": validated_data["member_type"],
+                "college": validated_data["college"],
+                "year_level": validated_data.get("year_level"),
+                "contact_number": validated_data.get("contact_number", "").strip(),
+                "code_hash": "",  # a fresh code is issued by the view
+                "otp_expires_at": None,
+                "attempts": 0,
+            },
+        )
+        pending.set_password(validated_data["password"])
+        pending.save(update_fields=["password_hash"])
         # The view issues the 6-digit code and emails it, so that a failed
         # send can be reported instead of leaving a silent half-signup.
-        return user
+        return pending
 
 
 class VerifyCodeSerializer(serializers.Serializer):
+    """The email and code typed on the sign-up screen (AV-03).
+
+    The address is held to the RTU rules here too, so the verification
+    endpoint cannot be driven with an address registration would have refused.
+    """
+
     email = serializers.EmailField()
     code = serializers.RegexField(
         r"^\d{6}$",
         error_messages={"invalid": "Enter the 6 digits from the email."},
     )
+
+    def validate_email(self, value: str) -> str:
+        try:
+            return validate_rtu_email(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
 
 
 class ResendCodeSerializer(serializers.Serializer):

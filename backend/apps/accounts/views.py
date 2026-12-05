@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
@@ -20,7 +21,7 @@ from .emails import (
     send_verification_email,
 )
 from .lockout import current_lock, record_failure, reset
-from .models import College, TokenActivity, User
+from .models import College, PendingRegistration, TokenActivity, User
 from .serializers import (
     ChangePasswordSerializer,
     DeleteAccountSerializer,
@@ -35,17 +36,22 @@ from .serializers import (
     VerifyCodeSerializer,
     VerifyEmailSerializer,
 )
+from .validators import validate_rtu_email
 from .verification import (
     CODE_TTL_MINUTES,
     RESEND_SECONDS,
     RESET_TTL_MINUTES,
     CodeError,
     check_code,
+    check_pending_code,
     check_reset_code,
     clear_reset_code,
     issue_code,
+    issue_pending_code,
     issue_reset_code,
+    mark_smtp_outage,
     reset_cooldown_active,
+    smtp_outage_active,
     start_cooldown,
 )
 
@@ -97,27 +103,72 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        pending = serializer.save()
 
-        # AV-03: the account stays a visitor until the emailed code is used.
-        code = issue_code(user)
-        send_verification_code_email(user, code)
+        # AV-03, deferred creation: the sign-up waits in PendingRegistration
+        # and no User row exists until the emailed code is used, so a fake or
+        # abandoned registration never appears in Users and audit.
+        code = issue_pending_code(pending)
+        emailed = True
+        try:
+            # The caller just typed this address, so a failure answer here
+            # reveals nothing; a swallowed error would leave them staring at
+            # the code screen forever.
+            send_verification_code_email(pending, code)
+        except Exception as exc:  # noqa: BLE001 - surfaced as 503, logged for staff
+            emailed = False
+            logger.exception(
+                "Verification email failed for %s: %s", pending.email, exc
+            )
+            mark_smtp_outage()
+            if not settings.AUTH_OTP_DEMO:
+                return Response(
+                    {
+                        "detail": (
+                            "We could not send the verification email right "
+                            "now. Please try again in a moment."
+                        ),
+                        "code": "email_send_failed",
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            # Demo mode: the dead transport is exactly what the fallback is
+            # for — fall through and hand back the code with the response.
 
-        return Response(
-            {
-                "detail": (
-                    "Account created. We emailed a 6-digit code to your RTU "
-                    "address."
-                ),
-                "email": user.email,
-                "code_expires_in_minutes": CODE_TTL_MINUTES,
-            },
-            status=status.HTTP_201_CREATED,
-        )
+        if not settings.AUTH_OTP_DEMO:
+            detail = (
+                "We emailed a 6-digit code to your RTU address. Enter it "
+                "to finish creating your account."
+            )
+        elif emailed:
+            detail = (
+                "Demo mode: the code was emailed and is also shown on the "
+                "screen, in case the message is slow to arrive."
+            )
+        else:
+            detail = (
+                "Demo mode: email delivery is down, so your code is shown on "
+                "the screen. Normally it is emailed to your RTU address."
+            )
+        payload = {
+            "detail": detail,
+            "email": pending.email,
+            "code_expires_in_minutes": CODE_TTL_MINUTES,
+        }
+        if settings.AUTH_OTP_DEMO:
+            # Defense fallback only (see settings.AUTH_OTP_DEMO): the live
+            # code rides in the response so the demo never dies on a dead
+            # mail transport.
+            payload["demo_code"] = code
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 
 class VerifyCodeView(APIView):
-    """AV-03: enter the 6-digit code to activate the account and sign in."""
+    """AV-03: enter the 6-digit code to create the account and sign in.
+
+    This is the only moment a sign-up becomes a User row: the pending
+    registration is promoted exactly once, verified from birth, and deleted.
+    """
 
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -131,14 +182,8 @@ class VerifyCodeView(APIView):
         submitted = serializer.validated_data["code"]
 
         user = User.objects.filter(email=email).first()
-        if user is None:
-            # AV-06: do not reveal whether the address is registered.
-            return Response(
-                {"detail": "That code is not right.", "code": "code_invalid"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
 
-        if not user.can_sign_in:
+        if user is not None and not user.can_sign_in:
             return Response(
                 {
                     "detail": "This account is suspended or banned.",
@@ -147,7 +192,7 @@ class VerifyCodeView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        if user.is_verified:
+        if user is not None and user.is_verified:
             # Never hand out a token here: the code is gone, so anyone who
             # knows the address could otherwise sign in without a password.
             return Response(
@@ -161,18 +206,61 @@ class VerifyCodeView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            check_code(user, submitted)
-        except CodeError as exc:
-            return Response(
-                {"detail": exc.message, "code": "code_invalid"},
-                status=exc.status,
-            )
+        pending = PendingRegistration.objects.filter(email=email).first()
+        if pending is not None:
+            try:
+                check_pending_code(pending, submitted)
+            except CodeError as exc:
+                return Response(
+                    {"detail": exc.message, "code": "code_invalid"},
+                    status=exc.status,
+                )
 
-        user.verify()
-        payload = auth_payload(user)
-        payload["detail"] = "Your RTU email is confirmed. You are now signed in."
-        return Response(payload)
+            # The RTU email rules are enforced again at creation time, so a
+            # pending row can never become an account registration would have
+            # refused (settings may have changed since it was queued).
+            try:
+                validate_rtu_email(pending.email, pending.member_type)
+            except DjangoValidationError as exc:
+                return Response(
+                    {
+                        "detail": "; ".join(exc.messages),
+                        "code": "email_invalid",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            account = pending.promote_to_user()
+            payload = auth_payload(account)
+            payload["detail"] = (
+                "Your RTU email is confirmed. Your account is ready."
+            )
+            return Response(payload)
+
+        if user is not None:
+            # A User row from the earlier create-first flow: it may still hold
+            # a code issued before the flow changed, so let it finish exactly
+            # the way it started.
+            try:
+                check_code(user, submitted)
+            except CodeError as exc:
+                return Response(
+                    {"detail": exc.message, "code": "code_invalid"},
+                    status=exc.status,
+                )
+
+            user.verify()
+            payload = auth_payload(user)
+            payload["detail"] = (
+                "Your RTU email is confirmed. You are now signed in."
+            )
+            return Response(payload)
+
+        # AV-06: do not reveal whether the address is registered.
+        return Response(
+            {"detail": "That code is not right.", "code": "code_invalid"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
 
 class ResendCodeView(APIView):
@@ -187,6 +275,24 @@ class ResendCodeView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].lower()
 
+        # Email is down right now: say so to everyone for a minute instead of
+        # silently handing out 200s that never produce a message. Answering
+        # only the address whose send failed would reveal that it exists. The
+        # check comes before the cooldown so the honest answer is not masked
+        # by "wait 30 seconds". Demo mode skips the gate: every resend issues
+        # a code and echoes it, whatever the transport is doing.
+        if smtp_outage_active() and not settings.AUTH_OTP_DEMO:
+            return Response(
+                {
+                    "detail": (
+                        "Email delivery is temporarily unavailable. Please try "
+                        "again in a moment."
+                    ),
+                    "code": "email_send_failed",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         if not start_cooldown(email):
             return Response(
                 {
@@ -199,20 +305,64 @@ class ResendCodeView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        user = User.objects.filter(email=email).first()
-        if user and not user.is_verified and user.can_sign_in:
-            code = issue_code(user)
-            send_verification_code_email(user, code)
+        pending = PendingRegistration.objects.filter(email=email).first()
+        code = None
+        if pending is not None:
+            code = issue_pending_code(pending)
+            try:
+                send_verification_code_email(pending, code)
+            except Exception as exc:  # noqa: BLE001 - logged; the outage flag answers
+                logger.exception(
+                    "Verification email failed for %s: %s", pending.email, exc
+                )
+                mark_smtp_outage()
+                if not settings.AUTH_OTP_DEMO:
+                    return Response(
+                        {
+                            "detail": (
+                                "Email delivery is temporarily unavailable. "
+                                "Please try again in a moment."
+                            ),
+                            "code": "email_send_failed",
+                        },
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
+        else:
+            # A sign-up from the earlier flow still lives as an unverified
+            # User row; keep its code path working.
+            user = User.objects.filter(email=email).first()
+            if user and not user.is_verified and user.can_sign_in:
+                code = issue_code(user)
+                try:
+                    send_verification_code_email(user, code)
+                except Exception as exc:  # noqa: BLE001 - logged; outage flag answers
+                    logger.exception(
+                        "Verification email failed for %s: %s", user.email, exc
+                    )
+                    mark_smtp_outage()
+                    if not settings.AUTH_OTP_DEMO:
+                        return Response(
+                            {
+                                "detail": (
+                                    "Email delivery is temporarily unavailable. "
+                                    "Please try again in a moment."
+                                ),
+                                "code": "email_send_failed",
+                            },
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        )
 
         # Same answer either way, so the endpoint cannot be used to test emails.
-        return Response(
-            {
-                "detail": (
-                    "If that RTU email is waiting for verification, a new code "
-                    "has been sent."
-                )
-            }
-        )
+        payload = {
+            "detail": (
+                "If that RTU email is waiting for verification, a new code "
+                "has been sent."
+            )
+        }
+        if settings.AUTH_OTP_DEMO and code is not None:
+            # Defense fallback only (see settings.AUTH_OTP_DEMO).
+            payload["demo_code"] = code
+        return Response(payload)
 
 
 class VerifyEmailView(APIView):
@@ -310,6 +460,23 @@ class LoginView(APIView):
 
         # AV-06: do not say which half of the pair was wrong.
         if user is None or not user.check_password(password):
+            # A sign-up that has not completed email verification has no User
+            # row yet; the pending details answer only to the right password,
+            # and then get the same "verify first" answer an unverified
+            # account has always had. A wrong password falls through to the
+            # generic failure below, so a pending sign-up cannot be probed.
+            if user is None:
+                pending = PendingRegistration.objects.filter(email=email).first()
+                if pending is not None and pending.check_password(password):
+                    return Response(
+                        {
+                            "detail": "Verify your RTU email before signing in.",
+                            "code": "email_not_verified",
+                            "email": pending.email,
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
+
             result = record_failure(email)
 
             # If recording this failure created a lock, return 429 immediately
