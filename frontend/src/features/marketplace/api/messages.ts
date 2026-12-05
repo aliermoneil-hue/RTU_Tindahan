@@ -38,6 +38,8 @@ export interface ApiConversation {
   listing: number | null
   listing_title: string | null
   listing_slug: string | null
+  ticket_reference: string | null
+  ticket_item_context: string | null
   messages: ApiMessage[]
   unread: number
   created_at: string
@@ -61,6 +63,7 @@ export async function openConversation(input: {
   sellerEmail?: string
   buyerEmail?: string
   listingSlug?: string | null
+  ticketReference?: string | null
 }): Promise<ApiConversation> {
   return apiFetch<ApiConversation>('/conversations/', {
     method: 'POST',
@@ -68,6 +71,7 @@ export async function openConversation(input: {
       ...(input.sellerEmail ? { seller_email: input.sellerEmail } : {}),
       ...(input.buyerEmail ? { buyer_email: input.buyerEmail } : {}),
       ...(input.listingSlug ? { listing: input.listingSlug } : {}),
+      ...(input.ticketReference ? { ticket_reference: input.ticketReference } : {}),
     },
   })
 }
@@ -115,7 +119,14 @@ export function isStaffRole(role?: string | null): boolean {
 }
 
 export function toConversation(dto: ApiConversation, me?: string | null): Conversation {
-  const ref: MessageRef = dto.listing_slug
+  const ref: MessageRef = dto.ticket_reference
+    ? {
+        type: 'order',
+        id: dto.ticket_reference,
+        name: dto.ticket_item_context || dto.listing_title || 'Official RTU Store order',
+        pid: dto.listing_slug ? `api:${dto.listing_slug}` : null,
+      }
+    : dto.listing_slug
     ? {
         type: 'product',
         id: `api:${dto.listing_slug}`,

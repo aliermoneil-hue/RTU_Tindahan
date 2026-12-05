@@ -648,17 +648,11 @@ export function OrdersPage() {
               type="button"
               className="btn ghost sm"
               onClick={() => {
-                // Official RTU Store orders are fulfilled by the System
-                // Administrator (BAU). Prefer a resolved administrator account,
-                // falling back to the order's own seller_email (the
-                // administrator's email on the order record) so a student
-                // buyer - for whom administrator accounts are not in
-                // db.accounts - can still open a thread with the store.
-                const adminAcct = db.accounts.find((a) => String(a.role) === 'administrator')
-                const recipientEmail = sIsOfficial
-                  ? adminAcct?.email || s.sellerEmail || null
-                  : s.sellerEmail || null
-                if (!recipientEmail) {
+                const ticketReference = sIsOfficial
+                  ? sTxn?.orderId || sTxn?.id.replace(/^api:/i, '')
+                  : null
+                const recipientEmail = sIsOfficial ? null : s.sellerEmail
+                if (!ticketReference && !recipientEmail) {
                   toast('That seller is no longer available.')
                   return
                 }
@@ -669,8 +663,9 @@ export function OrdersPage() {
                   ? String(product.id).replace(/^api:/, '')
                   : undefined
                 const q = new URLSearchParams()
-                q.set('seller', recipientEmail)
+                if (recipientEmail) q.set('seller', recipientEmail)
                 q.set('order', s.id)
+                if (ticketReference) q.set('ticket', ticketReference)
                 if (listingSlug) q.set('listing', listingSlug)
                 navigate(`messages?${q.toString()}`)
               }}

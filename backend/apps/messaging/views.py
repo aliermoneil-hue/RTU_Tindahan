@@ -38,8 +38,12 @@ class ConversationViewSet(
             return Conversation.objects.none()
         return (
             Conversation.objects.filter(Q(buyer=user) | Q(seller=user))
-            .select_related("buyer", "seller", "listing")
+            .select_related("buyer", "seller", "listing", "official_ticket")
             .prefetch_related("messages__sender")
+            .prefetch_related(
+                "official_ticket__items__listing",
+                "official_ticket__items__variant",
+            )
         )
 
     def get_serializer_class(self):

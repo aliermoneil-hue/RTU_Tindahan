@@ -675,6 +675,7 @@ interface TindahanContextValue {
     sellerEmail?: string
     buyerEmail?: string
     listingSlug?: string | null
+    ticketReference?: string | null
   }) => Promise<boolean>
   /** Seller side: accept, decline or complete. Buyer side: cancel. */
   actOnOrder: (
@@ -9776,6 +9777,7 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
       sellerEmail?: string
       buyerEmail?: string
       listingSlug?: string | null
+      ticketReference?: string | null
     }): Promise<boolean> => {
       try {
         const conversation = await openConversation(input)
