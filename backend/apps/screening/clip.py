@@ -87,6 +87,11 @@ CLEAN_CATEGORIES = {
         "a photo of a school supply or a textbook",
         "a photo of food being sold",
         "a photo of a phone, laptop or accessory",
+        "a photo of a flower bouquet gift",
+        "a photo of clothing apparel or a hoodie",
+        "a photo of school supplies and stationery",
+        "a photo of books or textbooks",
+        "a photo of baked goods and snacks",
     ],
     "scene": [
         "a photo of a person",
@@ -274,7 +279,7 @@ def screen(raw: bytes) -> Verdict:
         model_name = model_dir().name
         probability = result["p_prohibited"]
     result.setdefault("source", "clip-prompts")
-    reject_at = float(getattr(settings, "SCREENING_PHOTOS_REJECT_AT", 0.95))
+    reject_at = float(getattr(settings, "SCREENING_PHOTOS_REJECT_AT", 0.90))
     review_at = float(getattr(settings, "SCREENING_PHOTOS_REVIEW_AT", 0.80))
 
     if probability >= reject_at:

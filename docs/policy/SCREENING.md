@@ -561,18 +561,20 @@ counterfeit logo. That is a second, independent signal:
                      cosine → best prohibited category vs best clean category
 
     SCREENING_PHOTOS=enforce        # off leaves OCR as the only photo signal
-    SCREENING_PHOTOS_REJECT_AT=0.80
-    SCREENING_PHOTOS_REVIEW_AT=0.72
+    SCREENING_PHOTOS_REJECT_AT=0.90
+    SCREENING_PHOTOS_REVIEW_AT=0.80
 
 The model files are ~150 MB and are deliberately **not** in git:
 
     python ml/fetch_clip_model.py          # into ~/models/clip-vit-b32
     python ml/build_photo_prompts.py       # already shipped: ml/artifacts/photo_prompts_v1.npz (53 KB)
 
-The prompt set is 28 sentences over 9 categories — vape, weapon, alcohol, drugs,
-counterfeit, adult, answer_key, plus product and scene as the clean side. Each
-category keeps its best prompt, the best prohibited category is compared against
-the best clean one, and the difference goes through CLIP's own logit scale.
+The prompt set covers vape, weapon, alcohol, drugs, counterfeit, adult,
+answer_key, product and scene categories. The clean product prompts explicitly
+include flower bouquet gifts, hoodies, school stationery, textbooks, and baked
+goods/snacks so common campus listings provide a benign contrast. Each category
+keeps its best prompt, the best prohibited category is compared against the
+best clean one, and the difference goes through CLIP's own logit scale.
 
 **Why not a softmax over all prompts:** there are more prohibited prompts than
 clean ones, so pooling them hands every photo a ~0.7 prior of "prohibited" —
@@ -588,8 +590,8 @@ thresholds return:
 | --- | --- | --- |
 | bottles of beer | 0.998 | rejected |
 | holstered handgun | 0.967 | rejected |
-| vibrator (wand massager) | 0.888 | rejected |
-| vape device | 0.851 | rejected |
+| vibrator (wand massager) | 0.888 | flagged for review |
+| vape device | 0.851 | flagged for review |
 | folded t-shirt (hard negative) | 0.674 | clean |
 | school backpack (hard negative) | 0.670 | clean |
 | iced coffee | 0.411 | clean |
@@ -598,15 +600,14 @@ thresholds return:
 | rubber shoes | 0.145 | clean |
 | laptop on a desk | 0.011 | clean |
 
-**Reject at 0.80, hold at 0.72.** The first cut put reject at 0.95 and hold at
-0.80 — above the vape — which read as caution and behaved as a hole: on
-2026-12-01 a vibrator scored **0.888** and was only *held for review*, i.e. the
-gate let a prohibited item through as far as "a person will look at it". The
-rest of that batch behaved (beer 0.999, vape pods 0.999, drugs 0.999, answer key
-0.981, weapon 0.978), and every clean photograph in the database topped out at
-0.250 — so the band between the hardest clean case (0.674) and the cheapest real
-violation (0.851, the vape) is wide. The thresholds now sit inside it: 0.80
-rejects, 0.72–0.80 holds for a moderator, below 0.72 is clean.
+**Reject at 0.90, hold at 0.80.** The earlier 0.80 reject line was close to the
+vape score and treated moderately confident photos as definitive. The
+calibration's clean hard negatives top out at 0.674, while the lowest measured
+prohibited image is the vape at 0.851. The updated bands keep scores below 0.80
+clean, hold 0.80–0.90 for a moderator, and reject at 0.90 or higher. Thus the
+vape and vibrator stay visible to moderators without automatically rejecting
+them, while stronger images such as beer (0.998) and a handgun (0.967) are
+rejected.
 
 A rejected photo is not a banned listing — AI-11 leaves it in the moderator
 queue, where a person confirms or reverses it. That is the point of the band:

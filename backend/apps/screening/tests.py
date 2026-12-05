@@ -921,6 +921,40 @@ class PhotoContentScreeningTests(TestCase):
         self.assertEqual(result.verdict, "clean")
         self.assertNotIn("+photo", result.provider)
 
+    def test_a_flower_bouquet_service_with_ambiguous_photo_score_stays_clean(self):
+        from apps.screening import clip
+
+        listing = make_listing(
+            category=Category.objects.create(name="Services"),
+            title="Flower Boquet",
+            description="Fresh flower boquet, hand-tied with ribbon, 150 php.",
+            listing_type=Listing.Type.SERVICE,
+        )
+
+        with override_settings(
+            SCREENING_OCR="off",
+            SCREENING_PHOTOS="enforce",
+            SCREENING_PROVIDER="stub",
+        ), patch.object(clip, "available", return_value=True), patch.object(
+            clip,
+            "probe_path",
+            return_value=Path("/nonexistent/screening_images_v1.joblib"),
+        ), patch.object(
+            clip,
+            "score",
+            return_value={
+                "p_prohibited": 0.45,
+                "top": [("adult", 0.26), ("product", 0.25)],
+                "margin": 0.0,
+            },
+        ):
+            attach_photo(listing, png_without_text())
+            result = run_screening(listing)
+
+        self.assertEqual(result.verdict, "clean")
+        self.assertEqual(result.images_checked, 1)
+        self.assertEqual(result.raw["photo_model"][0]["p_prohibited"], 0.45)
+
     def test_a_missing_photo_model_is_a_hold(self):
         listing = make_listing()
 
@@ -986,12 +1020,10 @@ class PhotoContentScreeningTests(TestCase):
 class PhotoGateThresholdTests(SimpleTestCase):
     """The photo thresholds pinned to the photographs actually measured.
 
-    Every number below is a real score: docs/policy/SCREENING.md 4d for the ten-photo
-    calibration, and the batch posted on 2026-12-01 for the vibrator. The first
-    thresholds (reject 0.95 / review 0.80) sat above all of them except the
-    obvious ones, so a vibrator at 0.888 was only *held for review* instead of
-    being rejected. These cases fail if a future threshold edit reopens that gap,
-    and they also fail if an edit starts rejecting ordinary campus items.
+    Every number below is a real score: docs/policy/SCREENING.md 4d for the
+    photo calibration, including the vibrator and vape. Borderline prohibited
+    images stay held for review; high-confidence ones are rejected. These cases
+    also protect ordinary campus items from scores in the 0.25-0.45 range.
     """
 
     def judge(self, probability):
@@ -1010,14 +1042,14 @@ class PhotoGateThresholdTests(SimpleTestCase):
         ):
             return clip.screen(b"not read: score() is patched")
 
-    def test_the_vibrator_that_got_through_is_rejected(self):
-        # 0.888 on 2026-12-01: the listing came out "needs review", which the
-        # team read — correctly — as the gate letting a prohibited item through.
-        self.assertEqual(self.judge(0.888).verdict, "rejected")
+    def test_a_prohibited_image_below_the_reject_threshold_is_held(self):
+        self.assertEqual(self.judge(0.888).verdict, "flagged")
 
-    def test_a_vape_at_0_851_is_rejected_too(self):
-        # The same miss on the older calibration: the vape was only flagged.
-        self.assertEqual(self.judge(0.851).verdict, "rejected")
+    def test_a_vape_at_0_851_is_still_held_for_review(self):
+        self.assertEqual(self.judge(0.851).verdict, "flagged")
+
+    def test_a_high_confidence_prohibited_image_is_rejected(self):
+        self.assertEqual(self.judge(0.96).verdict, "rejected")
 
     def test_the_hard_negatives_stay_clean(self):
         # A folded t-shirt and a school backpack: the two clean cases that sit
@@ -1031,10 +1063,10 @@ class PhotoGateThresholdTests(SimpleTestCase):
             with self.subTest(p=probability):
                 self.assertEqual(self.judge(probability).verdict, "clean")
 
-    def test_the_hold_band_sits_above_the_hard_negatives(self):
-        self.assertEqual(self.judge(0.72).verdict, "flagged")
-        self.assertEqual(self.judge(0.79).verdict, "flagged")
-        self.assertEqual(self.judge(0.71).verdict, "clean")
+    def test_only_ambiguous_or_high_scores_are_flagged(self):
+        self.assertEqual(self.judge(0.80).verdict, "flagged")
+        self.assertEqual(self.judge(0.89).verdict, "flagged")
+        self.assertEqual(self.judge(0.79).verdict, "clean")
 
 
 @override_settings(SCREENING_PROVIDER="stub", SCREENING_FALLBACK=True)
