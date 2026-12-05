@@ -9789,6 +9789,12 @@ export function TindahanProvider({ children }: { children: ReactNode }) {
         navigate('messages')
         return true
       } catch (err) {
+        if (import.meta.env.DEV) {
+          console.error('Could not open conversation thread', {
+            error: err,
+            responseBody: err instanceof ApiRequestError ? err.responseBody : undefined,
+          })
+        }
         toast(
           err instanceof ApiRequestError
             ? err.message

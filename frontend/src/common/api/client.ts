@@ -31,6 +31,7 @@ export function setToken(token: string | null) {
 /** Thrown for any failed request. `message` is safe to show to the user. */
 export class ApiRequestError extends Error {
   status: number
+  responseBody?: string
   /** Machine code from the backend, e.g. "email_not_verified". */
   code?: string
   /** Seconds until a cooldown / restriction lock expires. */
@@ -39,11 +40,12 @@ export class ApiRequestError extends Error {
   attemptsLeft?: number
   /** What the next penalty will be: "cooldown" or "restriction". */
   nextPenalty?: string
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, responseBody?: string) {
     super(message)
     this.name = 'ApiRequestError'
     this.status = status
     this.code = code
+    this.responseBody = responseBody
   }
 }
 
@@ -88,8 +90,10 @@ async function parse<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T
 
   let data: unknown = null
+  let responseBody = ''
   try {
-    data = await response.json()
+    responseBody = await response.text()
+    data = responseBody ? JSON.parse(responseBody) : null
   } catch {
     /* empty or non-JSON body */
   }
@@ -120,7 +124,12 @@ async function parse<T>(response: Response): Promise<T> {
       )
     }
 
-    throw new ApiRequestError(messageFrom(data, 'Something went wrong. Please try again.'), response.status, code)
+    throw new ApiRequestError(
+      messageFrom(data, 'Something went wrong. Please try again.'),
+      response.status,
+      code,
+      responseBody.slice(0, 4000) || undefined,
+    )
   }
   return data as T
 }
