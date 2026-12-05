@@ -182,17 +182,41 @@ export function toPrototypeProduct(dto: ApiListing): PrototypeProduct {
   const variants = (dto.variants ?? []).filter((v) => v.is_active)
   const hasVariants = variants.length > 0
 
+  const combinedVariantRows = variants.map((variant) => {
+    const parts = variant.name.split(/\s+\/\s+/).map((part) => part.trim())
+    return { variant, parts }
+  })
+  const hasColorSizeVariants =
+    hasVariants &&
+    combinedVariantRows.every(
+      ({ parts }) => parts.length === 2 && parts.every((part) => part.length > 0),
+    )
+
   const vars = hasVariants
-    ? {
-        attrs: [{ name: 'Size', opts: variants.map((v) => v.name) }],
-        rows: variants.map((v) => ({
-          id: `v${v.id}`,
-          opts: { Size: v.name },
-          qty: v.available,
-          onHand: v.on_hand,
-          price: Number(v.unit_price),
-        })),
-      }
+    ? hasColorSizeVariants
+      ? {
+          attrs: [
+            { name: 'Color', opts: [...new Set(combinedVariantRows.map(({ parts }) => parts[0]))] },
+            { name: 'Size', opts: [...new Set(combinedVariantRows.map(({ parts }) => parts[1]))] },
+          ],
+          rows: combinedVariantRows.map(({ variant, parts }) => ({
+            id: `v${variant.id}`,
+            opts: { Color: parts[0], Size: parts[1] },
+            qty: variant.available,
+            onHand: variant.on_hand,
+            price: Number(variant.unit_price),
+          })),
+        }
+      : {
+          attrs: [{ name: 'Size', opts: variants.map((v) => v.name) }],
+          rows: variants.map((v) => ({
+            id: `v${v.id}`,
+            opts: { Size: v.name },
+            qty: v.available,
+            onHand: v.on_hand,
+            price: Number(v.unit_price),
+          })),
+        }
     : undefined
 
   const left = hasVariants

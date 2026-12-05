@@ -69,6 +69,7 @@ export function ProductPage() {
       setSelectedProductId(urlId)
     }
   }, [urlId, selectedProductId, setSelectedProductId])
+
   const [selectedOpts, setSelectedOpts] = useState<Record<string, string>>({})
   const [variationWarned, setVariationWarned] = useState(false)
   const [qty, setQty] = useState(1)
@@ -84,6 +85,11 @@ export function ProductPage() {
     if (typeof window === 'undefined') return false
     return window.matchMedia('(max-width: 768px)').matches
   })
+
+  useEffect(() => {
+    setSelectedOpts({})
+    setVariationWarned(false)
+  }, [pid])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -274,9 +280,9 @@ export function ProductPage() {
   }
 
   // Option availability helper (matching varPickerHtml in js/9d-listings.js)
-  const isOptSoldOut = (attrName: string, optVal: string): boolean => {
-    if (!hasVariations || !p.vars) return false
-    const matchingRows = p.vars.rows.filter((r: ProductVariationRow) => {
+  const matchingOptionRows = (attrName: string, optVal: string): ProductVariationRow[] => {
+    if (!hasVariations || !p.vars) return []
+    return p.vars.rows.filter((r: ProductVariationRow) => {
       if (r.opts[attrName] !== optVal) return false
       return p.vars!.attrs.every(
         (other: ProductVariationAttr) =>
@@ -285,7 +291,14 @@ export function ProductPage() {
           r.opts[other.name] === selectedOpts[other.name],
       )
     })
-    return matchingRows.reduce((sum: number, r: ProductVariationRow) => sum + r.qty, 0) < 1
+  }
+
+  const isOptUnavailable = (attrName: string, optVal: string): boolean =>
+    matchingOptionRows(attrName, optVal).length === 0
+
+  const isOptSoldOut = (attrName: string, optVal: string): boolean => {
+    const rows = matchingOptionRows(attrName, optVal)
+    return rows.length > 0 && rows.every((row) => row.qty < 1)
   }
 
   const itemRating = ratingOf('item', p.id)
@@ -694,14 +707,15 @@ export function ProductPage() {
                     >
                       {a.opts.map((v: string) => {
                         const on = selectedOpts[a.name] === v
+                        const unavailable = isOptUnavailable(a.name, v)
                         const out = isOptSoldOut(a.name, v)
                         return (
                           <button
                             key={v}
                             type="button"
-                            className={`btn sm ${on ? '' : 'ghost'} vopt`.trim()}
+                            className={`btn sm vopt ${on ? 'is-selected' : 'ghost'}`.trim()}
                             aria-pressed={on}
-                            disabled={out}
+                            disabled={unavailable}
                             onClick={() => {
                               setSelectedOpts((prev) => ({
                                 ...prev,
@@ -711,6 +725,7 @@ export function ProductPage() {
                               setVariationWarned(false)
                             }}
                           >
+                            {on && <Icon name="check" size="sm" />}
                             {v}
                             {out ? ' (out)' : ''}
                           </button>
@@ -721,8 +736,14 @@ export function ProductPage() {
                 ))}
                 <div className="tiny muted" role="status">
                   {chosenVar
-                    ? `${chosenVar.qty} in stock for ${varLabel(p, chosenVar)}`
-                    : 'Choose an option in each row to see stock and reserve.'}
+                    ? `${chosenVar.qty > 0 ? `${chosenVar.qty} in stock` : 'Out of stock'} · Selected: ${p.vars.attrs
+                        .map((attr) => selectedOpts[attr.name])
+                        .filter(Boolean)
+                        .join(' · ')}`
+                    : `Selected: ${p.vars.attrs
+                        .map((attr) => selectedOpts[attr.name])
+                        .filter(Boolean)
+                        .join(' · ') || 'None'} · Choose an option in each row to see stock and reserve.`}
                 </div>
               </div>
             )}
@@ -775,7 +796,9 @@ export function ProductPage() {
                   ? `Available · ${p.avail || 'By arrangement'}`
                   : hasVariations
                     ? chosenVar
-                      ? `${chosenVar.qty} in stock (${varLabel(p, chosenVar)})`
+                      ? chosenVar.qty > 0
+                        ? `${chosenVar.qty} in stock (${varLabel(p, chosenVar)})`
+                        : `Out of stock (${varLabel(p, chosenVar)})`
                       : `${p.left} in stock across options`
                     : `${p.left} available`}
               </span>
@@ -800,6 +823,7 @@ export function ProductPage() {
                         className="btn ghost grow"
                         disabled={
                           blocksPurchase ||
+                          (hasVariations && !chosenVar) ||
                           (!isOfficialStore && availStock < 1) ||
                           sellerFulfillment === 'none' ||
                           notApproved
@@ -814,6 +838,7 @@ export function ProductPage() {
                         className="btn yellow grow"
                         disabled={
                           blocksPurchase ||
+                          (hasVariations && !chosenVar) ||
                           (!isOfficialStore && availStock < 1) ||
                           sellerFulfillment === 'none' ||
                           notApproved

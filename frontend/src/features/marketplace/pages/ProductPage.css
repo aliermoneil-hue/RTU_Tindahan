@@ -177,6 +177,24 @@
   cursor: not-allowed;
 }
 
+.vopt.is-selected {
+  border: 2px solid var(--navy);
+  background: var(--navy);
+  color: #fff;
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+  font-weight: 700;
+}
+.vopt.is-selected .ico {
+  color: inherit;
+}
+:root[data-theme='dark'] .vopt.is-selected {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: #171717;
+  outline-color: var(--yellow);
+}
+
 @media (max-width: 900px) {
   .pgrid2 {
     grid-template-columns: minmax(0, 1fr);
